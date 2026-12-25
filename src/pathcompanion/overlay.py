@@ -32,7 +32,7 @@ window.companion { background: transparent; }
 .Magic { color: #8f9bff; } .Rare { color: #f2e27a; } .Unique { color: #d8803f; }
 .dim { color: #9aa0aa; font-size: 12px; }
 .better { color: #7fc98a; } .worse { color: #e58a80; }
-.snippet { padding: 12px; }
+.keycap { border: 1px solid alpha(currentColor, 0.25); border-radius: 6px; padding: 3px 8px; font-size: 13px; }
 .paste { border: 1px solid alpha(currentColor, 0.25); }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 """

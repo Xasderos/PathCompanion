@@ -13,10 +13,11 @@ Para Linux con Wayland y un compositor compatible con layer-shell (probado en ni
 
 `setup` añade PathCompanion al menú de aplicaciones. También puedes abrirlo con `./pathcompanion`.
 
-Para el overlay, añade un atajo en el bloque `binds` de niri. `repeat=false` es obligatorio: garantiza una lectura por pulsación.
+Asigna los atajos en la pestaña «Atajos» (solo niri). La app avisa si una combinación ya está ocupada y la guarda en `cfg/pathcompanion.kdl`, dentro de tu configuración de niri. La primera vez añade una línea `include` a `config.kdl` y deja una copia en `config.kdl.antes-de-pathcompanion`.
 
-    Mod+X repeat=false { spawn "/ruta/a/PathCompanion/pathcompanion" "inspect"; }
-    Mod+Shift+X repeat=false { spawn "/ruta/a/PathCompanion/pathcompanion" "equip"; }
+Si defines un atajo a mano, incluye siempre `repeat=false`: garantiza una sola lectura del portapapeles por pulsación.
+
+Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipado.
 
 ## Usar
 

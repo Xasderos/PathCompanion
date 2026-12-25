@@ -1,15 +1,21 @@
 """Ventana principal. Nunca lee el portapapeles: el usuario pega con Ctrl+V."""
 from pathlib import Path
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
-from pathcompanion.db import ROOT
 from pathcompanion.item import parse_item
 from pathcompanion.overlay import item_view
 from pathcompanion.pob import PobError, parse_build
+from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
+ACTION_HELP = {
+    "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo.",
+    "equip": "Tras copiar un objeto con Ctrl+C en el juego, lo guarda en tu equipo.",
+    "open": "Muestra esta ventana.",
+    "hide": "Quita el panel antes de que pasen los 15 segundos.",
+}
 DISCLAIMER = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
 
 
@@ -19,6 +25,18 @@ def text_row(title, subtitle="", **properties):
     row.set_title(title)
     row.set_subtitle(subtitle)
     return row
+
+
+def combo_from_key(display, keyval, keycode, state, group):
+    """Combinación en el formato de niri, o None si solo se han pulsado modificadores."""
+    if (Gdk.keyval_name(keyval) or "").startswith(("Shift", "Control", "Alt", "Super", "Meta", "Hyper", "ISO_", "Caps", "Num_")):
+        return None
+    # niri espera la tecla sin el efecto de Mayús: «1», no «exclam».
+    found, plain, *_ = display.translate_key(keycode, Gdk.ModifierType(0), group)
+    name = Gdk.keyval_name(plain if found else keyval) or ""
+    masks = {"Mod": Gdk.ModifierType.SUPER_MASK, "Ctrl": Gdk.ModifierType.CONTROL_MASK,
+             "Alt": Gdk.ModifierType.ALT_MASK, "Shift": Gdk.ModifierType.SHIFT_MASK}
+    return "+".join([m for m in MODIFIERS if m in masks and state & masks[m]] + [name.upper() if len(name) == 1 else name])
 
 
 def paste_box(hint, on_text):
@@ -50,7 +68,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._character_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._character_page, "character", "Personaje", "avatar-default-symbolic")
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspeccionar", "system-search-symbolic")
-        self._stack.add_titled_with_icon(self._build_overlay_page(), "overlay", "Overlay", "preferences-desktop-keyboard-shortcuts-symbolic")
+        self._shortcuts_page = Adw.Bin()
+        self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Atajos", "preferences-desktop-keyboard-shortcuts-symbolic")
 
         for name, handler in (("link", self._choose_build), ("import", self._import_code),
                               ("remove", self._confirm_remove), ("about", self._about)):
@@ -66,8 +85,9 @@ class MainWindow(Adw.ApplicationWindow):
         view.add_top_bar(header)
         self.set_content(view)
         self.reload()
-        # Al volver a la ventana se recogen los cambios guardados en Path of Building.
-        self.connect("notify::is-active", lambda *_: self.is_active() and self.reload())
+        self._reload_shortcuts()
+        # Al volver a la ventana se recogen los cambios hechos en Path of Building o en niri.
+        self.connect("notify::is-active", lambda *_: self.is_active() and (self.reload(), self._reload_shortcuts()))
 
     @staticmethod
     def _menu():
@@ -343,28 +363,92 @@ class MainWindow(Adw.ApplicationWindow):
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
-    # Overlay
+    # Atajos
 
-    @staticmethod
-    def _build_overlay_page():
+    def _reload_shortcuts(self):
         page = Adw.PreferencesPage()
-        use = Adw.PreferencesGroup(title="En el juego", description="Pon el cursor sobre un objeto y pulsa Ctrl+C. Después:")
-        use.add(text_row("Mod+X", "Muestra el objeto y lo compara con tu equipo. Se oculta a los 15 segundos."))
-        use.add(text_row("Mod+Mayús+X", "Lo guarda como pieza equipada, con su DPS exacto."))
-        page.add(use)
-        command = ROOT / "pathcompanion"
-        setup = Adw.PreferencesGroup(title="Configurar los atajos en niri", description=(
-            "Copia estas líneas dentro de «binds» en tu configuración de niri. Mantén «repeat=false»: "
-            "garantiza una sola lectura del portapapeles por pulsación."))
-        lines = "\n".join(f'{keys} repeat=false {{ spawn "{command}" "{order}"; }}'
-                          for keys, order in (("Mod+X", "inspect"), ("Mod+Shift+X", "equip")))
-        setup.add(Gtk.Label(label=lines, selectable=True, wrap=True, xalign=0, css_classes=["monospace", "card", "snippet"]))
-        page.add(setup)
+        group = Adw.PreferencesGroup(title="Atajos de teclado")
+        page.add(group)
+        try:
+            shortcuts = Shortcuts()
+        except ShortcutError as error:
+            group.set_description(str(error))
+        else:
+            mod = "Super (la de Windows)" if shortcuts.mod == "super" else shortcuts.mod.capitalize()
+            group.set_description(f"Funcionan en cualquier ventana. «Mod» es la tecla {mod}.")
+            for action, title in ACTIONS.items():
+                group.add(self._shortcut_row(shortcuts, action, title))
         privacy = Adw.PreferencesGroup(title="Tu cuenta")
         privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, archivos o pantalla."))
         privacy.add(text_row("Sin conexión a internet", "Tus datos se quedan en este ordenador. Nunca se pide tu contraseña."))
         page.add(privacy)
-        return page
+        self._shortcuts_page.set_child(page)
+
+    def _shortcut_row(self, shortcuts, action, title):
+        binds = shortcuts.for_action(action)
+        foreign = [b for b in binds if not shortcuts.is_own(b)]
+        help_text = ACTION_HELP[action]
+        if foreign:
+            help_text += f" Definido en {foreign[0].file.name}: cámbialo en ese archivo."
+        if action in ("inspect", "equip") and any(b.repeats for b in binds):
+            help_text += " Le falta repeat=false, necesario para leer el portapapeles una sola vez por pulsación."
+        row = text_row(title, help_text)
+        for bind in binds:
+            row.add_suffix(Gtk.Label(label=bind.combo, css_classes=["keycap"], valign=Gtk.Align.CENTER))
+        if not binds:
+            row.add_suffix(Gtk.Label(label="Sin atajo", css_classes=["dimmed"]))
+        if foreign:
+            return row
+        change = Gtk.Button(label="Cambiar" if binds else "Asignar", valign=Gtk.Align.CENTER)
+        change.connect("clicked", lambda _: self._capture_shortcut(action, title))
+        row.add_suffix(change)
+        if binds:
+            clear = Gtk.Button(icon_name="edit-clear-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
+                               tooltip_text=f"Quitar el atajo de {title}")
+            clear.connect("clicked", lambda _: self._save_shortcut(action, None))
+            row.add_suffix(clear)
+        return row
+
+    def _capture_shortcut(self, action, title):
+        status = Gtk.Label(label="Pulsa la combinación nueva, o Esc para cancelar.", wrap=True,
+                           justify=Gtk.Justification.CENTER, width_chars=30, max_width_chars=36)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=24)
+        box.append(status)
+        dialog = self._dialog(title, box, width=400, height=190)
+        dialog.set_focusable(True)
+        dialog.grab_focus()
+        # Solo mientras el diálogo está abierto: deja ver también las teclas que niri tiene asignadas.
+        surface = self.get_surface()
+        surface.inhibit_system_shortcuts(None)
+        dialog.connect("closed", lambda _: surface.restore_system_shortcuts())
+
+        def pressed(controller, keyval, keycode, state):
+            event = controller.get_current_event()
+            combo = combo_from_key(self.get_display(), keyval, keycode, state, event.get_layout() if event else 0)
+            if combo == "Escape":
+                dialog.close()
+            elif combo and (problem := self._save_shortcut(action, combo)):
+                status.set_label(f"{problem}\nPrueba con otra, o pulsa Esc para cancelar.")
+            elif combo:
+                dialog.close()
+            return True
+
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", pressed)
+        dialog.add_controller(keys)
+
+    def _save_shortcut(self, action, combo):
+        """Guarda el cambio. Devuelve el motivo si no se puede."""
+        try:
+            # Se relee la configuración para no trabajar con datos antiguos.
+            Shortcuts().save({action: combo})
+        except ShortcutError as error:
+            if not combo:
+                self.toast(str(error))
+            return str(error)
+        self._reload_shortcuts()
+        self.toast(f"{ACTIONS[action]}: {combo or 'sin atajo'}")
+        return ""
 
     def _about(self):
         Adw.AboutDialog(application_name="PathCompanion", application_icon="io.github.pathcompanion",

@@ -4,10 +4,10 @@ import re
 import sys
 from pathlib import Path
 
-ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion", "pathlib", "re", "sqlite3", "sys", "time"}
+ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion", "pathlib", "re", "shutil", "sqlite3", "sys", "time"}
 ALLOWED_GI = {"Adw", "Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
-EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"}}
+EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},"overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"}}
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
 
@@ -46,20 +46,21 @@ def check_source(source, filename):
             if node.value.id == "os" and FORBIDDEN_OS.fullmatch(node.attr):
                 problems.append(f"ejecución de programas: os.{node.attr}")
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            problems += _check_call(node)
+            problems += _check_call(node, filename)
         problems += [f"módulo no autorizado: {n}" for n in names if n.split(".")[0] not in allowed]
     return problems
 
 
-def _check_call(node):
+def _check_call(node, filename):
     owner = node.func.value
     if not isinstance(owner, ast.Name):
         return []
     argument = node.args[0] if node.args else None
     if owner.id == "subprocess":
-        program = argument.elts[0] if isinstance(argument, ast.List) and argument.elts else None
-        if node.func.attr != "run" or getattr(program, "value", None) != "wl-paste":
-            return ["solo se permite ejecutar wl-paste"]
+        words = [getattr(e, "value", None) for e in argument.elts] if isinstance(argument, ast.List) else []
+        allowed = words == ["niri", "validate"] if filename == "shortcuts.py" else words[:1] == ["wl-paste"]
+        if node.func.attr != "run" or not allowed:
+            return ["solo se permite ejecutar wl-paste (clipboard.py) o niri validate (shortcuts.py)"]
     if owner.id == "ctypes" and getattr(argument, "value", None) != "libgtk4-layer-shell.so.0":
         return ["ctypes solo puede cargar gtk4-layer-shell"]
     return []
