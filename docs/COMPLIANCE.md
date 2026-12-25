@@ -32,9 +32,17 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 |---|---|---|
 | Macros | Pulsación manual, función fija, una sola acción en el juego | No se harán |
 | Leer la pantalla | Una lectura por pulsación manual, usuario informado | No se hará |
-| Leer el portapapeles | Una lectura por pulsación manual, usuario informado | Desactivado; requiere aprobación |
+| Leer el portapapeles | Una lectura por pulsación manual, usuario informado | **Habilitado el 2026-12-25** para inspeccionar objetos a petición del usuario. Ver «Overlay» |
 | Leer el log del juego | El usuario sabe qué se hace con los datos | Desactivado; requiere aprobación. Solo lectura y nunca puede disparar una acción en el juego |
 | API oficial | Ver abajo | Bloqueada hasta tener registro |
+
+## Overlay: condiciones que debe mantener
+
+- El usuario copia el objeto con el Ctrl+C del propio juego. La app **nunca** envía esa tecla ni ninguna otra.
+- Un segundo atajo manual, definido en el compositor, provoca una única lectura. Se descarta la autorrepetición de la tecla mantenida.
+- Sin vigilancia del portapapeles, temporizadores de lectura ni hooks globales de teclado. El único temporizador oculta nuestro panel.
+- El texto solo se usa para mostrar el panel: no se guarda, registra ni envía. Lo que no es un objeto se descarta.
+- El panel es una superficie independiente del compositor (layer-shell). No se engancha al juego, no lee la pantalla, no recibe el teclado y deja pasar los clics.
 
 ## API oficial: requisitos antes de escribir código de red
 

@@ -14,20 +14,28 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 - No accedas al proceso, la memoria, el tráfico ni los archivos del juego. Tampoco durante el desarrollo o la depuración.
 - No generes entradas de teclado o ratón, ni macros.
 - No llames a endpoints de pathofexile.com que no estén documentados (incluidos los internos de la web de trade).
-- No debilites `scripts/check-compliance.ts`, los hooks ni `.claude/settings.json` para que pase un cambio. Ampliar lo permitido exige fuente oficial, actualizar `docs/COMPLIANCE.md` y aprobación explícita del usuario.
+- No debilites `scripts/check_compliance.py`, los hooks ni `.claude/settings.json` para que pase un cambio. Ampliar lo permitido exige fuente oficial, actualizar `docs/COMPLIANCE.md` y aprobación explícita del usuario.
 
-## Estado: fase 0
+## Estado: fase 1
 
-Solo local. No hay código de red ni lectura de logs, y el verificador lo impide.
+App de escritorio independiente (no web) con un overlay para inspeccionar objetos copiados con Ctrl+C.
+Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
 
 ## Técnica
 
-- Node 26 ejecutando TypeScript directamente (solo sintaxis de tipos borrable) y `node:sqlite`. Cero dependencias npm; añadir una requiere aprobación.
-- Base de datos: `data/pathcompanion.db` (fuera de git). Esquema en `db/migrations/NNN_nombre.sql`.
+- Python del sistema, GTK4 y gtk4-layer-shell, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
+- Entorno del usuario: CachyOS, niri (Wayland). El atajo lo define niri, no la app.
+- `item.py` interpreta el texto, `clipboard.py` hace la lectura única y `overlay.py` dibuja el panel.
+- Base de datos: `data/pathcompanion.db` (fuera de git). El overlay todavía no la usa.
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
 ## Comandos
 
-- `npm run db:migrate` crea o actualiza la base de datos
-- `npm run check` pasa el verificador de cumplimiento
-- `npm test` pasa el verificador y los tests
+- `./scripts/setup` activa el hook de git y crea la base de datos
+- `./scripts/test` pasa el verificador y los tests
+- `./pathcompanion inspect|hide|quit|migrate`
+
+## Git
+
+El usuario ha pedido commits automáticos: al terminar cada cambio coherente y con `./scripts/test` en verde, haz commit sin preguntar, con mensaje en español.
+Nunca uses `--no-verify` ni hagas push sin que lo pida.

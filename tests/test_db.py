@@ -1,0 +1,45 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from pathcompanion.db import open_database
+
+
+class DatabaseTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.path = self.dir / "x.db"
+
+    def test_migrates_once_and_protects_file(self):
+        db = open_database(self.path)
+        db.execute("INSERT INTO character (game_id, name) VALUES ('poe2', 'Prueba')")
+        db.close()
+        db = open_database(self.path)
+        self.assertEqual(db.execute("SELECT count(*) FROM character").fetchone()[0], 1)
+        db.close()
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_rejects_mixed_games_and_unknown_sources(self):
+        db = open_database(":memory:")
+        self.addCleanup(db.close)
+        db.execute("INSERT INTO league (id, game_id, name) VALUES (1, 'poe1', 'Standard')")
+        for sql in ("INSERT INTO character (game_id, league_id, name) VALUES ('poe2', 1, 'A')",
+                    "INSERT INTO league (game_id, name, source_id) VALUES ('poe2', 'B', 'scraping')"):
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute(sql)
+
+    def test_detects_changes_and_rolls_back(self):
+        first, second = self.dir / "001.sql", self.dir / "002.sql"
+        first.write_text("CREATE TABLE a (id INTEGER);")
+        open_database(self.path, self.dir).close()
+        second.write_text("CREATE TABLE b (id INTEGER); ERROR;")
+        with self.assertRaises(sqlite3.OperationalError):
+            open_database(self.path, self.dir)
+        second.write_text("CREATE TABLE b (id INTEGER);")
+        open_database(self.path, self.dir).close()
+        first.write_text("CREATE TABLE a (id TEXT);")
+        with self.assertRaisesRegex(RuntimeError, "cambió después"):
+            open_database(self.path, self.dir)

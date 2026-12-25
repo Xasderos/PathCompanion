@@ -1,0 +1,62 @@
+import hashlib
+import os
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS = ROOT / "db" / "migrations"
+DEFAULT_PATH = ROOT / "data" / "pathcompanion.db"
+
+
+def open_database(path=DEFAULT_PATH, migrations=MIGRATIONS):
+    on_disk = str(path) != ":memory:"
+    if on_disk:
+        Path(path).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    db = sqlite3.connect(path, isolation_level=None, timeout=5)
+    try:
+        if on_disk:
+            os.chmod(path, 0o600)
+        db.execute("PRAGMA foreign_keys = ON")
+        _migrate(db, Path(migrations))
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
+def _migrate(db, directory):
+    # Una sola transacción: o se aplican todas las pendientes o ninguna.
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        db.execute("""CREATE TABLE IF NOT EXISTS schema_migration (
+            name TEXT PRIMARY KEY, sha256 TEXT NOT NULL,
+            applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        ) STRICT""")
+        for file in sorted(directory.glob("*.sql")):
+            sql = file.read_text("utf-8")
+            digest = hashlib.sha256(sql.encode()).hexdigest()
+            row = db.execute("SELECT sha256 FROM schema_migration WHERE name = ?", (file.name,)).fetchone()
+            if row:
+                if row[0] != digest:
+                    raise RuntimeError(f"La migración {file.name} cambió después de aplicarse; crea una nueva.")
+                continue
+            for statement in _statements(sql):
+                db.execute(statement)
+            db.execute("INSERT INTO schema_migration (name, sha256) VALUES (?, ?)", (file.name, digest))
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
+def _statements(sql):
+    # executescript() haría COMMIT antes de empezar y rompería la transacción.
+    pending = ""
+    for char in sql:
+        pending += char
+        if char == ";" and sqlite3.complete_statement(pending):
+            yield pending
+            pending = ""
+    if pending.strip():
+        yield pending

@@ -19,11 +19,12 @@
     ],
     "ask": [
       "Edit(./docs/COMPLIANCE.md)",
-      "Edit(./scripts/check-compliance.ts)",
+      "Edit(./scripts/check_compliance.py)",
       "Edit(./.claude/settings.json)",
       "Edit(./.githooks/**)",
+      "Bash(git push *)",
+      "Bash(pip install *)",
       "Bash(npm install *)",
-      "Bash(npm i *)",
       "Bash(npx *)"
     ]
   }

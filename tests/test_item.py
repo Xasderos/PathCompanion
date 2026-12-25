@@ -1,0 +1,100 @@
+import unittest
+
+from pathcompanion.clipboard import KeyPressGate
+from pathcompanion.item import parse_item
+
+BOW = """Item Class: Bows
+Rarity: Rare
+Test Song
+Obliterator Bow
+--------
+Quality: +20% (augmented)
+Physical Damage: 100-200 (augmented)
+Cold Damage: 20-40 (cold)
+Attacks per Second: 1.50 (augmented)
+--------
+Requires: Level 78, 163 Dex
+--------
+Sockets: S S 
+--------
+Item Level: 82
+--------
+20% increased Physical Damage (rune)
+--------
+{ Implicit Modifier }
+50% reduced Projectile Range
+--------
+{ Fractured Prefix Modifier "Flaring" (Tier: 1) — Damage, Physical, Attack }
+Adds 30(20-40) to 60(40-60) Physical Damage
+{ Prefix Modifier "Champion's" (Tier: 4) — Damage, Physical, Attack }
+47(45-54)% increased Physical Damage
++111(98-123) to Accuracy Rating
+{ Crafted Suffix Modifier "of the Essence" — Attack }
++2 to Level of all Attack Skills
+--------
+Corrupted
+--------
+Fractured Item
+--------
+Note: ~b/o 1 divine
+"""
+
+RING = """Item Class: Rings
+Rarity: Rare
+Test Grasp
+Ruby Ring
+--------
+Requires: Level 65
+--------
+Item Level: 82
+--------
+{ Implicit Modifier — Fire }
++25(20-30)% to Fire Resistance
+--------
+{ Prefix Modifier "Hale" (Tier: 9) — Life }
++40(30-50) to maximum Life
+{ Suffix Modifier "of A" (Tier: 1) — Elemental, Resistance }
++10(8-12)% to all Elemental Resistances
+{ Suffix Modifier "of B" (Tier: 1) — Resistance }
++12% to Cold and Chaos Resistances
+{ Suffix Modifier "of C" (Tier: 1) — Resistance }
++1% to Maximum Fire Resistance
+"""
+
+
+class ItemTest(unittest.TestCase):
+    def test_weapon(self):
+        item = parse_item(BOW.replace("\n", "\r\n"))
+        self.assertEqual((item.name, item.base, item.level, item.sockets), ("Test Song", "Obliterator Bow", 82, "S S"))
+        self.assertEqual(item.dps, (225, 45, 270))
+        self.assertEqual(item.open_affixes, (1, 2))
+        self.assertEqual(item.flags, ["Corrupted", "Fractured Item"])
+        self.assertEqual([m.kind for m in item.modifiers[:2]], ["rune", "Implicit Modifier"])
+        flaring = item.modifiers[2]
+        self.assertEqual((flaring.tier, flaring.roll), (1, 75))
+        self.assertEqual(len(item.modifiers[3].lines), 2)
+        self.assertIsNone(item.modifiers[4].tier)
+
+    def test_totals(self):
+        item = parse_item(RING)
+        self.assertEqual(item.totals, {"Vida": 40, "Res. elemental": 67, "Res. caos": 12})
+        self.assertEqual(item.open_affixes, (2, 0))
+        self.assertIsNone(item.dps)
+
+    def test_simple_items(self):
+        item = parse_item("Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 3/20\n--------\nAugments a rare item")
+        self.assertEqual((item.name, item.base), ("Exalted Orb", ""))
+        self.assertEqual(item.properties, [("Stack Size", "3/20")])
+        self.assertIsNone(item.open_affixes)
+
+    def test_rejects_other_text(self):
+        for text in ("", "una contraseña", "Item Class: Bows", BOW + "x" * 20_000):
+            self.assertIsNone(parse_item(text))
+
+
+class GateTest(unittest.TestCase):
+    def test_held_key_reads_once(self):
+        gate = KeyPressGate()
+        held = [0, 0.6] + [0.6 + i * 0.04 for i in range(1, 50)]
+        self.assertEqual(sum(map(gate.accept, held)), 1)
+        self.assertTrue(gate.accept(10))

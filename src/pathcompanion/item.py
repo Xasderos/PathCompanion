@@ -1,0 +1,145 @@
+"""Interpreta el texto que el propio juego copia con Ctrl+C (cliente en inglés)."""
+import re
+from dataclasses import dataclass, field
+
+MAX_LENGTH = 20_000
+_NUMBER = r"\d{1,3}(?:,\d{3})+|\d+"
+_HEADER = re.compile(r'^\{ (.+?)(?: "(.*?)")?(?: \(Tier: (\d+)\))?(?: — (.*))? \}$')
+_ROLL = re.compile(r"(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
+_LINE_KIND = re.compile(r" \((implicit|rune|enchant|crafted|fractured|desecrated)\)$")
+_FLAGS = {"Corrupted", "Mirrored", "Unidentified", "Fractured Item", "Sanctified"}
+_ELEMENTS = {"Fire", "Cold", "Lightning"}
+
+
+@dataclass
+class Modifier:
+    kind: str  # texto del juego, p. ej. "Fractured Prefix Modifier"
+    name: str = ""
+    tier: int | None = None
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def roll(self):
+        """Posición media (0-100) de los valores dentro de su rango, o None."""
+        rolls = []
+        for match in _ROLL.finditer("\n".join(self.lines)):
+            value, low, high = map(float, match.groups())
+            if low != high:
+                rolls.append(min(1, max(0, (value - low) / (high - low))))
+        return round(100 * sum(rolls) / len(rolls)) if rolls else None
+
+
+@dataclass
+class Item:
+    item_class: str
+    rarity: str
+    name: str
+    base: str
+    properties: list[tuple[str, str]] = field(default_factory=list)
+    requires: str = ""
+    sockets: str = ""
+    level: int | None = None
+    modifiers: list[Modifier] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
+
+    @property
+    def dps(self):
+        """(físico, otros, total) con las propiedades mostradas, o None."""
+        speed = next((v for k, v in self.properties if k == "Attacks per Second"), None)
+        speed = re.match(r"\d+(?:\.\d+)?", speed or "")
+        if not speed:
+            return None
+        physical = other = 0.0
+        for key, value in self.properties:
+            if not key.endswith("Damage"):
+                continue
+            hit = sum((_int(a) + _int(b)) / 2 for a, b in re.findall(rf"({_NUMBER})-({_NUMBER})", value))
+            if key == "Physical Damage":
+                physical += hit
+            else:
+                other += hit
+        rate = float(speed[0])
+        return physical * rate, other * rate, (physical + other) * rate
+
+    @property
+    def open_affixes(self):
+        """(prefijos, sufijos) libres, o None si el texto no permite saberlo."""
+        if self.rarity not in ("Magic", "Rare") or "Unidentified" in self.flags:
+            return None
+        prefixes = sum("Prefix" in m.kind for m in self.modifiers)
+        suffixes = sum("Suffix" in m.kind for m in self.modifiers)
+        if prefixes + suffixes == 0:
+            return None
+        limit = 1 if self.rarity == "Magic" else 2 if self.item_class == "Jewels" else 3
+        return max(0, limit - prefixes), max(0, limit - suffixes)
+
+    @property
+    def totals(self):
+        """Sumas de vida y resistencias de todos los modificadores."""
+        result = {"Vida": 0.0, "Res. elemental": 0.0, "Res. caos": 0.0}
+        for line in (line for m in self.modifiers for line in m.lines):
+            line = _ROLL.sub(r"\1", line).split(" — ")[0]
+            if match := re.fullmatch(r"([+-]\d+) to maximum Life", line):
+                result["Vida"] += float(match[1])
+            elif match := re.fullmatch(r"([+-]\d+(?:\.\d+)?)% to (.+?) Resistances?", line):
+                value, target = float(match[1]), match[2]
+                names = set(target.split(" and "))
+                if target == "all Elemental":
+                    result["Res. elemental"] += 3 * value
+                elif names <= _ELEMENTS | {"Chaos"}:
+                    result["Res. elemental"] += value * len(names & _ELEMENTS)
+                    result["Res. caos"] += value * ("Chaos" in names)
+        return {k: v for k, v in result.items() if v}
+
+
+def _int(text):
+    return int(text.replace(",", ""))
+
+
+def parse_item(text):
+    """Devuelve un Item, o None si el texto no es un objeto del juego."""
+    if len(text) > MAX_LENGTH or not text.lstrip().startswith("Item Class: "):
+        return None
+    sections, current = [], []
+    for line in map(str.strip, text.strip().splitlines()):
+        if re.fullmatch(r"-{4,}", line):
+            sections.append(current)
+            current = []
+        elif line:
+            current.append(line)
+    sections.append(current)
+
+    head = sections[0]
+    if len(head) < 3 or not head[1].startswith("Rarity: "):
+        return None
+    names = head[2:]
+    item = Item(head[0].removeprefix("Item Class: "), head[1].removeprefix("Rarity: "),
+                names[0], names[1] if len(names) > 1 else "")
+
+    for index, section in enumerate(filter(None, sections[1:])):
+        modifier = None
+        # Las propiedades solo aparecen en la sección que sigue a la cabecera.
+        is_properties = index == 0 and all(re.match(r"[A-Z][A-Za-z ]+: ", s) for s in section) \
+            and not section[0].startswith(("Item Level: ", "Requires: ", "Sockets: ", "Grants Skill: "))
+        for line in section:
+            if is_properties:
+                item.properties.append(tuple(line.split(": ", 1)))
+            elif line in _FLAGS:
+                item.flags.append(line)
+            elif match := re.fullmatch(r"Item Level: (\d+)", line):
+                item.level = int(match[1])
+            elif line.startswith("Requires: "):
+                item.requires = line.removeprefix("Requires: ")
+            elif line.startswith("Sockets: "):
+                item.sockets = line.removeprefix("Sockets: ")
+            elif line.startswith("Note: "):
+                continue
+            elif match := _HEADER.match(line):
+                modifier = Modifier(match[1], match[2] or "", int(match[3]) if match[3] else None)
+                item.modifiers.append(modifier)
+            elif modifier:
+                modifier.lines.append(line)
+            else:
+                kind = _LINE_KIND.search(line)
+                item.modifiers.append(Modifier(kind[1] if kind else "", lines=[_LINE_KIND.sub("", line)]))
+    return item
