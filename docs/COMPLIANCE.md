@@ -1,0 +1,72 @@
+# Cumplimiento de las normas de GGG
+
+Revisado el 2026-12-25. Volver a leer las fuentes antes de cada fase nueva y antes de cada versión: GGG puede cambiarlas sin aviso.
+
+Fuentes oficiales:
+
+- [Developer Docs: políticas, macros, overlays, límites](https://www.pathofexile.com/developer/docs)
+- [Autorización OAuth](https://www.pathofexile.com/developer/docs/authorization)
+- [Referencia de la API](https://www.pathofexile.com/developer/docs/reference)
+- [Exportaciones de datos](https://www.pathofexile.com/developer/docs/data)
+- [Términos de uso](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy)
+
+Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG decide. Si difiere de la fuente, manda la fuente.
+
+## Prohibido siempre
+
+| Qué | Motivo |
+|---|---|
+| Leer o escribir la memoria del juego, inyectar código, enganchar el proceso | ToU 7b y 7i. Las apps que interactúan con el juego conllevan cierre inmediato de la cuenta |
+| Modificar, extraer o descompilar archivos del juego | ToU 7b, 7i y Developer Docs |
+| Capturar o descifrar el tráfico, o conectarse a los servidores con otro cliente | ToU 7e, 7i |
+| Bots y acciones automáticas (temporizadores, reacción a logs, lectura de pantalla) | ToU 7c y reglas de macros |
+| Endpoints internos o no documentados, incluidos los de la web de trade | Developer Docs: «Available Resources», ToU 7i |
+| Extraer datos (scraping) de pathofexile.com | ToU 7f |
+| Pedir o guardar contraseña, `POESESSID` o cookies | ToU, cláusula de contraseñas (16) |
+| Eludir límites de peticiones | ToU, cláusula de APIs (22) |
+| Monetizar, o aparentar ser oficial | Developer Docs, ToU 6 |
+
+## Permitido por GGG con condiciones, NO habilitado aquí
+
+| Qué | Condiciones oficiales | Decisión del proyecto |
+|---|---|---|
+| Macros | Pulsación manual, función fija, una sola acción en el juego | No se harán |
+| Leer la pantalla | Una lectura por pulsación manual, usuario informado | No se hará |
+| Leer el portapapeles | Una lectura por pulsación manual, usuario informado | Desactivado; requiere aprobación |
+| Leer el log del juego | El usuario sabe qué se hace con los datos | Desactivado; requiere aprobación. Solo lectura y nunca puede disparar una acción en el juego |
+| API oficial | Ver abajo | Bloqueada hasta tener registro |
+
+## API oficial: requisitos antes de escribir código de red
+
+Al revisar los docs, GGG indicaba que **no puede procesar solicitudes nuevas de registro**. Además exige un `User-Agent` con esta forma:
+`OAuth {clientId}/{version} (contact: {contacto})`.
+Sin registro no hay `clientId`, y por eso la app no hace ninguna petición, tampoco a los endpoints públicos. Es una lectura prudente nuestra; se puede consultar a GGG.
+
+Cuando haya registro:
+
+1. Lista cerrada de URLs documentadas; sin seguir redirecciones.
+2. OAuth Authorization Code + PKCE (S256) con cliente público, comprobando `state`. Nunca un secreto en el código.
+3. Scopes mínimos. Tokens en el llavero del sistema, nunca en la base de datos, logs ni git.
+4. Interpretar `X-Rate-Limit-*` y `Retry-After`. Una sola petición a la vez, límites persistentes entre reinicios.
+5. Ante un 4xx, parar; no reintentar en bucle. Demasiadas peticiones inválidas restringen el acceso.
+6. El contacto lo elige el usuario; no usar su correo personal sin permiso.
+
+Disponible para PoE2 según los docs: perfil, personajes, ligas, filtros de objetos, histórico horario del Currency Exchange y castillos de endgame.
+**Solo PoE1:** alijo de la cuenta y alijos públicos.
+Los scopes `service:*` no están disponibles para clientes públicos (apps de escritorio).
+
+El árbol de pasivas de PoE2 tiene exportación oficial: [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export).
+
+## Lista para cada función nueva
+
+- [ ] ¿Hay una fuente oficial que lo permita claramente? Enlace y fecha.
+- [ ] ¿Funciona totalmente separada del juego?
+- [ ] ¿Sin entradas automáticas ni lecturas en segundo plano no informadas?
+- [ ] ¿Sin credenciales y con los mínimos datos personales?
+- [ ] ¿Aprobada por el usuario si amplía lo permitido?
+
+Un «no» o una duda significa que no se implementa.
+
+## Aviso obligatorio si se publica
+
+> This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
