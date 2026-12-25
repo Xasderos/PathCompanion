@@ -22,6 +22,8 @@ BAD = [
     "display.get_clipboard()",
     'url = "https://poe.ninja/"',
     "from gi.repository import Secret",
+    "from gi.repository import Gtk\nGtk.UriLauncher(uri=x)",
+    'x = "https://pathofexile2.com/trade/search/poe2/"',
 ]
 
 
@@ -39,6 +41,12 @@ class ComplianceTest(unittest.TestCase):
         for url in ("https://www.pathofexile.com/trade2", "https://poe.ninja/poe2/api/builds", "http://example.com"):
             self.assertTrue(check_source(f'x = "{url}"', "net.py"))
         self.assertTrue(check_source("from gi.repository import Soup", "market.py"))
+
+    def test_browser_is_limited_to_the_trade_page(self):
+        source = 'from gi.repository import Gtk\nx = "{}"\nGtk.UriLauncher(uri=x)'
+        self.assertEqual(check_source(source.format("https://pathofexile2.com/trade/search/poe2/"), "trade.py"), [])
+        for url in ("https://pathofexile2.com/api/trade/search", "https://www.pathofexile.com/trade2", "https://pathofexile2.com/"):
+            self.assertTrue(check_source(source.format(url), "trade.py"))
 
     def test_exceptions_are_per_file(self):
         self.assertEqual(check_source("import subprocess", "clipboard.py"), [])

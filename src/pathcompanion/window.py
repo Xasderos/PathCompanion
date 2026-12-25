@@ -5,16 +5,15 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
 from pathcompanion.item import parse_item
-from pathcompanion.keyring import load_key, save_key
-from pathcompanion.overlay import describe_kind, item_view, modifier_detail, price_view, search_controls
+from pathcompanion.itemview import item_view, price_view, trade_button
 from pathcompanion.pob import PobError, parse_build
-from pathcompanion.price import ranked
 from pathcompanion.settings import LIMITS, load_settings, load_text, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
+from pathcompanion.trade import prepare
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
 ACTION_HELP = {
-    "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo y prepara la búsqueda de precio.",
+    "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo, muestra sus tiers y prepara la búsqueda en trade.",
     "equip": "Tras copiar un objeto con Ctrl+C en el juego, lo guarda en tu equipo.",
     "open": "Muestra esta ventana.",
     "hide": "Quita el panel sin esperar ni usar el ratón.",
@@ -338,12 +337,12 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self._result)
         return Gtk.ScrolledWindow(child=Adw.Clamp(child=box, maximum_size=560), hscrollbar_policy=Gtk.PolicyType.NEVER)
 
-    def show_item(self, text, chosen):
-        """Continúa aquí con el objeto del panel y los modificadores marcados en él."""
+    def show_item(self, text, entries):
+        """Continúa aquí con el objeto del panel y lo que se haya marcado y ajustado en él."""
         self._stack.set_visible_child_name("inspect")
-        self._inspect(text, chosen)
+        self._inspect(text, entries)
 
-    def _inspect(self, text, chosen=None):
+    def _inspect(self, text, entries=None):
         if not text.strip():
             return
         item = parse_item(text)
@@ -358,44 +357,18 @@ class MainWindow(Adw.ApplicationWindow):
             return equipment.load_equipment(db, active) if active else {}, warning, active, load_settings(db)
 
         equipped, warning, active, settings = self._database(load)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        modifiers = ranked(item)
-        checks, filters = search_controls(modifiers, settings, chosen)
-        box.append(item_view(item, equipped, warning, modifiers=False,
-                             price=price_view(self.get_application().market, item, text, settings, modifiers, checks)))
-        if item.modifiers and item.rarity != "Currency":
-            box.append(self._search_view(modifiers, checks, filters))
+        app = self.get_application()
+        entries = prepare(item, settings) if entries is None else entries
         slots = equipment.possible_slots(item.item_class) if active else ()
-        if slots:
-            buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-            for slot in slots:
-                button = Gtk.Button(label=f"Guardar en {slot}")
-                button.connect("clicked", lambda _, slot=slot: self.toast(self.get_application().equip(item, text, slot)))
-                buttons.append(button)
-            box.append(buttons)
-        self._result.set_child(box)
+        buttons = Gtk.Box(spacing=8, css_classes=["actions"]) if slots else None
+        for slot in slots:
+            button = Gtk.Button(label=f"Guardar en {slot}")
+            button.connect("clicked", lambda _, slot=slot: self.toast(app.equip(item, text, slot)))
+            buttons.append(button)
+        trade = trade_button(app.market, item, entries, settings) if entries and item.rarity != "Currency" else None
+        self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
-
-    @staticmethod
-    def _search_view(modifiers, checks, filters):
-        filters.set_selectable(True)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        hint = "Primero los de mejor tier y, a igual tier, mejor tirada. Desmarca los que no quieras tener en cuenta."
-        if not any(m.tier is not None or m.roll is not None for m in modifiers):
-            hint = "Este texto no incluye tiers ni rangos, así que se mantiene el orden del juego. Prueba a copiarlo con Ctrl+Alt+C."
-        group = Adw.PreferencesGroup(title="Modificadores", description=hint)
-        for check, modifier in zip(checks, modifiers):
-            row = text_row("\n".join(modifier.lines) or modifier.name, describe_kind(modifier), activatable_widget=check)
-            row.add_prefix(check)
-            row.add_suffix(Gtk.Label(label=modifier_detail(modifier), css_classes=["number"]))
-            group.add(row)
-        search = Adw.PreferencesGroup(title="Para buscar en la web de trade", description=(
-            "Por si quieres comprobarlo a mano en la web oficial."))
-        search.add(filters)
-        box.append(group)
-        box.append(search)
-        return box
 
     # Ajustes
 
@@ -424,7 +397,7 @@ class MainWindow(Adw.ApplicationWindow):
             return row
 
         theme = switch("system_theme", "Usar el tema del sistema",
-                       "El panel y la ventana siguen los colores del escritorio. Si no, usan los oscuros de PathCompanion.")
+                       "El panel y la ventana siguen los colores del escritorio. Si no, usan los propios, inspirados en Path of Exile.")
         theme.connect("notify::active", lambda *_: self.get_application().reload_theme())
         page = Adw.PreferencesPage()
         for title, description, rows in (
@@ -440,37 +413,21 @@ class MainWindow(Adw.ApplicationWindow):
                        "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
-            ("Precios", "Los únicos y las divisas se consultan en poe.ninja. Los raros, en StashSage, que recibe el texto del objeto.",
-             self._price_rows(switch)),
-            ("Búsqueda por modificadores", "El precio se calcula con los objetos que comparten los modificadores marcados.", (
-                switch("adapt", "Adaptar la búsqueda",
-                       "Si hay pocos parecidos, baja el valor mínimo y descarta los modificadores menos importantes, hasta la mitad."),
-                number("min_results", "Parecidos suficientes", "Con estos resultados, la búsqueda deja de adaptarse."),
-                number("min_percent", "Valor mínimo (%)",
-                       "Por debajo de 100, también cuentan objetos algo peores que el tuyo. Se aplica también a los filtros para trade.", 5),
-                switch("check_others", "Marcar implícitos, runas y encantamientos",
-                       "Si no, empiezan desmarcados."))),
-            ("Precios vistos", "Los objetos raros y mágicos que inspecciones con nota de precio sirven para valorar otros. Se quedan en este equipo.", (
-                switch("remember", "Recordar los precios que inspecciono"),
-                number("remember_days", "Días que se conservan"),
-                self._forget_row())),
+            ("Precios", "Los únicos y las divisas se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
+            ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
+                number("mark_best", "Modificadores marcados de entrada", "Empieza por los mejores. Con muchos a la vez apenas hay resultados."),
+                switch("check_others", "Marcar implícitos, runas y encantamientos", "Si no, empiezan desmarcados."),
+                switch("min_from_value", "Buscar desde el valor del objeto",
+                       "Si no, cada modificador se busca desde el mínimo de su tier. En ambos casos puedes ajustarlo con la barra."),
+                number("min_percent", "Parte del valor que se pide (%)",
+                       "Solo al buscar desde el valor del objeto, o si el texto copiado no incluye los rangos.", 5),
+                choice("trade_status", "Vendedores", ["Compra inmediata", "Compra inmediata o en persona", "Todos"]))),
         ):
             group = Adw.PreferencesGroup(title=title, description=description)
             for row in rows:
                 group.add(row)
             page.add(group)
         return page
-
-    def _forget_row(self):
-        def forget(_):
-            count = self.get_application().market.forget_seen()
-            self.toast(f"Precios borrados: {count}")
-
-        button = Gtk.Button(label="Borrar", valign=Gtk.Align.CENTER)
-        button.connect("clicked", forget)
-        row = Adw.ActionRow(title="Borrar los precios vistos")
-        row.add_suffix(button)
-        return row
 
     def _price_rows(self, switch):
         market = self.get_application().market
@@ -487,32 +444,14 @@ class MainWindow(Adw.ApplicationWindow):
         league.connect("notify::selected", lambda row, _: self._database(
             lambda db: save_text(db, "league", names[row.get_selected()])))
 
-        key = Adw.PasswordEntryRow(title="Clave de StashSage", show_apply_button=True)
-        load_key(lambda current: current and key.set_title("Clave de StashSage (guardada)"))
-
-        def save(row):
-            text = row.get_text().strip()
-
-            def saved_key(ok):
-                if not ok:
-                    self.toast("No se ha podido usar el llavero del sistema.")
-                    return
-                market.key_changed()
-                row.set_text("")
-                row.set_title("Clave de StashSage" + (" (guardada)" if text else ""))
-                self.toast("Clave guardada en el llavero del sistema" if text else "Clave borrada")
-
-            save_key(text, saved_key)
-
-        key.connect("apply", save)
-        contact = Adw.EntryRow(title="Contacto para esos servicios (opcional)", show_apply_button=True,
+        contact = Adw.EntryRow(title="Contacto para poe.ninja (opcional)", show_apply_button=True,
                                text=self._database(lambda db: load_text(db, "contact")))
         contact.connect("apply", lambda row: self._database(lambda db: save_text(db, "contact", row.get_text())))
         online = switch("online", "Consultar precios al inspeccionar", "Si lo desactivas, la aplicación no se conecta a internet.")
         online.connect("notify::active", lambda row, _: row.get_active() and market.leagues(loaded))
         if online.get_active():
             market.leagues(loaded)
-        return online, league, key, contact
+        return online, league, contact
 
     # Atajos
 
@@ -531,7 +470,7 @@ class MainWindow(Adw.ApplicationWindow):
                 group.add(self._shortcut_row(shortcuts, action, title))
         privacy = Adw.PreferencesGroup(title="Tu cuenta")
         privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, archivos o pantalla."))
-        privacy.add(text_row("Tus datos se quedan aquí", "Solo se conecta a poe.ninja y StashSage para los precios. Nunca se pide tu contraseña."))
+        privacy.add(text_row("Tus datos se quedan aquí", "Solo se conecta a poe.ninja para los precios. Nunca se pide tu contraseña."))
         page.add(privacy)
         self._shortcuts_page.set_child(page)
 

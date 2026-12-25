@@ -1,4 +1,4 @@
-"""Única salida a internet de la aplicación. Servicios y condiciones en docs/COMPLIANCE.md."""
+"""Única salida a internet de la aplicación. Servicio y condiciones en docs/COMPLIANCE.md."""
 import json
 
 import gi
@@ -7,7 +7,6 @@ gi.require_version("Soup", "3.0")
 from gi.repository import Gio, GLib, Soup
 
 NINJA = "https://poe.ninja/poe2/api/economy/"
-STASHSAGE = "https://stashsage-serve.fly.dev/"
 MAX_BYTES = 8_000_000
 
 
@@ -15,17 +14,14 @@ class Client:
     def __init__(self):
         self._session = Soup.Session(timeout=20)
 
-    def request(self, url, done, contact="", headers=None, body=None):
+    def request(self, url, done, contact=""):
         """Llama a done(estado HTTP, JSON o None, segundos de Retry-After). Estado 0: sin conexión."""
-        if not url.startswith((NINJA, STASHSAGE)):
+        if not url.startswith(NINJA):
             raise ValueError("Dirección no autorizada")
-        message = Soup.Message.new("GET" if body is None else "POST", url)
+        message = Soup.Message.new("GET", url)
         message.add_flags(Soup.MessageFlags.NO_REDIRECT)
         agent = "PathCompanion/0.1 (personal desktop app" + (f"; contact: {contact})" if contact else ")")
-        for name, value in {"User-Agent": agent, **(headers or {})}.items():
-            message.get_request_headers().replace(name, value)
-        if body is not None:
-            message.set_request_body_from_bytes("application/json", GLib.Bytes.new(json.dumps(body).encode()))
+        message.get_request_headers().replace("User-Agent", agent)
 
         def finished(session, result):
             try:

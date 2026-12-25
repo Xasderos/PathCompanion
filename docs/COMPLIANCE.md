@@ -59,22 +59,36 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.
 
-## Precios: conexión a servicios de terceros
+## Precios: conexión a poe.ninja
 
-El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con los dos servicios siguientes, que documentan una API para otras aplicaciones. La lista está en `net.py` y en el verificador.
+El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones. La dirección está en `net.py` y en el verificador.
 
-| Servicio | Para qué | Condiciones que cumplimos |
-|---|---|---|
-| [poe.ninja](https://poe.ninja/docs/api) | Únicos, divisas y similares | Solo los endpoints de economía. Una descarga por lista y hora como máximo. La app se identifica; el usuario puede añadir un contacto |
-| [StashSage](https://rheinze08.github.io/StashSage/) | Estimación de raros | Clave personal que pide el usuario. Máximo 30 consultas por minuto; se respeta `Retry-After` |
+- Solo para únicos, divisas y similares, y solo los endpoints de economía. Una descarga por lista y hora como máximo; se respeta `Retry-After`.
+- No se envía el objeto. La app se identifica; el usuario puede añadir un contacto.
+- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona, de buscar en trade sin liga elegida o de abrir los ajustes. Se puede desactivar en «Ajustes».
 
-- A poe.ninja no se le envía el objeto. A StashSage se le envía su texto, sin la nota de precio, y nunca el personaje ni la cuenta.
-- La búsqueda por modificadores (`search.py`) es local: compara los parecidos que ya ha devuelto StashSage y los objetos con nota de precio que el usuario ha inspeccionado. No hace peticiones propias.
-- Esos objetos con nota se guardan solo en la base de datos local, un tiempo limitado, a partir de la misma lectura manual de `inspect` o de lo que el usuario pega. Se puede desactivar y borrar. Los parecidos de StashSage no se guardan en disco: no autoriza a redistribuir sus anuncios como conjunto de datos.
-- La clave de StashSage se guarda en el llavero del sistema, nunca en la base de datos, logs ni git.
-- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona o de abrir los ajustes. Se puede desactivar en «Ajustes».
-- La API interna de la web de trade sigue prohibida, aunque la usen otras herramientas: GGG no la documenta y la aprobación del usuario no sustituye a una fuente oficial.
-- StashSage entrena sus modelos con anuncios públicos de trade por su cuenta; no documenta si GGG se lo ha autorizado. Si el servicio cambia o GGG se pronuncia, se revisa.
+## Enlace a la web de trade
+
+Aprobado por el usuario el 2026-12-25, **conociendo las dudas de abajo**. Al pulsar «Buscar en trade», `trade.py` abre el navegador del usuario en la web oficial con la búsqueda puesta en la dirección.
+
+Fuente oficial: [notas del parche 3.29.3b](https://www.pathofexile.com/forum/view-thread/4001117) (Kieren_GGG, 2026-09-04): las URL de búsqueda «encode the entire search» y «you can share URLs without actually performing the search».
+
+Dudas aceptadas:
+
+- La nota es de PoE1. No hemos encontrado una equivalente para PoE2.
+- GGG no documenta el formato de la dirección (JSON con gzip y base64) ni los identificadores de los filtros. Los identificadores vienen de los datos publicados por Path of Building, que los obtiene de la web de trade.
+
+Condiciones:
+
+- La app no hace ninguna petición a esa web ni lee sus resultados: el usuario los ve en su navegador.
+- Una pulsación, una página. Nunca se abre sola ni en bucle, y no realiza ninguna acción en el juego.
+- El verificador solo admite esa dirección, y solo en `trade.py`.
+- La API interna de trade sigue prohibida, aunque la usen otras herramientas. Tampoco se llama a ella al actualizar los datos.
+- Si GGG se pronuncia en contra, se retira.
+
+## Datos de modificadores
+
+`assets/mods.json` se genera a mano con `scripts/build_mods.py` y viaja con la app, que no descarga nada para usarlo. Procede de repoe-fork, PoE2DB y Path of Building; licencias en `assets/mods-LICENSE.md`. Nosotros no extraemos nada de los archivos del juego. GGG no publica estos datos ni los pesos, así que hay que revisar su redistribución antes de publicar la app.
 
 ## API oficial: requisitos antes de escribir código que contacte con GGG
 

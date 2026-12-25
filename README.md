@@ -1,6 +1,6 @@
 # PathCompanion
 
-Aplicación de escritorio para Path of Exile 2 (PoE1 más adelante). Muestra sobre el juego un análisis del objeto que copies: DPS, vida y resistencias totales, tiers, calidad de las tiradas y huecos libres.
+Aplicación de escritorio para Path of Exile 2 (PoE1 más adelante). Muestra sobre el juego un análisis del objeto que copies: DPS, vida y resistencias totales, tiers, lo difícil que es conseguir cada modificador y huecos libres. También prepara su búsqueda en la web oficial de trade.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
@@ -8,7 +8,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 Para Linux con Wayland y un compositor compatible con layer-shell (probado en niri).
 
-    sudo pacman -S --needed gtk4 libadwaita gtk4-layer-shell python-gobject python-cairo wl-clipboard libsoup3 libsecret
+    sudo pacman -S --needed gtk4 libadwaita gtk4-layer-shell python-gobject python-cairo wl-clipboard libsoup3
     ./scripts/setup
 
 `setup` añade PathCompanion al menú de aplicaciones. También puedes abrirlo con `./pathcompanion`.
@@ -26,33 +26,32 @@ Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar co
 
 El panel acepta clics: marca en él los modificadores que quieras buscar. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Desde él también puedes guardar el objeto en tu equipo. Los clics fuera del panel van al juego.
 
-El porcentaje indica en qué punto de su rango cayó la tirada: 0% es el mínimo y 100% el máximo.
+Los colores son propios, con un aire a Path of Exile. En «Ajustes» puedes usar los del sistema, y cambiar la posición del panel, su cierre y los valores de búsqueda.
 
-Los colores siguen el tema del sistema, también si cambia con la app abierta. Eso, la posición del panel, su cierre y los valores de búsqueda se cambian en «Ajustes».
+## Tiers y calidad
+
+Cada modificador muestra:
+
+- **Tier**, por ejemplo «T3 de 9». T1 es siempre el mejor; el total es el de esa base.
+- **Rango** de valores de su tier y en qué punto cayó la tirada: 0% es el mínimo y 100% el máximo.
+- **Lo que cuesta conseguirlo**: «sale 1 de cada 50» significa que uno de cada 50 prefijos (o sufijos) nuevos en esa base, con ese nivel de objeto, sale con ese tier o uno mejor.
+
+Los modificadores se ordenan por esa dificultad. Difícil no siempre significa útil: depende de tu build.
+
+GGG no publica los pesos. Son estimaciones de Krakenbul publicadas por [PoE2DB](https://poe2db.tw/us/weightings) y no existen para todas las bases: faltan, entre otras, en espadas, hachas, garras, mayales, joyas y algunos escudos. Ahí se ordena por tier. Los datos van incluidos en la app; origen y licencias en [assets/mods-LICENSE.md](assets/mods-LICENSE.md).
 
 ## Precios
 
-El precio aparece en el propio panel al inspeccionar:
+- **Únicos, divisas y similares:** el precio de [poe.ninja](https://poe.ninja/poe2/economy) aparece en el panel. En los únicos es orientativo: no tiene en cuenta tus tiradas.
+- **Los demás:** «Buscar en trade» abre la web oficial en tu navegador con la búsqueda puesta, para que veas a cuánto se venden los parecidos.
 
-- **Únicos, divisas y similares:** de [poe.ninja](https://poe.ninja/poe2/economy), sin configurar nada. En los únicos es orientativo: no tiene en cuenta tus tiradas.
-- **Objetos raros:** una estimación de [StashSage](https://rheinze08.github.io/StashSage/), más un precio calculado por la app según los modificadores que marques. Necesita una clave gratuita, que se aprueba a mano: entra en su Discord, escribe por privado al bot «StashSage Serve» `!apikey request` seguido de para qué la quieres, y pega la clave en «Ajustes». Se guarda en el llavero del sistema.
+### Buscar en trade
 
-### Búsqueda por modificadores
+De entrada se marcan los cuatro mejores modificadores y cada uno se busca desde el mínimo de su tier. Marca o desmarca los que quieras, y pulsa el rango («Desde 80 (T3)») para ver las barras y cambiar el mínimo o poner un máximo. Las marcas de la barra señalan dónde empieza cada tier.
 
-La app compara los modificadores marcados con los de objetos cuyo precio conoce y muestra la mediana. Si hay menos de tres parecidos, baja el valor mínimo al 80% y al 60%, y después descarta modificadores: primero los que nadie tiene y luego los menos importantes, hasta la mitad de los marcados. El panel dice siempre qué ha relajado. Al marcar o desmarcar, el precio se recalcula al momento, sin más consultas.
+Si salen pocos resultados, desmarca alguno o baja su mínimo. En «Ajustes» eliges la liga, cuántos se marcan, si se parte del valor del objeto y qué vendedores se incluyen.
 
-Los objetos con precio salen de dos sitios:
-
-- Los parecidos que devuelve StashSage para tu objeto. Son pocos y los elige por el objeto completo, así que desmarcar modificadores no trae otros nuevos.
-- Los objetos raros y mágicos que tú inspecciones y cuyo texto incluya una nota de precio (`Note: ~b/o 5 divine`). Se guardan 14 días en tu equipo. Funciona sin clave, pero empieza vacío.
-
-Son precios pedidos, no ventas. En «Ajustes» también eliges la liga o desactivas la conexión.
-
-## Preparar una búsqueda en trade
-
-Está en el propio panel al inspeccionar. Para copiar el texto de los filtros, pulsa «Abrir en la ventana»: conserva lo que hayas marcado. Los modificadores salen ordenados por tier y, a igual tier, por tirada; los implícitos, runas y encantamientos van al final. Marca los que quieras tener en cuenta y usa los filtros resultantes en la web oficial de trade.
-
-La app no busca por ti en la web de trade: GGG no ofrece una API pública para ello y prohíbe usar la interna. El orden tampoco refleja la probabilidad real de cada modificador, que el juego no muestra.
+La app no se conecta a la web de trade ni lee sus resultados. GGG no documenta el formato de estos enlaces, así que pueden dejar de funcionar si lo cambia.
 
 ## Importar tu personaje
 
@@ -75,8 +74,10 @@ Las mismas acciones están disponibles en la terminal: `./pathcompanion ayuda`.
 
 ## Privacidad
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas, las piezas que marcas como equipadas y los objetos con nota de precio que inspeccionas (se puede desactivar y borrar). De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. Solo se conecta a poe.ninja y a StashSage para los precios; a StashSage le envía el texto del objeto raro que inspeccionas, y nunca tu personaje ni tu cuenta. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Buscar en trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
 
 ## Desarrollar
 
 `./scripts/test` pasa el verificador de cumplimiento y los tests. Normas: [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
+
+Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py`.

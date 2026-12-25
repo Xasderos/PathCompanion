@@ -1,0 +1,97 @@
+import base64
+import gzip
+import json
+import unittest
+
+from pathcompanion.item import Modifier, parse_item
+from pathcompanion.settings import DEFAULTS
+from pathcompanion.trade import SITE, build_link, build_query, make_filter, open_link, prepare
+from test_affixes import REAL_BOW
+from test_item import BOW, RING
+
+
+def by_name(entries, name):
+    return next(e for e in entries if e.modifier.name == name)
+
+
+class TradeTest(unittest.TestCase):
+    def test_searches_from_the_tier_minimum(self):
+        entries = prepare(parse_item(REAL_BOW), DEFAULTS)
+        physical, = by_name(entries, "Merciless").filters
+        self.assertEqual((physical.value, physical.minimum, physical.maximum, physical.high), (175, 170, None, 179))
+        self.assertEqual((physical.tier_at(170), physical.tier_at(169), physical.tier_at(1)), (1, 2, None))
+        self.assertLess(physical.low, 60)
+        added, = by_name(entries, "Burnished").filters
+        self.assertEqual((added.value, added.minimum), (9, 7))
+
+    def test_can_search_from_the_item_value(self):
+        entries = prepare(parse_item(REAL_BOW), DEFAULTS | {"min_from_value": 1, "min_percent": 90})
+        self.assertEqual(by_name(entries, "Merciless").filters[0].minimum, 157.5)
+
+    def test_text_without_ranges_uses_the_value(self):
+        found = make_filter("+40 to maximum Life", Modifier(""), None, "Rings", DEFAULTS)
+        self.assertEqual((found.minimum, found.low, found.high, found.adjustable), (40, 20, 60, True))
+
+    def test_marks_the_best(self):
+        entries = prepare(parse_item(REAL_BOW), DEFAULTS | {"mark_best": 2})
+        self.assertEqual([e.active for e in entries], [True, True, False, False])
+        entries = prepare(parse_item(RING), DEFAULTS)
+        self.assertFalse(entries[-1].active)
+        self.assertTrue(prepare(parse_item(RING), DEFAULTS | {"check_others": 1})[-1].active)
+
+    def test_local_variants_depend_on_the_item(self):
+        speed = Modifier("Suffix Modifier", lines=["10% increased Attack Speed"])
+        weapon, gloves = (make_filter(speed.lines[0], speed, None, c, DEFAULTS).ids for c in ("Bows", "Gloves"))
+        self.assertTrue(weapon and gloves)
+        self.assertFalse(set(weapon) & set(gloves))
+
+    def test_opposite_wording_changes_the_sign(self):
+        line = "20% reduced Attribute Requirements"
+        found = make_filter(line, Modifier("Suffix Modifier"), None, "Bows", DEFAULTS)
+        self.assertTrue(found.negated)
+        entries = prepare(parse_item(REAL_BOW), DEFAULTS)[:1]
+        entries[0].filters = [found]
+        self.assertEqual(build_query(parse_item(REAL_BOW), entries)["stats"][0]["filters"][0]["value"], {"max": -20})
+
+    def test_unknown_text_cannot_be_searched(self):
+        entries = prepare(parse_item(RING.replace("to maximum Life", "to Imaginary Stat")), DEFAULTS)
+        life = by_name(entries, "Hale")
+        self.assertEqual((life.searchable, life.active, life.filters[0].adjustable), (False, False, False))
+
+    def test_query(self):
+        item = parse_item(REAL_BOW)
+        entries = prepare(item, DEFAULTS)
+        by_name(entries, "Merciless").filters[0].maximum = 175
+        query = build_query(item, entries, "securable")
+        self.assertEqual(query["status"], {"option": "securable"})
+        self.assertEqual(query["filters"]["type_filters"]["filters"],
+                         {"category": {"option": "weapon.bow"}, "rarity": {"option": "nonunique"}})
+        limits = [f["value"] for f in query["stats"][0]["filters"]]
+        self.assertIn({"min": 170, "max": 175}, limits)
+        self.assertIn({"min": 7}, limits)
+
+    def test_adds_up_repeated_stats(self):
+        item = parse_item(BOW)
+        entries = [e for e in prepare(item, DEFAULTS) if e.modifier.name == "Champion's"] * 2
+        for entry in entries:
+            entry.active = True
+        filters = build_query(item, entries)["stats"][0]["filters"]
+        self.assertEqual([f["value"]["min"] for f in filters], [90, 196])
+
+    def test_fractured_accepts_either_group(self):
+        item = parse_item(BOW)
+        entries = [by_name(prepare(item, DEFAULTS), "Flaring")]
+        entries[0].active = True
+        group = build_query(item, entries)["stats"][1]
+        self.assertEqual((group["type"], group["value"]), ("count", {"min": 1}))
+        self.assertEqual([f["id"].split(".")[0] for f in group["filters"]], ["fractured", "explicit"])
+
+    def test_link_contains_the_query(self):
+        query = build_query(parse_item(REAL_BOW), prepare(parse_item(REAL_BOW), DEFAULTS))
+        link = build_link(query, "Liga X")
+        self.assertTrue(link.startswith(SITE + "Liga%20X/H4sI"))
+        packed = link.rsplit("/", 1)[1]
+        self.assertNotRegex(packed, r"[^\w-]")
+        self.assertEqual(json.loads(gzip.decompress(base64.urlsafe_b64decode(packed + "=" * (-len(packed) % 4)))), query)
+        with self.assertRaises(ValueError):
+            open_link("https://example.com/", None, print)

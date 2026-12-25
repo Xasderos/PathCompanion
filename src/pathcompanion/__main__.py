@@ -2,7 +2,7 @@ import sys
 
 USAGE = """Uso: pathcompanion [orden]
   open                       abre la ventana principal (por defecto)
-  inspect                    muestra el objeto copiado, lo compara con tu equipo y prepara la búsqueda de precio
+  inspect                    muestra el objeto copiado, lo compara con tu equipo y prepara la búsqueda en trade
   equip [hueco]              guarda el objeto copiado como equipado (p. ej. "Ring 2")
   link <nombre> [archivo]    enlaza una build guardada en Path of Building y la mantiene al día
   import <nombre>            importa una sola vez desde un código de Path of Building copiado

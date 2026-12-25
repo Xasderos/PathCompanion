@@ -8,10 +8,13 @@ ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion
 ALLOWED_GI = {"Adw", "Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
 EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},"overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
-                 "market.py": {"json"}, "net.py": {"json"}}
-EXTRA_GI = {"net.py": {"Soup"}, "keyring.py": {"Secret"}}
-# Únicos servicios a los que se conecta la app: ver «Precios» en docs/COMPLIANCE.md.
-ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/", "https://stashsage-serve.fly.dev/"}}
+                 "market.py": {"json"}, "net.py": {"json"}, "affixes.py": {"functools", "json"},
+                 "trade.py": {"base64", "functools", "json", "zlib"}}
+EXTRA_GI = {"net.py": {"Soup"}}
+# net.py: único servicio al que se conecta la app. trade.py: página que abre el navegador del usuario, nunca la app.
+# Ver «Precios» y «Enlace a la web de trade» en docs/COMPLIANCE.md.
+ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/"}, "trade.py": {"https://pathofexile2.com/trade/search/poe2/"}}
+OPENS_BROWSER = re.compile(r"uri_?launcher|show_uri|launch_default|open_uri", re.IGNORECASE)
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
 
@@ -30,6 +33,8 @@ FORBIDDEN_TEXT = [
 
 def check_source(source, filename):
     problems = [why for pattern, why in FORBIDDEN_TEXT if re.search(pattern, source, re.IGNORECASE)]
+    if filename != "trade.py" and OPENS_BROWSER.search(source):
+        problems.append("abrir el navegador fuera de trade.py")
     if not filename.endswith(".py"):
         return problems
     allowed = ALLOWED_MODULES | EXTRA_MODULES.get(filename, set())

@@ -1,6 +1,6 @@
 """Ajustes de la aplicación. Los que no se han cambiado usan su valor por defecto."""
 DEFAULTS = {
-    "system_theme": 1,   # colores del sistema; si no, los propios de la aplicación
+    "system_theme": 0,   # colores del sistema en lugar de los propios
     "horizontal": 0,     # 0 izquierda, 1 centro, 2 derecha
     "vertical": 1,       # 0 arriba, 1 centro, 2 abajo
     "margin": 24,        # píxeles hasta el borde
@@ -8,15 +8,14 @@ DEFAULTS = {
     "hide_after": 15,    # segundos
     "toggle": 1,         # repetir el atajo con el mismo objeto cierra el panel
     "online": 1,         # consultar precios al inspeccionar
-    "min_percent": 100,  # mínimo de los filtros, respecto al valor del objeto
+    "min_from_value": 0, # buscar desde el valor del objeto en vez de desde el mínimo de su tier
+    "min_percent": 100,  # con lo anterior, o sin rangos en el texto: parte del valor que se pide
+    "mark_best": 4,      # cuántos afijos se marcan de entrada, empezando por los mejores
     "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
-    "adapt": 1,          # relajar la búsqueda si hay pocos parecidos
-    "min_results": 3,    # parecidos con los que la búsqueda deja de relajarse
-    "remember": 1,       # guardar los objetos inspeccionados que llevan nota de precio
-    "remember_days": 14,
+    "trade_status": 1,   # 0 compra inmediata, 1 también en persona, 2 todos
 }
 LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
-          "min_results": (1, 10), "remember_days": (1, 90)}
+          "mark_best": (0, 6), "trade_status": (0, 2)}
 
 
 def load_settings(db):
@@ -32,7 +31,7 @@ def save_setting(db, key, value):
     db.execute("INSERT INTO setting VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
 
 
-# Textos: liga de los precios ("" es la actual) y contacto opcional que se envía a los servicios de precios.
+# Textos: liga de los precios ("" es la actual) y contacto opcional que se envía a poe.ninja.
 TEXTS = {"league", "contact"}
 
 
