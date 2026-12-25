@@ -131,6 +131,7 @@ def parse_item(text):
     item = Item(head[0].removeprefix("Item Class: "), head[1].removeprefix("Rarity: "),
                 names[0], names[1] if len(names) > 1 else "")
 
+    loose = []  # (sección, línea sin cabecera ni tipo)
     for index, section in enumerate(filter(None, sections[1:])):
         modifier = None
         # Las propiedades solo aparecen en la sección que sigue a la cabecera.
@@ -157,4 +158,13 @@ def parse_item(text):
             else:
                 kind = _LINE_KIND.search(line)
                 item.modifiers.append(Modifier(kind[1] if kind else "", lines=[_LINE_KIND.sub("", line)]))
+                if not kind and index and not line.startswith("Grants Skill: "):
+                    loose.append((index, item.modifiers[-1]))
+    if item.rarity == "Unique" and loose:
+        # La historia y las instrucciones van en secciones propias, detrás de los modificadores. Con cabeceras,
+        # ninguna línea suelta es un modificador; sin ellas, solo lo son las de la primera sección.
+        has_headers = any(_HEADER.match(line) for section in sections[1:] for line in section)
+        first = None if has_headers or "Unidentified" in item.flags else loose[0][0]
+        extra = [id(modifier) for index, modifier in loose if index != first]
+        item.modifiers = [m for m in item.modifiers if id(m) not in extra]
     return item

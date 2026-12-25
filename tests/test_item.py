@@ -87,6 +87,18 @@ class ItemTest(unittest.TestCase):
         self.assertEqual(item.properties, [("Stack Size", "3/20")])
         self.assertIsNone(item.open_affixes)
 
+    def test_unique_flavour_text_is_not_a_modifier(self):
+        head = "Item Class: Sceptres\nRarity: Unique\nTest Name\nTest Base\n--------\nSpirit: 100\n--------\nItem Level: 80\n--------\n"
+        skill = "Grants Skill: Level 11 Test\n--------\n10% increased Damage (rune)\n--------\n"
+        story = "--------\nUna historia de 3 reyes,\ny su final.\n--------\nPlace into a Socket.\n--------\nCorrupted\n"
+        expected = ["Grants Skill: Level 11 Test", "10% increased Damage", "+30 to maximum Life", "Cannot be Frozen"]
+        for mods in ("+30 to maximum Life\nCannot be Frozen\n",
+                     "{ Unique Modifier — Life }\n+30 to maximum Life\n{ Unique Modifier }\nCannot be Frozen\n"):
+            item = parse_item(head + skill + mods + story)
+            self.assertEqual([line for m in item.modifiers for line in m.lines], expected)
+            self.assertEqual(item.flags, ["Corrupted"])
+        self.assertEqual(parse_item(head + "Unidentified\n" + story).modifiers, [])
+
     def test_rejects_other_text(self):
         for text in ("", "una contraseña", "Item Class: Bows", BOW + "x" * 20_000):
             self.assertIsNone(parse_item(text))
