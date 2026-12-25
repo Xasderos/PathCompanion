@@ -24,7 +24,7 @@ Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del
 ## Técnica
 
 - Python del sistema, GTK4 y gtk4-layer-shell, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
-- Entorno del usuario: CachyOS, niri (Wayland). El atajo lo define niri, no la app.
+- Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). El atajo lo define niri, no la app.
 - `item.py` interpreta el texto, `clipboard.py` hace la lectura única y `overlay.py` dibuja el panel.
 - Base de datos: `data/pathcompanion.db` (fuera de git). El overlay todavía no la usa.
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
