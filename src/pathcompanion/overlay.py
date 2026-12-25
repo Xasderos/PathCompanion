@@ -24,7 +24,7 @@ from pathcompanion.net import Client
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
-from pathcompanion.trade import prepare
+from pathcompanion.trade import can_search, prepare
 from pathcompanion.tray import show_tray_icon
 
 
@@ -109,7 +109,7 @@ class Companion(Adw.Application):
             db.close()
         entries = prepare(item, settings)
         view = item_view(item, equipped, warning, entries, price_view(self.market, item, self._fit_window),
-                         trade_button(self.market, item, entries, settings) if entries and item.rarity != "Currency" else None,
+                         trade_button(self.market, item, entries, settings) if can_search(item, entries) else None,
                          self._panel_buttons(item, raw, entries, bool(character)))
         self.show(view, interactive=True)
         self._shown = raw

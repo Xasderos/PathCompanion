@@ -42,12 +42,14 @@ GGG no publica los pesos. Son estimaciones de Krakenbul publicadas por [PoE2DB](
 
 ## Precios
 
-- **Únicos, divisas y similares:** el precio de [poe.ninja](https://poe.ninja/poe2/economy) aparece en el panel. En los únicos es orientativo: no tiene en cuenta tus tiradas.
-- **Los demás:** «Buscar en trade» abre la web oficial en tu navegador con la búsqueda puesta, para que veas a cuánto se venden los parecidos.
+- **Divisas y similares:** el precio de [poe.ninja](https://poe.ninja/poe2/economy) aparece en el panel.
+- **Equipo, también el único:** «Buscar en trade» abre la web oficial en tu navegador con la búsqueda puesta, para que veas a cuánto se venden los parecidos.
 
 ### Buscar en trade
 
 De entrada se marcan los cuatro mejores modificadores y cada uno se busca desde el mínimo de su tier. Marca o desmarca los que quieras, y pulsa el rango («Desde 80 (T3)») para ver las barras y cambiar el mínimo o poner un máximo. Las marcas de la barra señalan dónde empieza cada tier.
+
+Los objetos únicos se buscan por su nombre exacto. Solo se marcan los modificadores que varían entre copias, empezando por tus mejores tiradas, y se buscan desde tu valor: el mínimo del rango lo cumplen todas. Se cambia en «Ajustes».
 
 Si salen pocos resultados, desmarca alguno o baja su mínimo. En «Ajustes» eliges la liga, cuántos se marcan, si se parte del valor del objeto y qué vendedores se incluyen.
 

@@ -9,7 +9,7 @@ from pathcompanion.itemview import item_view, price_view, trade_button
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_settings, load_text, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
-from pathcompanion.trade import prepare
+from pathcompanion.trade import can_search, prepare
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
 ACTION_HELP = {
@@ -365,7 +365,7 @@ class MainWindow(Adw.ApplicationWindow):
             button = Gtk.Button(label=f"Guardar en {slot}")
             button.connect("clicked", lambda _, slot=slot: self.toast(app.equip(item, text, slot)))
             buttons.append(button)
-        trade = trade_button(app.market, item, entries, settings) if entries and item.rarity != "Currency" else None
+        trade = trade_button(app.market, item, entries, settings) if can_search(item, entries) else None
         self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
@@ -413,12 +413,14 @@ class MainWindow(Adw.ApplicationWindow):
                        "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
-            ("Precios", "Los únicos y las divisas se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
+            ("Precios", "Las divisas y similares se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
             ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
                 number("mark_best", "Modificadores marcados de entrada", "Empieza por los mejores. Con muchos a la vez apenas hay resultados."),
                 switch("check_others", "Marcar implícitos, runas y encantamientos", "Si no, empiezan desmarcados."),
                 switch("min_from_value", "Buscar desde el valor del objeto",
                        "Si no, cada modificador se busca desde el mínimo de su tier. En ambos casos puedes ajustarlo con la barra."),
+                switch("unique_from_value", "Buscar los únicos desde tu tirada",
+                       "Si no, desde el mínimo de su rango, que cumplen todas las copias."),
                 number("min_percent", "Parte del valor que se pide (%)",
                        "Solo al buscar desde el valor del objeto, o si el texto copiado no incluye los rangos.", 5),
                 choice("trade_status", "Vendedores", ["Compra inmediata", "Compra inmediata o en persona", "Todos"]))),

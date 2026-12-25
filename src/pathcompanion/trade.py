@@ -119,7 +119,7 @@ def _measure(numbers, text):
     return found[0]
 
 
-def make_filter(line, modifier, ladder, item_class, settings):
+def make_filter(line, modifier, ladder, item_class, settings, unique=False):
     line = line.split(" — ")[0]
     result = Filter(plain_line(line))
     text = None
@@ -149,7 +149,7 @@ def make_filter(line, modifier, ladder, item_class, settings):
     if not ladder and not has_range and result.value > 0:
         # Sin rangos en el texto solo se conoce el valor: la barra se mueve a su alrededor.
         result.low, result.high = round(result.value / 2), round(result.value * 1.5)
-    if (ladder or has_range) and not settings["min_from_value"]:
+    if (ladder or has_range) and not settings["unique_from_value" if unique else "min_from_value"]:
         result.minimum = result.tier_low
     else:
         percent = settings["min_percent"] / 100 if result.value > 0 else 1
@@ -160,16 +160,23 @@ def make_filter(line, modifier, ladder, item_class, settings):
 def prepare(item, settings):
     """Modificadores del objeto como filtros, de mejor a peor, con los más destacados marcados."""
     entries, marked = [], 0
+    unique = item.rarity == "Unique"
+    # En un único, los modificadores sin rango son iguales en todas las copias: no hace falta buscarlos.
+    only_rolled = unique and any(m.roll is not None for m in item.modifiers)
     for modifier, ladder in ranked(item):
-        filters = [make_filter(line, modifier, ladder, item.item_class, settings) for line in modifier.lines]
+        filters = [make_filter(line, modifier, ladder, item.item_class, settings, unique) for line in modifier.lines]
         entry = Entry(modifier, ladder, filters, False)
         if is_explicit(modifier):
-            entry.active = entry.searchable and marked < settings["mark_best"]
+            entry.active = entry.searchable and marked < settings["mark_best"] and (not only_rolled or modifier.roll is not None)
             marked += entry.active
         else:
             entry.active = entry.searchable and bool(settings["check_others"])
         entries.append(entry)
     return entries
+
+
+def can_search(item, entries):
+    return item.rarity == "Unique" or bool(entries) and item.rarity != "Currency"
 
 
 def _limits(found):
@@ -196,7 +203,9 @@ def build_query(item, entries, status="available"):
     query = {"status": {"option": status}, "stats": [{"type": "and", "filters": required}, *groups]}
     category = _CATEGORIES.get(item.item_class)
     if item.rarity == "Unique":
-        query |= {"name": item.name, "type": item.base}
+        # Sin identificar, el juego solo da la base.
+        query |= {"name": item.name, "type": item.base} if item.base else {"type": base_name(item)}
+        query["filters"] = {"type_filters": {"filters": {"rarity": {"option": "unique"}}}}
     elif category:
         query["filters"] = {"type_filters": {"filters": {"category": {"option": category}, "rarity": {"option": "nonunique"}}}}
     elif base := base_name(item):

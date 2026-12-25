@@ -291,7 +291,8 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
             if not any(m.tier is not None or m.roll is not None for m in item.modifiers):
                 box.append(label("Este texto no incluye tiers ni rangos. Prueba a copiarlo con Ctrl+Alt+C.", "dim"))
             else:
-                box.append(label("T1 es el mejor tier. Marca lo que quieras buscar y pulsa su rango para ajustarlo.", "dim"))
+                hint = "Marca lo que quieras buscar y pulsa su rango para ajustarlo."
+                box.append(label(hint if item.rarity == "Unique" else f"T1 es el mejor tier. {hint}", "dim"))
             for entry in entries:
                 box.append(modifier_row(entry.modifier, entry.ladder, entry))
     if trade:

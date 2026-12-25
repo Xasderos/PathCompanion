@@ -1,4 +1,4 @@
-"""Precios de únicos, divisas y similares con las listas de poe.ninja. Los demás objetos usan trade.py."""
+"""Precios de divisas y similares con las listas de poe.ninja. Los demás objetos usan trade.py."""
 import json
 import re
 import time
@@ -6,17 +6,13 @@ from dataclasses import dataclass, field
 
 from gi.repository import GLib
 
-from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND, possible_slots
+from pathcompanion.equipment import possible_slots
 from pathcompanion.net import NINJA
 from pathcompanion.settings import load_settings, load_text
 
 CACHE_SECONDS = 3600  # poe.ninja actualiza cada hora y pide no consultar más a menudo
 PAUSE_SECONDS = 300   # tras un error, antes de volver a intentarlo
-_UNIQUE_TYPES = {
-    "Rings": "UniqueAccessories", "Amulets": "UniqueAccessories", "Belts": "UniqueAccessories",
-    "Jewels": "UniqueJewels", "Charms": "UniqueCharms", "Life Flasks": "UniqueFlasks", "Mana Flasks": "UniqueFlasks",
-    "Relics": "UniqueSanctumRelics", "Tablet": "UniqueTablets", "Tablets": "UniqueTablets",
-}
+_OTHER_GEAR = {"Jewels", "Charms", "Life Flasks", "Mana Flasks", "Relics", "Tablet", "Tablets"}
 _EXCHANGE_HINTS = [
     (r"Verisium|Alloy|\bOre$", "Verisium"), (r"Essence", "Essences"), (r"Soul Core", "SoulCores"), (r"\bRune\b", "Runes"),
     (r"Idol|^Carved ", "Idols"), (r"^Uncut ", "UncutGems"), (r"^Omen ", "Ritual"), (r"\bFlux\b", "Expedition"),
@@ -31,14 +27,6 @@ _UNITS = {"divine": "div", "exalted": "ex", "chaos": "chaos"}
 class Quote:
     price: str
     details: list[str] = field(default_factory=list)
-
-
-def unique_type(item_class):
-    if item_class in ONE_HAND | TWO_HAND:
-        return "UniqueWeapons"
-    if item_class in OFF_HAND or possible_slots(item_class) and item_class not in _UNIQUE_TYPES:
-        return "UniqueArmours"
-    return _UNIQUE_TYPES.get(item_class)
 
 
 def exchange_types(item):
@@ -102,15 +90,9 @@ class Market:
         """Llama a done(Quote o mensaje). Devuelve False, sin llamar, si este objeto no se consulta."""
         if not self._with_db(load_settings)["online"]:
             return False
-        if item.rarity == "Unique":
-            kind = unique_type(item.item_class)
-            if not kind:
-                return False
-            kinds = [("stash/current/item", kind)]
-        elif item.rarity in ("Magic", "Rare") or possible_slots(item.item_class) or item.item_class in _UNIQUE_TYPES:
+        if item.rarity in ("Magic", "Rare", "Unique") or possible_slots(item.item_class) or item.item_class in _OTHER_GEAR:
             return False
-        else:
-            kinds = [("exchange/current", kind) for kind in exchange_types(item)]
+        kinds = [("exchange/current", kind) for kind in exchange_types(item)]
         self._league(lambda league: self._search(kinds, league, item, done), done)
         return True
 
@@ -168,7 +150,7 @@ class Market:
         if stack and (count := int(stack[0].replace(",", ""))) > 1:
             details.append(f"Los {count}: {money(value * count, *units)}")
         if listings:
-            details.append(f"{listings} en venta. No tiene en cuenta tus tiradas.")
+            details.append(f"{listings} en venta")
         details.append(f"poe.ninja, {league}, {_age(age)}")
         return Quote(money(value, *units), details)
 

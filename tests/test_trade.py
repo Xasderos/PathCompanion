@@ -5,7 +5,7 @@ import unittest
 
 from pathcompanion.item import Modifier, parse_item
 from pathcompanion.settings import DEFAULTS
-from pathcompanion.trade import SITE, build_link, build_query, make_filter, open_link, prepare
+from pathcompanion.trade import SITE, build_link, build_query, can_search, make_filter, open_link, prepare
 from test_affixes import REAL_BOW
 from test_item import BOW, RING
 
@@ -85,6 +85,26 @@ class TradeTest(unittest.TestCase):
         group = build_query(item, entries)["stats"][1]
         self.assertEqual((group["type"], group["value"]), ("count", {"min": 1}))
         self.assertEqual([f["id"].split(".")[0] for f in group["filters"]], ["fractured", "explicit"])
+
+    def test_uniques_use_the_exact_name_and_their_rolls(self):
+        text = ("Item Class: Body Armours\nRarity: Unique\nTest Name\nSilk Robe\n--------\nItem Level: 80\n--------\n"
+                "{ Unique Modifier }\n+25(20-40) to maximum Life\n{ Unique Modifier }\n+30(20-30)% to Fire Resistance\n"
+                "{ Unique Modifier }\n10% increased Movement Speed\n")
+        item = parse_item(text)
+        entries = prepare(item, DEFAULTS)
+        self.assertEqual([e.active for e in entries], [True, True, False])
+        query = build_query(item, entries)
+        self.assertEqual((query["name"], query["type"]), ("Test Name", "Silk Robe"))
+        self.assertEqual([f["value"] for f in query["stats"][0]["filters"]], [{"min": 30}, {"min": 25}])
+        self.assertEqual((entries[1].filters[0].low, entries[1].filters[0].high), (20, 40))
+        self.assertEqual(prepare(item, DEFAULTS | {"unique_from_value": 0})[1].filters[0].minimum, 20)
+
+    def test_unidentified_unique_searches_by_base(self):
+        item = parse_item("Item Class: Body Armours\nRarity: Unique\nSilk Robe\n--------\nItem Level: 80\n--------\nUnidentified\n")
+        self.assertTrue(can_search(item, []))
+        query = build_query(item, [])
+        self.assertEqual((query.get("name"), query["type"]), (None, "Silk Robe"))
+        self.assertEqual(query["filters"]["type_filters"]["filters"], {"rarity": {"option": "unique"}})
 
     def test_link_contains_the_query(self):
         query = build_query(parse_item(REAL_BOW), prepare(parse_item(REAL_BOW), DEFAULTS))

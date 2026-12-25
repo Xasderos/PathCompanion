@@ -2,16 +2,13 @@ import unittest
 
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
-from pathcompanion.market import Market, exchange_types, money, unique_type
+from pathcompanion.market import Market, exchange_types, money
 from pathcompanion.settings import load_text, save_setting, save_text
 from test_item import BOW, RING
 
 CORE = {"items": [], "rates": {"exalted": 300.0, "chaos": 25.0}, "primary": "divine", "secondary": "chaos"}
 UNIQUE = "Item Class: Body Armours\nRarity: Unique\nTemporalis\nSilk Robe\n--------\nItem Level: 80\n--------\nx"
 ORB = "Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1,200/20\n--------\nx"
-ARMOURS = {"core": CORE, "lines": [
-    {"id": 1, "name": "Temporalis", "baseType": "Runemastered Silk Robe", "corrupted": False, "primaryValue": 2800, "listingCount": 1},
-    {"id": 2, "name": "Temporalis", "baseType": "Silk Robe", "corrupted": False, "primaryValue": 2565, "listingCount": 36}]}
 CURRENCY = {"core": CORE, "items": [{"id": "exalted", "name": "Exalted Orb"}], "lines": [{"id": "exalted", "primaryValue": 0.0033}]}
 
 
@@ -21,7 +18,7 @@ class FakeClient:
 
     def request(self, url, done, contact=""):
         self.calls.append((url, contact))
-        data = [{"id": "Liga X"}, {"id": "Standard"}] if url.endswith("leagues") else ARMOURS if "UniqueArmours" in url else CURRENCY
+        data = [{"id": "Liga X"}, {"id": "Standard"}] if url.endswith("leagues") else CURRENCY
         done(self.status, data if self.status == 200 else None, self.wait)
 
 
@@ -40,17 +37,17 @@ class MarketTest(unittest.TestCase):
         asked = self.market.price(parse_item(text), results.append)
         return results[0] if results else asked
 
-    def test_unique_uses_base_current_league_and_cache(self):
-        quote = self.price(UNIQUE)
-        self.assertEqual(quote.price, "2565 div")
+    def test_uses_current_league_and_cache(self):
+        quote = self.price(ORB)
+        self.assertEqual(quote.price, "0,99 ex")
         self.assertIn("poe.ninja, Liga X, ahora mismo", quote.details)
         self.assertEqual(len(self.client.calls), 2)
-        self.assertIn("league=Liga%20X&type=UniqueArmours", self.client.calls[1][0])
+        self.assertIn("league=Liga%20X&type=Currency", self.client.calls[1][0])
         self.time += 3500
-        self.assertIn("poe.ninja, Liga X, hace 58 min", self.price(UNIQUE).details)
+        self.assertIn("poe.ninja, Liga X, hace 58 min", self.price(ORB).details)
         self.assertEqual(len(self.client.calls), 2)
         self.time += 200
-        self.price(UNIQUE)
+        self.price(ORB)
         self.assertEqual(len(self.client.calls), 4)
 
     def test_chosen_league_and_stack(self):
@@ -60,23 +57,22 @@ class MarketTest(unittest.TestCase):
         self.assertEqual(len(self.client.calls), 1)
 
     def test_errors_pause_and_keep_old_prices(self):
-        self.price(UNIQUE)
+        self.price(ORB)
         self.time += 4000
         self.client.status = 503
-        self.assertEqual(self.price(UNIQUE).price, "2565 div")
+        self.assertEqual(self.price(ORB).price, "0,99 ex")
         calls = len(self.client.calls)
-        self.price(UNIQUE)
+        self.price(ORB)
         self.assertEqual(len(self.client.calls), calls)
         self.time += 400
-        self.price(UNIQUE)
+        self.price(ORB)
         self.assertGreater(len(self.client.calls), calls)
 
     def test_other_items_do_not_connect(self):
-        for text in (RING, BOW, RING.replace("Rarity: Rare", "Rarity: Magic")):
+        for text in (UNIQUE, RING, BOW, RING.replace("Rarity: Rare", "Rarity: Magic")):
             self.assertIs(self.price(text), False)
         save_setting(self.db, "online", 0)
-        for text in (UNIQUE, ORB):
-            self.assertIs(self.price(text), False)
+        self.assertIs(self.price(ORB), False)
         self.assertEqual(self.client.calls, [])
 
     def test_trade_league(self):
@@ -94,8 +90,6 @@ class MarketTest(unittest.TestCase):
         self.assertEqual((found, len(self.client.calls)), (["Liga X", "Liga X", "Standard"], 1))
 
     def test_kinds_and_money(self):
-        self.assertEqual([unique_type(c) for c in ("Bows", "Quivers", "Boots", "Rings", "Waystones")],
-                         ["UniqueWeapons", "UniqueArmours", "UniqueArmours", "UniqueAccessories", None])
         item = parse_item(ORB.replace("Exalted Orb", "Omen of Chance"))
         self.assertEqual(exchange_types(item)[:2], ["Ritual", "Currency"])
         self.assertEqual(len(set(exchange_types(item))), 14)
