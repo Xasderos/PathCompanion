@@ -26,6 +26,12 @@ Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar co
 
 El porcentaje indica en qué punto de su rango cayó la tirada: 0% es el mínimo y 100% el máximo.
 
+## Preparar una búsqueda de precio
+
+Copia el objeto con Ctrl+C y pulsa el atajo «Preparar búsqueda de precio» (asígnalo en «Atajos»), o pégalo en «Inspeccionar». Los modificadores salen ordenados por tier y, a igual tier, por tirada; los implícitos, runas y encantamientos van al final. Marca los que quieras tener en cuenta y usa los filtros resultantes en la web oficial de trade.
+
+La app no consulta precios: GGG no ofrece una API pública para buscar objetos en venta y prohíbe usar la interna de su web. El orden tampoco refleja la probabilidad real de cada modificador, que el juego no muestra.
+
 ## Importar tu personaje
 
 En Linux, Path of Building funciona de forma nativa con [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building).
@@ -41,7 +47,7 @@ También puedes pegar un código de exportación con «Importar un código», si
 
 Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X, o pégala en «Inspeccionar» y guárdala en su hueco. Esa copia se conserva hasta que la pieza cambie en Path of Building.
 
-Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Para cerrarla del todo, usa «Salir» en el menú o Ctrl+Q.
+Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana. Para cerrarla del todo, usa «Salir» en el menú o Ctrl+Q.
 
 Las mismas acciones están disponibles en la terminal: `./pathcompanion ayuda`.
 

@@ -88,7 +88,7 @@ class Item:
         """Sumas de vida y resistencias de todos los modificadores."""
         result = {"Vida": 0.0, "Res. elemental": 0.0, "Res. caos": 0.0}
         for line in (line for m in self.modifiers for line in m.lines):
-            line = _ROLL.sub(r"\1", line).split(" — ")[0]
+            line = plain_line(line)
             if match := re.fullmatch(r"([+-]\d+) to maximum Life", line):
                 result["Vida"] += float(match[1])
             elif match := re.fullmatch(r"([+-]\d+(?:\.\d+)?)% to (.+?) Resistances?", line):
@@ -100,6 +100,11 @@ class Item:
                     result["Res. elemental"] += value * len(names & _ELEMENTS)
                     result["Res. caos"] += value * ("Chaos" in names)
         return {k: v for k, v in result.items() if v}
+
+
+def plain_line(line):
+    """Línea de un modificador sin rangos ni aclaraciones."""
+    return _ROLL.sub(r"\1", line).split(" — ")[0]
 
 
 def _int(text):

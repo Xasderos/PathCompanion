@@ -3,13 +3,14 @@ import sys
 USAGE = """Uso: pathcompanion [orden]
   open                       abre la ventana principal (por defecto)
   inspect                    muestra el objeto copiado y lo compara con tu equipo
+  price                      abre el objeto copiado para preparar una búsqueda de precio
   equip [hueco]              guarda el objeto copiado como equipado (p. ej. "Ring 2")
   link <nombre> [archivo]    enlaza una build guardada en Path of Building y la mantiene al día
   import <nombre>            importa una sola vez desde un código de Path of Building copiado
   hide                       oculta el panel
   quit                       cierra la aplicación
   migrate                    crea o actualiza la base de datos"""
-ARGUMENTS = {"open": (0, 0), "inspect": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
+ARGUMENTS = {"open": (0, 0), "inspect": (0, 0), "price": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
 
 
 def main():

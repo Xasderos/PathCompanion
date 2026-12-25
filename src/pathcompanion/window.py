@@ -5,13 +5,15 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
 from pathcompanion.item import parse_item
-from pathcompanion.overlay import item_view
+from pathcompanion.overlay import describe_kind, item_view, modifier_detail
 from pathcompanion.pob import PobError, parse_build
+from pathcompanion.price import is_explicit, ranked, search_filters
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
 ACTION_HELP = {
     "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo.",
+    "price": "Tras copiar un objeto con Ctrl+C en el juego, lo abre aquí para elegir qué modificadores buscar.",
     "equip": "Tras copiar un objeto con Ctrl+C en el juego, lo guarda en tu equipo.",
     "open": "Muestra esta ventana.",
     "hide": "Quita el panel antes de que pasen los 15 segundos.",
@@ -334,6 +336,11 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self._result)
         return Gtk.ScrolledWindow(child=Adw.Clamp(child=box, maximum_size=560), hscrollbar_policy=Gtk.PolicyType.NEVER)
 
+    def show_copied(self, text):
+        """Muestra el objeto que ha leído el atajo."""
+        self._stack.set_visible_child_name("inspect")
+        self._inspect(text)
+
     def _inspect(self, text):
         if not text.strip():
             return
@@ -350,7 +357,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         equipped, warning, active = self._database(load)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.append(item_view(item, equipped, warning))
+        box.append(item_view(item, equipped, warning, modifiers=False))
+        if item.modifiers:
+            box.append(self._search_view(item))
         slots = equipment.possible_slots(item.item_class) if active else ()
         if slots:
             buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
@@ -362,6 +371,41 @@ class MainWindow(Adw.ApplicationWindow):
         self._result.set_child(box)
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
+
+    @staticmethod
+    def _search_view(item):
+        modifiers = ranked(item)
+        chosen = [is_explicit(m) for m in modifiers]
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        hint = "Primero los de mejor tier y, a igual tier, mejor tirada. Desmarca los que no quieras tener en cuenta."
+        if not any(m.tier is not None or m.roll is not None for m in modifiers):
+            hint = "Este texto no incluye tiers ni rangos, así que se mantiene el orden del juego. Prueba a copiarlo con Ctrl+Alt+C."
+        group = Adw.PreferencesGroup(title="Modificadores", description=hint)
+        filters = Gtk.Label(xalign=0, wrap=True, selectable=True)
+
+        def update():
+            lines = [text if minimum is None else f"{text}   (mín. {minimum:g})"
+                     for text, minimum in search_filters(m for m, use in zip(modifiers, chosen) if use)]
+            filters.set_label("\n".join(lines) or "No has marcado ningún modificador.")
+
+        def toggled(check, index):
+            chosen[index] = check.get_active()
+            update()
+
+        for index, modifier in enumerate(modifiers):
+            check = Gtk.CheckButton(active=chosen[index], valign=Gtk.Align.CENTER)
+            check.connect("toggled", toggled, index)
+            row = text_row("\n".join(modifier.lines) or modifier.name, describe_kind(modifier), activatable_widget=check)
+            row.add_prefix(check)
+            row.add_suffix(Gtk.Label(label=modifier_detail(modifier), css_classes=["number"]))
+            group.add(row)
+        search = Adw.PreferencesGroup(title="Para buscar en la web de trade", description=(
+            "Usa estos filtros en la web oficial. PathCompanion no consulta precios: GGG no ofrece una API para ello."))
+        search.add(filters)
+        update()
+        box.append(group)
+        box.append(search)
+        return box
 
     # Atajos
 
@@ -390,7 +434,7 @@ class MainWindow(Adw.ApplicationWindow):
         help_text = ACTION_HELP[action]
         if foreign:
             help_text += f" Definido en {foreign[0].file.name}: cámbialo en ese archivo."
-        if action in ("inspect", "equip") and any(b.repeats for b in binds):
+        if action in ("inspect", "price", "equip") and any(b.repeats for b in binds):
             help_text += " Le falta repeat=false, necesario para leer el portapapeles una sola vez por pulsación."
         row = text_row(title, help_text)
         for bind in binds:

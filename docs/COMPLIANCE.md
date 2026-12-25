@@ -43,7 +43,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 - Los atajos los gestiona niri. La app solo escribe su propio archivo de atajos, siempre con `repeat=false`, y no acepta los que taparían Ctrl+C o Ctrl+V. Para elegir uno, lee el teclado únicamente en su diálogo y con él enfocado.
 - La ventana principal nunca lee el portapapeles: GGG lo limita a pulsaciones de tecla, así que no hay botones de lectura y el usuario pega con Ctrl+V.
 - Sin vigilancia del portapapeles, temporizadores de lectura ni hooks globales de teclado. El único temporizador oculta nuestro panel.
-- `inspect` solo usa el texto para mostrar el panel. `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25). Nada se envía. Lo que no es un objeto se descarta.
+- `inspect` solo usa el texto para mostrar el panel, y `price`, para mostrar el objeto en la ventana. No se consultan precios: haría falta una API oficial de búsqueda de objetos. `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25). Nada se envía. Lo que no es un objeto se descarta.
 - El panel es una superficie independiente del compositor (layer-shell). No se engancha al juego, no lee la pantalla, no recibe el teclado y deja pasar los clics.
 
 ## Importar el personaje desde Path of Building

@@ -19,6 +19,7 @@ from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
 from pathcompanion.sync import refresh
+from pathcompanion.tray import show_tray_icon
 
 HIDE_AFTER_SECONDS = 15
 RARITY_CLASSES = {"Normal", "Magic", "Rare", "Unique"}
@@ -86,7 +87,14 @@ def comparison_rows(item, equipped):
             yield label("Valores aproximados. Actualiza esa pieza copiándola en el juego.", "dim")
 
 
-def item_view(item, equipped=None, warning=""):
+def modifier_detail(modifier):
+    detail = [f"T{modifier.tier}"] if modifier.tier is not None else []
+    if modifier.roll is not None:
+        detail.append(f"{modifier.roll}%")
+    return "  ".join(detail)
+
+
+def item_view(item, equipped=None, warning="", modifiers=True):
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel"])
     rarity = [item.rarity] if item.rarity in RARITY_CLASSES else []
     box.append(label(item.name, "name", *rarity))
@@ -111,15 +119,12 @@ def item_view(item, equipped=None, warning=""):
     for widget in comparison_rows(item, equipped or {}):
         box.append(widget)
 
+    if not modifiers:
+        return box
     if item.modifiers:
         box.append(Gtk.Separator())
     for modifier in item.modifiers:
-        detail = []
-        if modifier.tier is not None:
-            detail.append(f"T{modifier.tier}")
-        if modifier.roll is not None:
-            detail.append(f"{modifier.roll}%")
-        box.append(row(label("\n".join(modifier.lines) or modifier.name), label("  ".join(detail), "number")))
+        box.append(row(label("\n".join(modifier.lines) or modifier.name), label(modifier_detail(modifier), "number")))
         if kind := describe_kind(modifier):
             box.append(label(kind, "dim"))
     return box
@@ -136,7 +141,7 @@ class Companion(Adw.Application):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
         self._open_db = open_db
-        self._gates = {"inspect": KeyPressGate(), "equip": KeyPressGate()}
+        self._gates = {"inspect": KeyPressGate(), "price": KeyPressGate(), "equip": KeyPressGate()}
         self._window = None
         self._main = None
         self._timer = 0
@@ -152,6 +157,8 @@ class Companion(Adw.Application):
         quit_action.connect("activate", lambda *_: self.quit())
         self.add_action(quit_action)
         self.set_accels_for_action("app.quit", ["<Control>q"])
+        if connection := self.get_dbus_connection():
+            show_tray_icon(connection, self.activate)
 
     def do_command_line(self, command_line):
         command, *rest = command_line.get_arguments()[1:]
@@ -168,6 +175,10 @@ class Companion(Adw.Application):
                 self.show(message_view("No hay ningún objeto copiado. Pon el cursor encima y pulsa Ctrl+C en el juego."))
             elif command == "inspect":
                 self.inspect(item)
+            elif command == "price":
+                self.hide()
+                self.activate()
+                self._main.show_copied(raw)
             else:
                 self.show(message_view(self.equip(item, raw, *rest)))
         return 0
