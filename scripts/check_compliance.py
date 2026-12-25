@@ -18,7 +18,7 @@ ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/"}, "trade.py": {
 ALLOWED_PATHS = {"builds.py": (
     "steamapps/libraryfolders.vdf",
     "steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/BuildPlanner")}
-OPENS_BROWSER =re.compile(r"uri_?launcher|show_uri|launch_default|open_uri", re.IGNORECASE)
+OPENS_BROWSER = re.compile(r"uri_?launcher|show_uri|launch_default|open_uri", re.IGNORECASE)
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
 
