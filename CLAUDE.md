@@ -23,18 +23,19 @@ Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del
 
 ## Técnica
 
-- Python del sistema, GTK4 y gtk4-layer-shell, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
+- Python del sistema, GTK4, libadwaita y gtk4-layer-shell, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). El atajo lo define niri, no la app.
-- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única y `overlay.py` dibuja el panel.
+- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, y `window.py` la ventana principal.
+- La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
 ## Comandos
 
-- `./scripts/setup` activa el hook de git y crea la base de datos
+- `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú
 - `./scripts/test` pasa el verificador y los tests
-- `./pathcompanion inspect|equip|link|import|hide|quit|migrate`
+- `./pathcompanion [open]|inspect|equip|link|import|hide|quit|migrate`
 
 ## Git
 

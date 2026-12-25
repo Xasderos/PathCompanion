@@ -40,6 +40,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 
 - El usuario copia el objeto con el Ctrl+C del propio juego. La app **nunca** envía esa tecla ni ninguna otra.
 - Un segundo atajo manual, definido en el compositor, provoca una única lectura. Se descarta la autorrepetición de la tecla mantenida.
+- La ventana principal nunca lee el portapapeles: GGG lo limita a pulsaciones de tecla, así que no hay botones de lectura y el usuario pega con Ctrl+V.
 - Sin vigilancia del portapapeles, temporizadores de lectura ni hooks globales de teclado. El único temporizador oculta nuestro panel.
 - `inspect` solo usa el texto para mostrar el panel. `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25). Nada se envía. Lo que no es un objeto se descarta.
 - El panel es una superficie independiente del compositor (layer-shell). No se engancha al juego, no lee la pantalla, no recibe el teclado y deja pasar los clics.
@@ -51,7 +52,7 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - La app no inicia sesión, no contacta con GGG ni con PoB, y no lee los tokens ni la configuración de PoB.
 - **Prohibido usar el `client_id` de PoB** o de cualquier otra app: sería suplantarla ante GGG.
 - El código se lee del portapapeles una vez por orden manual.
-- Con `link`, la app relee el archivo local de esa build si ha cambiado, solo cuando el usuario consulta o equipa un objeto. No provoca ninguna petición a GGG ni automatiza PoB: importar allí sigue siendo manual.
+- Con `link`, la app relee el archivo local de esa build si ha cambiado, solo cuando el usuario consulta o equipa un objeto, o abre la ventana principal o vuelve a ella. No provoca ninguna petición a GGG ni automatiza PoB: importar allí sigue siendo manual.
 - `Settings.xml` de PoB contiene su sesión y no se abre nunca.
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.

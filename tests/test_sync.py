@@ -46,3 +46,14 @@ class SyncTest(unittest.TestCase):
             read_build_file(settings)
         with self.assertRaises(PobError):
             sync.find_build("Settings", self.root)
+
+    def test_character_management(self):
+        sync.link(self.db, "Uno", self.file)
+        sync.link(self.db, "Dos", self.file)
+        rows = equipment.list_characters(self.db)
+        self.assertEqual([(r[1], r[2], r[4]) for r in rows], [("Dos", "Deadeye", 1), ("Uno", "Deadeye", 0)])
+        equipment.activate(self.db, rows[1][0])
+        self.assertEqual(equipment.active_character(self.db), rows[1][0])
+        equipment.delete_character(self.db, rows[1][0])
+        self.assertIsNone(equipment.active_character(self.db))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM build_link").fetchone()[0], 1)

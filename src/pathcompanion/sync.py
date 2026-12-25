@@ -1,6 +1,7 @@
 """Mantiene un personaje al día con su archivo de build de Path of Building.
 
-Solo se comprueba cuando el usuario consulta o equipa un objeto; no hay vigilancia.
+Solo se comprueba cuando el usuario consulta o equipa un objeto, o vuelve a la ventana;
+no hay vigilancia en segundo plano.
 """
 from pathlib import Path
 
@@ -10,10 +11,14 @@ from pathcompanion.pob import PobError, read_build_file
 POB_DATA = Path.home() / ".local/share/RustyPathOfBuilding2/userdata"
 
 
+def list_builds(root=POB_DATA):
+    """Archivos de build guardados, solo dentro de las carpetas Builds de PoB. No los abre."""
+    return sorted((f for d in root.glob("*/Builds") if d.is_dir() for f in d.rglob("*.xml")),
+                  key=lambda f: f.stem.casefold())
+
+
 def find_build(name, root=POB_DATA):
-    """Busca <nombre>.xml, solo dentro de las carpetas Builds de PoB."""
-    folders = [d for pattern in ("Builds", "*/Builds") for d in root.glob(pattern) if d.is_dir()]
-    found = [f for d in folders for f in d.rglob("*.xml") if f.stem.casefold() == name.casefold()]
+    found = [f for f in list_builds(root) if f.stem.casefold() == name.casefold()]
     if len(found) == 1:
         return found[0].resolve()
     if found:
@@ -28,6 +33,10 @@ def link(db, name, path):
     character = import_build(db, name, build)
     db.execute("INSERT OR REPLACE INTO build_link VALUES (?, ?, ?, ?)", (character, str(path), *stamp))
     return build
+
+
+def unlink(db, character):
+    db.execute("DELETE FROM build_link WHERE character_id = ?", (character,))
 
 
 def refresh(db, character):

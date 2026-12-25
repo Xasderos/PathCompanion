@@ -103,11 +103,40 @@ def active_character(db):
     return row[0] if row else None
 
 
+def list_characters(db):
+    """[(id, nombre, clase, nivel, activo, archivo enlazado o None)]"""
+    return db.execute("""SELECT c.id, c.name, coalesce(nullif(c.ascendancy, ''), c.class, ''), c.level, c.active, l.path
+                         FROM character c LEFT JOIN build_link l ON l.character_id = c.id
+                         WHERE c.game_id = 'poe2' ORDER BY c.name COLLATE NOCASE""").fetchall()
+
+
+def activate(db, character):
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        db.execute("UPDATE character SET active = 0 WHERE game_id = 'poe2'")
+        db.execute("UPDATE character SET active = 1 WHERE id = ?", (character,))
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
+def delete_character(db, character):
+    db.execute("DELETE FROM character WHERE id = ?", (character,))
+
+
 def load_equipment(db, character):
     parsers = {"pob": parse_pob_item, "game": parse_item}
     rows = db.execute("SELECT slot, format, raw_text FROM equipped_item WHERE character_id = ?", (character,))
     items = {slot: parsers[form](raw) for slot, form, raw in rows}
     return {slot: item for slot, item in items.items() if item}
+
+
+def exact_slots(db, character):
+    """Huecos cuya pieza viene copiada del juego."""
+    return {slot for slot, in db.execute(
+        "SELECT slot FROM equipped_item WHERE character_id = ? AND format = 'game'", (character,))}
 
 
 def equip(db, character, slot, raw):

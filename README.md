@@ -8,10 +8,12 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 Para Linux con Wayland y un compositor compatible con layer-shell (probado en niri).
 
-    sudo pacman -S --needed gtk4 gtk4-layer-shell python-gobject python-cairo wl-clipboard
+    sudo pacman -S --needed gtk4 libadwaita gtk4-layer-shell python-gobject python-cairo wl-clipboard
     ./scripts/setup
 
-Añade un atajo en el bloque `binds` de niri. `repeat=false` es obligatorio: garantiza una lectura por pulsación.
+`setup` añade PathCompanion al menú de aplicaciones. También puedes abrirlo con `./pathcompanion`.
+
+Para el overlay, añade un atajo en el bloque `binds` de niri. `repeat=false` es obligatorio: garantiza una lectura por pulsación.
 
     Mod+X repeat=false { spawn "/ruta/a/PathCompanion/pathcompanion" "inspect"; }
     Mod+Shift+X repeat=false { spawn "/ruta/a/PathCompanion/pathcompanion" "equip"; }
@@ -30,17 +32,21 @@ En Linux, Path of Building funciona de forma nativa con [rusty-path-of-building]
 1. Abre `rusty-path-of-building poe2` y entra en Import/Export Build.
 2. Pulsa «Authorize with Path of Exile», inicia sesión en la web oficial e importa las pasivas y el equipo.
 3. Guarda la build con el nombre de tu personaje.
-4. Ejecuta `./pathcompanion link "NombreDelPersonaje"`.
+4. En PathCompanion, pulsa «Enlazar build guardada» y elígela.
 
-Desde entonces, Mod+X compara cada objeto con lo que llevas. Cuando cambies de equipo, vuelve a importar y guarda en Path of Building: la app detecta el cambio en la siguiente consulta.
+Desde entonces, cada objeto se compara con lo que llevas. Cuando cambies de equipo, vuelve a importar y guarda en Path of Building: la app recoge el cambio al volver a la ventana o en la siguiente consulta.
 
-Si guardaste la build en otra carpeta, añade la ruta del archivo a `link`. También puedes copiar un código de exportación y usar `./pathcompanion import "NombreDelPersonaje"`, sin sincronización.
+También puedes pegar un código de exportación con «Importar un código», sin sincronización.
 
-Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X. Esa copia se conserva hasta que la pieza cambie en Path of Building. Si hay dos huecos posibles, usa `./pathcompanion equip "Ring 2"`.
+Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X, o pégala en «Inspeccionar» y guárdala en su hueco. Esa copia se conserva hasta que la pieza cambie en Path of Building.
+
+Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Para cerrarla del todo, usa «Salir» en el menú o Ctrl+Q.
+
+Las mismas acciones están disponibles en la terminal: `./pathcompanion ayuda`.
 
 ## Privacidad
 
-La app lee el portapapeles una vez por cada orden tuya. Solo guarda, en `data/`, el personaje que importas y las piezas que marcas como equipadas. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. No se conecta a internet, no pide tus credenciales y no interactúa con el juego.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas y las piezas que marcas como equipadas. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. No se conecta a internet, no pide tus credenciales y no interactúa con el juego.
 
 ## Desarrollar
 

@@ -1,6 +1,7 @@
 import sys
 
-USAGE = """Uso: pathcompanion <orden>
+USAGE = """Uso: pathcompanion [orden]
+  open                       abre la ventana principal (por defecto)
   inspect                    muestra el objeto copiado y lo compara con tu equipo
   equip [hueco]              guarda el objeto copiado como equipado (p. ej. "Ring 2")
   link <nombre> [archivo]    enlaza una build guardada en Path of Building y la mantiene al día
@@ -8,11 +9,11 @@ USAGE = """Uso: pathcompanion <orden>
   hide                       oculta el panel
   quit                       cierra la aplicación
   migrate                    crea o actualiza la base de datos"""
-ARGUMENTS = {"inspect": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
+ARGUMENTS = {"open": (0, 0), "inspect": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
 
 
 def main():
-    command, *rest = sys.argv[1:] or [""]
+    command, *rest = sys.argv[1:] or ["open"]
     low, high = ARGUMENTS.get(command, (1, 0))
     if not low <= len(rest) <= high:
         print(USAGE, file=sys.stderr)
@@ -28,7 +29,7 @@ def main():
     except (OSError, ImportError, ValueError) as error:
         print(f"Falta un componente del sistema: {error}\nInstálalo con: sudo pacman -S gtk4-layer-shell", file=sys.stderr)
         return 1
-    return Companion().run(sys.argv)
+    return Companion().run([sys.argv[0], command, *rest])
 
 
 def migrate():
@@ -43,6 +44,7 @@ def import_character(name):
     from pathcompanion.db import open_database
     from pathcompanion.equipment import import_build
     from pathcompanion.pob import PobError, parse_build
+    from pathcompanion.sync import unlink
     try:
         build = parse_build(read_once())
     except PobError as error:
@@ -51,8 +53,7 @@ def import_character(name):
     db = open_database()
     try:
         character = import_build(db, name, build)
-        # Una importación manual manda sobre un enlace anterior.
-        db.execute("DELETE FROM build_link WHERE character_id = ?", (character,))
+        unlink(db, character)  # una importación manual manda sobre un enlace anterior
     finally:
         db.close()
     report(name, build)

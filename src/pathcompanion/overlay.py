@@ -11,7 +11,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, Pango
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, Pango
 
 from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
@@ -31,6 +32,8 @@ window.companion { background: transparent; }
 .Magic { color: #8f9bff; } .Rare { color: #f2e27a; } .Unique { color: #d8803f; }
 .dim { color: #9aa0aa; font-size: 12px; }
 .better { color: #7fc98a; } .worse { color: #e58a80; }
+.snippet { padding: 12px; }
+.paste { border: 1px solid alpha(currentColor, 0.25); }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 """
 
@@ -128,26 +131,33 @@ def message_view(text):
     return box
 
 
-class Companion(Gtk.Application):
+class Companion(Adw.Application):
     def __init__(self, read=read_once, application_id="io.github.pathcompanion", open_db=open_database):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
         self._open_db = open_db
         self._gates = {"inspect": KeyPressGate(), "equip": KeyPressGate()}
         self._window = None
+        self._main = None
         self._timer = 0
 
     def do_startup(self):
-        Gtk.Application.do_startup(self)
+        Adw.Application.do_startup(self)
         self.hold()  # residente, para que cada consulta sea inmediata
         provider = Gtk.CssProvider()
         provider.load_from_string(CSS)
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        quit_action = Gio.SimpleAction.new("quit", None)
+        quit_action.connect("activate", lambda *_: self.quit())
+        self.add_action(quit_action)
+        self.set_accels_for_action("app.quit", ["<Control>q"])
 
     def do_command_line(self, command_line):
         command, *rest = command_line.get_arguments()[1:]
-        if command == "quit":
+        if command == "open":
+            self.activate()
+        elif command == "quit":
             self.quit()
         elif command == "hide":
             self.hide()
@@ -163,7 +173,16 @@ class Companion(Gtk.Application):
         return 0
 
     def do_activate(self):
-        pass
+        if not self._main:
+            from pathcompanion.window import MainWindow
+            self._main = MainWindow(self, self._open_db)
+            self._main.connect("close-request", self._forget_main)
+        self._main.present()
+
+    def _forget_main(self, _window):
+        # La aplicación sigue residente para el overlay; se cierra del todo desde el menú.
+        self._main = None
+        return False
 
     def _read_item(self):
         raw = self._read()
@@ -189,7 +208,7 @@ class Companion(Gtk.Application):
         try:
             character = equipment.active_character(db)
             if not character:
-                return "Primero importa tu personaje desde Path of Building."
+                return "Primero añade tu personaje en la ventana de PathCompanion."
             # Antes de guardar, para que un cambio pendiente de PoB no pise esta pieza después.
             refresh(db, character)
             slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
@@ -198,6 +217,8 @@ class Companion(Gtk.Application):
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
+        if self._main:
+            self._main.reload()
         return f"{item.name} guardado como equipado en {slot}."
 
     def show(self, content):

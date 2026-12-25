@@ -1,5 +1,22 @@
 #!/bin/sh
+# Activa el hook de git, prepara la base de datos y añade la app al menú de aplicaciones.
 set -e
 cd "$(dirname "$0")/.."
+root=$(pwd)
 git config core.hooksPath .githooks
 ./pathcompanion migrate
+
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+id=io.github.pathcompanion
+install -Dm644 "assets/$id.svg" "$data/icons/hicolor/scalable/apps/$id.svg"
+mkdir -p "$data/applications"
+cat > "$data/applications/$id.desktop" <<END
+[Desktop Entry]
+Type=Application
+Name=PathCompanion
+Comment=Compara objetos de Path of Exile 2 con tu equipo
+Exec="$root/pathcompanion"
+Icon=$id
+Categories=Game;Utility;
+END
+echo "PathCompanion añadido al menú de aplicaciones"
