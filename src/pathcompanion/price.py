@@ -23,8 +23,8 @@ def ranked(item):
     return sorted(item.modifiers, key=key)
 
 
-def search_filters(modifiers):
-    """[(texto con # en lugar de los números, valor mínimo o None)]"""
+def search_filters(modifiers, percent=100):
+    """[(texto con # en lugar de los números, valor mínimo o None)], con el mínimo al percent % del valor."""
     result = []
     for line in (plain_line(line) for m in modifiers for line in m.lines):
         numbers = [float(n) for n in _NUMBER.findall(line)]
@@ -32,5 +32,7 @@ def search_filters(modifiers):
             minimum = sum(numbers) / 2  # el daño añadido se filtra por su media
         else:
             minimum = numbers[0] if numbers else None
+        if minimum and minimum > 0:
+            minimum = round(minimum * percent / 100, 1 if percent < 100 else 2)
         result.append((_NUMBER.sub("#", line), minimum))
     return result

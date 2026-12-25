@@ -96,14 +96,16 @@ def modifier_detail(modifier):
     return "  ".join(detail)
 
 
-def search_controls(modifiers):
+def search_controls(modifiers, settings, chosen=None):
     """(casillas, etiqueta): una casilla por modificador y los filtros de los marcados."""
-    checks = [Gtk.CheckButton(active=is_explicit(m), valign=Gtk.Align.CENTER) for m in modifiers]
+    chosen = chosen or [is_explicit(m) or bool(settings["check_others"]) for m in modifiers]
+    checks = [Gtk.CheckButton(active=active, valign=Gtk.Align.CENTER) for active in chosen]
     filters = label("")
 
     def update(*_):
+        marked = [m for m, c in zip(modifiers, checks) if c.get_active()]
         lines = [text if minimum is None else f"{text}   (mín. {minimum:g})"
-                 for text, minimum in search_filters(m for m, c in zip(modifiers, checks) if c.get_active())]
+                 for text, minimum in search_filters(marked, settings["min_percent"])]
         filters.set_label("\n".join(lines) or "No has marcado ningún modificador.")
 
     for check, modifier in zip(checks, modifiers):
@@ -113,8 +115,8 @@ def search_controls(modifiers):
     return checks, filters
 
 
-def item_view(item, equipped=None, warning="", modifiers=True, search=False):
-    """Con search, los modificadores salen ordenados y con casillas para preparar la búsqueda."""
+def item_view(item, equipped=None, warning="", modifiers=True, search=None):
+    """Con search (modificadores ordenados, casillas, filtros), incluye los controles de búsqueda."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel"])
     rarity = [item.rarity] if item.rarity in RARITY_CLASSES else []
     box.append(label(item.name, "name", *rarity))
@@ -143,8 +145,7 @@ def item_view(item, equipped=None, warning="", modifiers=True, search=False):
         return box
     if item.modifiers:
         box.append(Gtk.Separator())
-    shown = ranked(item) if search else item.modifiers
-    checks, filters = search_controls(shown) if search else ([], None)
+    shown, checks, filters = search or (item.modifiers, [], None)
     for index, modifier in enumerate(shown):
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         texts.append(row(label("\n".join(modifier.lines) or modifier.name), label(modifier_detail(modifier), "number")))
@@ -176,10 +177,11 @@ class Companion(Adw.Application):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
         self._open_db = open_db
-        self._gates = {"inspect": KeyPressGate(), "price": KeyPressGate(), "equip": KeyPressGate()}
+        self._gates = {"inspect": KeyPressGate(), "equip": KeyPressGate()}
         self._window = None
         self._main = None
         self._timer = 0
+        self._shown = None  # texto del objeto visible en el panel
         self._hide_after = None  # segundos, o None si el panel no se oculta solo
 
     def do_startup(self):
@@ -210,11 +212,7 @@ class Companion(Adw.Application):
                 # El texto que no es un objeto se descarta sin mostrarlo ni guardarlo.
                 self.show(message_view("No hay ningún objeto copiado. Pon el cursor encima y pulsa Ctrl+C en el juego."))
             elif command == "inspect":
-                self.inspect(item)
-            elif command == "price":
-                self.hide()
-                self.activate()
-                self._main.show_copied(raw)
+                self.inspect(item, raw)
             else:
                 self.show(message_view(self.equip(item, raw, *rest)))
         return 0
@@ -235,15 +233,42 @@ class Companion(Adw.Application):
         raw = self._read()
         return parse_item(raw), raw
 
-    def inspect(self, item):
+    def inspect(self, item, raw):
         db = self._open_db()
         try:
+            settings = load_settings(db)
+            if settings["toggle"] and self._shown == raw:
+                self.hide()
+                return
             character = equipment.active_character(db)
             warning = refresh(db, character) if character else ""
             equipped = equipment.load_equipment(db, character) if character else {}
         finally:
             db.close()
-        self.show(item_view(item, equipped, warning, search=True), interactive=True)
+        modifiers = ranked(item)
+        checks, filters = search_controls(modifiers, settings)
+        view = item_view(item, equipped, warning, search=(modifiers, checks, filters))
+        view.append(self._panel_buttons(item, raw, checks, bool(character)))
+        self.show(view, interactive=True)
+        self._shown = raw
+
+    def _panel_buttons(self, item, raw, checks, can_equip):
+        buttons = Adw.WrapBox(child_spacing=8, line_spacing=8, margin_top=6)
+
+        def add(text, action):
+            button = Gtk.Button(label=text)
+            button.connect("clicked", lambda _: action())
+            buttons.append(button)
+
+        for slot in equipment.possible_slots(item.item_class) if can_equip else ():
+            add(f"Guardar en {slot}", lambda slot=slot: self.show(message_view(self.equip(item, raw, slot))))
+        add("Abrir en la ventana", lambda: self._open_in_window(raw, [c.get_active() for c in checks]))
+        return buttons
+
+    def _open_in_window(self, raw, chosen):
+        self.hide()
+        self.activate()
+        self._main.show_item(raw, chosen)
 
     def equip(self, item, raw, slot=None):
         options = equipment.possible_slots(item.item_class)
@@ -260,7 +285,7 @@ class Companion(Adw.Application):
             refresh(db, character)
             slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
             if not slot:
-                return f"Puede ir en {' o '.join(options)}. Elige el hueco con: pathcompanion equip \"{options[1]}\""
+                return f"Puede ir en {' o '.join(options)}. Inspecciónalo y elige el hueco en el panel."
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
@@ -279,14 +304,17 @@ class Companion(Adw.Application):
         # Los avisos no tienen botón de cerrar, así que se ocultan siempre.
         self._hide_after = settings["hide_after"] if settings["auto_hide"] or not interactive else None
         if interactive:
-            content = self._with_close_button(content)
+            content = self._with_close_button(content, settings["margin"])
         window = Gtk.Window(application=self, child=content, decorated=False, css_classes=["companion"])
         Layer.init_for_window(window)
         Layer.set_namespace(window, "pathcompanion")
         Layer.set_layer(window, Layer.Layer.OVERLAY)
         Layer.set_keyboard_mode(window, Layer.KeyboardMode.NONE)
-        Layer.set_anchor(window, Layer.Edge.LEFT, True)
-        Layer.set_margin(window, Layer.Edge.LEFT, 24)
+        for edges, position in (((Layer.Edge.LEFT, None, Layer.Edge.RIGHT), settings["horizontal"]),
+                                ((Layer.Edge.TOP, None, Layer.Edge.BOTTOM), settings["vertical"])):
+            if (edge := edges[position]) is not None:  # sin anclar, el compositor lo centra
+                Layer.set_anchor(window, edge, True)
+                Layer.set_margin(window, edge, settings["margin"])
         if interactive:
             self._keep_while_used(window)
         else:
@@ -295,10 +323,10 @@ class Companion(Adw.Application):
         window.present()
         self._start_timer()
 
-    def _with_close_button(self, content):
+    def _with_close_button(self, content, margin):
         heights = [m.get_geometry().height for m in Gdk.Display.get_default().get_monitors()]
         scroll = Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
-                                    propagate_natural_height=True, max_content_height=max(200, min(heights, default=720) - 96))
+                                    propagate_natural_height=True, max_content_height=max(200, min(heights, default=720) - 2 * max(margin, 48)))
         content.get_first_child().set_margin_end(36)  # deja sitio al botón
         close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Cerrar", css_classes=["flat", "circular", "close"],
                            halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8)
@@ -346,6 +374,7 @@ class Companion(Adw.Application):
 
     def hide(self):
         self._stop_timer()
+        self._shown = None
         if self._window:
             window, self._window = self._window, None
             window.destroy()

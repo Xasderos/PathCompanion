@@ -17,7 +17,6 @@ OWN_FILE = "cfg/pathcompanion.kdl"
 INCLUDE = f'include optional=true "./{OWN_FILE}"'
 ACTIONS = {
     "inspect": "Inspeccionar objeto",
-    "price": "Preparar búsqueda de precio",
     "equip": "Guardar como equipado",
     "open": "Abrir PathCompanion",
     "hide": "Ocultar el panel",

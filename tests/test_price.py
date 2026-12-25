@@ -25,4 +25,6 @@ class PriceTest(unittest.TestCase):
             ("Adds # to # Physical Damage", 45), ("#% increased Physical Damage", 47), ("# to Accuracy Rating", 111)])
         self.assertEqual(search_filters(ring.modifiers[:1]), [("#% to Fire Resistance", 25)])
         self.assertEqual(search_filters([Modifier("", lines=["Cannot be Frozen"])]), [("Cannot be Frozen", None)])
+        self.assertEqual(search_filters(ring.modifiers[:1], 90), [("#% to Fire Resistance", 22.5)])
+        self.assertEqual(search_filters([Modifier("", lines=["-10% to Fire Resistance"])], 90), [("#% to Fire Resistance", -10)])
         self.assertEqual(search_filters([]), [])

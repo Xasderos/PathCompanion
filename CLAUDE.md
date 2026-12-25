@@ -28,6 +28,7 @@ Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del
 - `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `price.py` ordena modificadores y prepara filtros (sin consultar precios) `settings.py` guarda los ajustes y `tray.py` pone el icono en la barra.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
+- Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Ajustes».
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
@@ -35,7 +36,7 @@ Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del
 
 - `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú
 - `./scripts/test` pasa el verificador y los tests
-- `./pathcompanion [open]|inspect|price|equip|link|import|hide|quit|migrate`
+- `./pathcompanion [open]|inspect|equip|link|import|hide|quit|migrate`
 
 ## Git
 

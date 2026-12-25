@@ -8,13 +8,12 @@ from pathcompanion.item import parse_item
 from pathcompanion.overlay import describe_kind, item_view, modifier_detail, search_controls
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.price import ranked
-from pathcompanion.settings import HIDE_AFTER_RANGE, load_settings, save_setting
+from pathcompanion.settings import LIMITS, load_settings, save_setting
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
 ACTION_HELP = {
-    "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo.",
-    "price": "Tras copiar un objeto con Ctrl+C en el juego, lo abre aquí para elegir qué modificadores buscar.",
+    "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo y prepara la búsqueda de precio.",
     "equip": "Tras copiar un objeto con Ctrl+C en el juego, lo guarda en tu equipo.",
     "open": "Muestra esta ventana.",
     "hide": "Quita el panel sin esperar ni usar el ratón.",
@@ -338,12 +337,12 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self._result)
         return Gtk.ScrolledWindow(child=Adw.Clamp(child=box, maximum_size=560), hscrollbar_policy=Gtk.PolicyType.NEVER)
 
-    def show_copied(self, text):
-        """Muestra el objeto que ha leído el atajo."""
+    def show_item(self, text, chosen):
+        """Continúa aquí con el objeto del panel y los modificadores marcados en él."""
         self._stack.set_visible_child_name("inspect")
-        self._inspect(text)
+        self._inspect(text, chosen)
 
-    def _inspect(self, text):
+    def _inspect(self, text, chosen=None):
         if not text.strip():
             return
         item = parse_item(text)
@@ -355,13 +354,13 @@ class MainWindow(Adw.ApplicationWindow):
         def load(db):
             active = equipment.active_character(db)
             warning = sync.refresh(db, active) if active else ""
-            return equipment.load_equipment(db, active) if active else {}, warning, active
+            return equipment.load_equipment(db, active) if active else {}, warning, active, load_settings(db)
 
-        equipped, warning, active = self._database(load)
+        equipped, warning, active, settings = self._database(load)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.append(item_view(item, equipped, warning, modifiers=False))
         if item.modifiers:
-            box.append(self._search_view(item))
+            box.append(self._search_view(item, settings, chosen))
         slots = equipment.possible_slots(item.item_class) if active else ()
         if slots:
             buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
@@ -375,9 +374,9 @@ class MainWindow(Adw.ApplicationWindow):
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
     @staticmethod
-    def _search_view(item):
+    def _search_view(item, settings, chosen=None):
         modifiers = ranked(item)
-        checks, filters = search_controls(modifiers)
+        checks, filters = search_controls(modifiers, settings, chosen)
         filters.set_selectable(True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         hint = "Primero los de mejor tier y, a igual tier, mejor tirada. Desmarca los que no quieras tener en cuenta."
@@ -404,20 +403,47 @@ class MainWindow(Adw.ApplicationWindow):
         def save(key, value):
             self._database(lambda db: save_setting(db, key, value))
 
-        group = Adw.PreferencesGroup(title="Panel del objeto", description=(
-            "Los cambios se aplican la próxima vez que inspecciones un objeto."))
-        auto = Adw.SwitchRow(title="Ocultar automáticamente", active=bool(settings["auto_hide"]),
-                             subtitle="Si lo desactivas, el panel se queda hasta que lo cierres. Los avisos se ocultan siempre.")
-        seconds = Adw.SpinRow.new_with_range(*HIDE_AFTER_RANGE, 1)
-        seconds.set_title("Segundos hasta ocultarse")
-        seconds.set_subtitle("También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel.")
-        seconds.set_value(settings["hide_after"])
-        auto.connect("notify::active", lambda row, _: save("auto_hide", row.get_active()))
-        seconds.connect("notify::value", lambda row, _: save("hide_after", row.get_value()))
-        group.add(auto)
-        group.add(seconds)
+        def switch(key, title, subtitle=""):
+            row = Adw.SwitchRow(title=title, subtitle=subtitle, active=bool(settings[key]))
+            row.connect("notify::active", lambda row, _: save(key, row.get_active()))
+            return row
+
+        def number(key, title, subtitle="", step=1):
+            row = Adw.SpinRow.new_with_range(*LIMITS[key], step)
+            row.set_title(title)
+            row.set_subtitle(subtitle)
+            row.set_value(settings[key])
+            row.connect("notify::value", lambda row, _: save(key, row.get_value()))
+            return row
+
+        def choice(key, title, options):
+            row = Adw.ComboRow(title=title, model=Gtk.StringList.new(options), selected=settings[key])
+            row.connect("notify::selected", lambda row, _: save(key, row.get_selected()))
+            return row
+
         page = Adw.PreferencesPage()
-        page.add(group)
+        for title, description, rows in (
+            ("Posición del panel", "Los cambios se aplican la próxima vez que inspecciones un objeto.", (
+                choice("horizontal", "Horizontal", ["Izquierda", "Centro", "Derecha"]),
+                choice("vertical", "Vertical", ["Arriba", "Centro", "Abajo"]),
+                number("margin", "Distancia al borde", "En píxeles. No se aplica en el centro.", 4))),
+            ("Cierre del panel", "", (
+                switch("auto_hide", "Ocultar automáticamente",
+                       "Si lo desactivas, el panel se queda hasta que lo cierres. Los avisos se ocultan siempre."),
+                number("hide_after", "Segundos hasta ocultarse",
+                       "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
+                switch("toggle", "Cerrar con el mismo atajo",
+                       "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
+            ("Búsqueda de precio", "", (
+                number("min_percent", "Valor mínimo (%)",
+                       "Por debajo de 100, los filtros también encuentran objetos algo peores que el tuyo.", 5),
+                switch("check_others", "Marcar implícitos, runas y encantamientos",
+                       "Si no, empiezan desmarcados."))),
+        ):
+            group = Adw.PreferencesGroup(title=title, description=description)
+            for row in rows:
+                group.add(row)
+            page.add(group)
         return page
 
     # Atajos
@@ -447,7 +473,7 @@ class MainWindow(Adw.ApplicationWindow):
         help_text = ACTION_HELP[action]
         if foreign:
             help_text += f" Definido en {foreign[0].file.name}: cámbialo en ese archivo."
-        if action in ("inspect", "price", "equip") and any(b.repeats for b in binds):
+        if action in ("inspect", "equip") and any(b.repeats for b in binds):
             help_text += " Le falta repeat=false, necesario para leer el portapapeles una sola vez por pulsación."
         row = text_row(title, help_text)
         for bind in binds:

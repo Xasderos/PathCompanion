@@ -1,6 +1,15 @@
 """Ajustes de la aplicación. Los que no se han cambiado usan su valor por defecto."""
-DEFAULTS = {"auto_hide": 1, "hide_after": 15}
-HIDE_AFTER_RANGE = (3, 300)  # segundos
+DEFAULTS = {
+    "horizontal": 0,     # 0 izquierda, 1 centro, 2 derecha
+    "vertical": 1,       # 0 arriba, 1 centro, 2 abajo
+    "margin": 24,        # píxeles hasta el borde
+    "auto_hide": 1,
+    "hide_after": 15,    # segundos
+    "toggle": 1,         # repetir el atajo con el mismo objeto cierra el panel
+    "min_percent": 100,  # mínimo de los filtros, respecto al valor del objeto
+    "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
+}
+LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100)}
 
 
 def load_settings(db):
@@ -11,7 +20,6 @@ def load_settings(db):
 def save_setting(db, key, value):
     if key not in DEFAULTS:
         raise KeyError(key)
-    if key == "hide_after":
-        low, high = HIDE_AFTER_RANGE
-        value = min(high, max(low, value))
-    db.execute("INSERT INTO setting VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, int(value)))
+    low, high = LIMITS.get(key, (0, 1))
+    value = min(high, max(low, int(value)))
+    db.execute("INSERT INTO setting VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
