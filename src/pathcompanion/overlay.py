@@ -19,10 +19,10 @@ from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
 from pathcompanion.price import is_explicit, ranked, search_filters
+from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
 from pathcompanion.tray import show_tray_icon
 
-HIDE_AFTER_SECONDS = 15
 RARITY_CLASSES = {"Normal", "Magic", "Rare", "Unique"}
 KINDS = {"implicit": "Implícito", "rune": "Runa", "enchant": "Encantamiento"}
 FLAGS = {"Corrupted": "Corrupto", "Mirrored": "Reflejado", "Unidentified": "Sin identificar",
@@ -180,6 +180,7 @@ class Companion(Adw.Application):
         self._window = None
         self._main = None
         self._timer = 0
+        self._hide_after = None  # segundos, o None si el panel no se oculta solo
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -270,6 +271,13 @@ class Companion(Adw.Application):
     def show(self, content, interactive=False):
         """El panel interactivo acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""
         self.hide()
+        db = self._open_db()
+        try:
+            settings = load_settings(db)
+        finally:
+            db.close()
+        # Los avisos no tienen botón de cerrar, así que se ocultan siempre.
+        self._hide_after = settings["hide_after"] if settings["auto_hide"] or not interactive else None
         if interactive:
             content = self._with_close_button(content)
         window = Gtk.Window(application=self, child=content, decorated=False, css_classes=["companion"])
@@ -317,8 +325,8 @@ class Companion(Adw.Application):
 
     def _start_timer(self):
         self._stop_timer()
-        if self._window:
-            self._timer = GLib.timeout_add_seconds(HIDE_AFTER_SECONDS, self._expire)
+        if self._window and self._hide_after:
+            self._timer = GLib.timeout_add_seconds(self._hide_after, self._expire)
 
     def _stop_timer(self):
         if self._timer:

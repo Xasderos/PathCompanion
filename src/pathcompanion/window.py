@@ -8,6 +8,7 @@ from pathcompanion.item import parse_item
 from pathcompanion.overlay import describe_kind, item_view, modifier_detail, search_controls
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.price import ranked
+from pathcompanion.settings import HIDE_AFTER_RANGE, load_settings, save_setting
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
@@ -72,6 +73,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspeccionar", "system-search-symbolic")
         self._shortcuts_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Atajos", "preferences-desktop-keyboard-shortcuts-symbolic")
+        self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Ajustes", "preferences-system-symbolic")
 
         for name, handler in (("link", self._choose_build), ("import", self._import_code),
                               ("remove", self._confirm_remove), ("about", self._about)):
@@ -393,6 +395,30 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(group)
         box.append(search)
         return box
+
+    # Ajustes
+
+    def _build_settings_page(self):
+        settings = self._database(load_settings)
+
+        def save(key, value):
+            self._database(lambda db: save_setting(db, key, value))
+
+        group = Adw.PreferencesGroup(title="Panel del objeto", description=(
+            "Los cambios se aplican la próxima vez que inspecciones un objeto."))
+        auto = Adw.SwitchRow(title="Ocultar automáticamente", active=bool(settings["auto_hide"]),
+                             subtitle="Si lo desactivas, el panel se queda hasta que lo cierres. Los avisos se ocultan siempre.")
+        seconds = Adw.SpinRow.new_with_range(*HIDE_AFTER_RANGE, 1)
+        seconds.set_title("Segundos hasta ocultarse")
+        seconds.set_subtitle("También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel.")
+        seconds.set_value(settings["hide_after"])
+        auto.connect("notify::active", lambda row, _: save("auto_hide", row.get_active()))
+        seconds.connect("notify::value", lambda row, _: save("hide_after", row.get_value()))
+        group.add(auto)
+        group.add(seconds)
+        page = Adw.PreferencesPage()
+        page.add(group)
+        return page
 
     # Atajos
 

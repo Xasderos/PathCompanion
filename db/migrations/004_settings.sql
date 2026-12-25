@@ -1,0 +1,4 @@
+CREATE TABLE setting (
+  key   TEXT PRIMARY KEY,
+  value INTEGER NOT NULL
+) STRICT;

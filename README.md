@@ -22,7 +22,7 @@ Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar co
 ## Usar
 
 1. Con el juego en inglés, pon el cursor sobre un objeto y pulsa Ctrl+C.
-2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar.
+2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar. En «Ajustes» puedes cambiar el tiempo o hacer que no se oculte solo.
 
 El panel acepta clics: marca en él los modificadores que quieras buscar. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Los clics fuera del panel van al juego.
 
