@@ -5,9 +5,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
 from pathcompanion.item import parse_item
-from pathcompanion.overlay import describe_kind, item_view, modifier_detail
+from pathcompanion.overlay import describe_kind, item_view, modifier_detail, search_controls
 from pathcompanion.pob import PobError, parse_build
-from pathcompanion.price import is_explicit, ranked, search_filters
+from pathcompanion.price import ranked
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
@@ -16,7 +16,7 @@ ACTION_HELP = {
     "price": "Tras copiar un objeto con Ctrl+C en el juego, lo abre aquí para elegir qué modificadores buscar.",
     "equip": "Tras copiar un objeto con Ctrl+C en el juego, lo guarda en tu equipo.",
     "open": "Muestra esta ventana.",
-    "hide": "Quita el panel antes de que pasen los 15 segundos.",
+    "hide": "Quita el panel sin esperar ni usar el ratón.",
 }
 DISCLAIMER = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
 
@@ -375,26 +375,14 @@ class MainWindow(Adw.ApplicationWindow):
     @staticmethod
     def _search_view(item):
         modifiers = ranked(item)
-        chosen = [is_explicit(m) for m in modifiers]
+        checks, filters = search_controls(modifiers)
+        filters.set_selectable(True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         hint = "Primero los de mejor tier y, a igual tier, mejor tirada. Desmarca los que no quieras tener en cuenta."
         if not any(m.tier is not None or m.roll is not None for m in modifiers):
             hint = "Este texto no incluye tiers ni rangos, así que se mantiene el orden del juego. Prueba a copiarlo con Ctrl+Alt+C."
         group = Adw.PreferencesGroup(title="Modificadores", description=hint)
-        filters = Gtk.Label(xalign=0, wrap=True, selectable=True)
-
-        def update():
-            lines = [text if minimum is None else f"{text}   (mín. {minimum:g})"
-                     for text, minimum in search_filters(m for m, use in zip(modifiers, chosen) if use)]
-            filters.set_label("\n".join(lines) or "No has marcado ningún modificador.")
-
-        def toggled(check, index):
-            chosen[index] = check.get_active()
-            update()
-
-        for index, modifier in enumerate(modifiers):
-            check = Gtk.CheckButton(active=chosen[index], valign=Gtk.Align.CENTER)
-            check.connect("toggled", toggled, index)
+        for check, modifier in zip(checks, modifiers):
             row = text_row("\n".join(modifier.lines) or modifier.name, describe_kind(modifier), activatable_widget=check)
             row.add_prefix(check)
             row.add_suffix(Gtk.Label(label=modifier_detail(modifier), css_classes=["number"]))
@@ -402,7 +390,6 @@ class MainWindow(Adw.ApplicationWindow):
         search = Adw.PreferencesGroup(title="Para buscar en la web de trade", description=(
             "Usa estos filtros en la web oficial. PathCompanion no consulta precios: GGG no ofrece una API para ello."))
         search.add(filters)
-        update()
         box.append(group)
         box.append(search)
         return box

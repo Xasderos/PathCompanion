@@ -18,6 +18,7 @@ from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
+from pathcompanion.price import is_explicit, ranked, search_filters
 from pathcompanion.sync import refresh
 from pathcompanion.tray import show_tray_icon
 
@@ -35,6 +36,7 @@ window.companion { background: transparent; }
 .better { color: #7fc98a; } .worse { color: #e58a80; }
 .keycap { border: 1px solid alpha(currentColor, 0.25); border-radius: 6px; padding: 3px 8px; font-size: 13px; }
 .paste { border: 1px solid alpha(currentColor, 0.25); }
+.close { color: #d8dade; }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 """
 
@@ -94,7 +96,25 @@ def modifier_detail(modifier):
     return "  ".join(detail)
 
 
-def item_view(item, equipped=None, warning="", modifiers=True):
+def search_controls(modifiers):
+    """(casillas, etiqueta): una casilla por modificador y los filtros de los marcados."""
+    checks = [Gtk.CheckButton(active=is_explicit(m), valign=Gtk.Align.CENTER) for m in modifiers]
+    filters = label("")
+
+    def update(*_):
+        lines = [text if minimum is None else f"{text}   (mín. {minimum:g})"
+                 for text, minimum in search_filters(m for m, c in zip(modifiers, checks) if c.get_active())]
+        filters.set_label("\n".join(lines) or "No has marcado ningún modificador.")
+
+    for check, modifier in zip(checks, modifiers):
+        check.update_property([Gtk.AccessibleProperty.LABEL], ["\n".join(modifier.lines) or modifier.name])
+        check.connect("toggled", update)
+    update()
+    return checks, filters
+
+
+def item_view(item, equipped=None, warning="", modifiers=True, search=False):
+    """Con search, los modificadores salen ordenados y con casillas para preparar la búsqueda."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel"])
     rarity = [item.rarity] if item.rarity in RARITY_CLASSES else []
     box.append(label(item.name, "name", *rarity))
@@ -123,10 +143,25 @@ def item_view(item, equipped=None, warning="", modifiers=True):
         return box
     if item.modifiers:
         box.append(Gtk.Separator())
-    for modifier in item.modifiers:
-        box.append(row(label("\n".join(modifier.lines) or modifier.name), label(modifier_detail(modifier), "number")))
+    shown = ranked(item) if search else item.modifiers
+    checks, filters = search_controls(shown) if search else ([], None)
+    for index, modifier in enumerate(shown):
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        texts.append(row(label("\n".join(modifier.lines) or modifier.name), label(modifier_detail(modifier), "number")))
         if kind := describe_kind(modifier):
-            box.append(label(kind, "dim"))
+            texts.append(label(kind, "dim"))
+        if search:
+            texts.set_hexpand(True)
+            line = Gtk.Box(spacing=10)
+            line.append(checks[index])
+            line.append(texts)
+            box.append(line)
+        else:
+            box.append(texts)
+    if search and shown:
+        box.append(Gtk.Separator())
+        box.append(label("Para buscar en la web de trade", "dim"))
+        box.append(filters)
     return box
 
 
@@ -207,7 +242,7 @@ class Companion(Adw.Application):
             equipped = equipment.load_equipment(db, character) if character else {}
         finally:
             db.close()
-        self.show(item_view(item, equipped, warning))
+        self.show(item_view(item, equipped, warning, search=True), interactive=True)
 
     def equip(self, item, raw, slot=None):
         options = equipment.possible_slots(item.item_class)
@@ -232,8 +267,11 @@ class Companion(Adw.Application):
             self._main.reload()
         return f"{item.name} guardado como equipado en {slot}."
 
-    def show(self, content):
+    def show(self, content, interactive=False):
+        """El panel interactivo acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""
         self.hide()
+        if interactive:
+            content = self._with_close_button(content)
         window = Gtk.Window(application=self, child=content, decorated=False, css_classes=["companion"])
         Layer.init_for_window(window)
         Layer.set_namespace(window, "pathcompanion")
@@ -241,10 +279,51 @@ class Companion(Adw.Application):
         Layer.set_keyboard_mode(window, Layer.KeyboardMode.NONE)
         Layer.set_anchor(window, Layer.Edge.LEFT, True)
         Layer.set_margin(window, Layer.Edge.LEFT, 24)
-        window.connect("map", self._let_clicks_through)
+        if interactive:
+            self._keep_while_used(window)
+        else:
+            window.connect("map", self._let_clicks_through)
         self._window = window
         window.present()
-        self._timer = GLib.timeout_add_seconds(HIDE_AFTER_SECONDS, self._expire)
+        self._start_timer()
+
+    def _with_close_button(self, content):
+        heights = [m.get_geometry().height for m in Gdk.Display.get_default().get_monitors()]
+        scroll = Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
+                                    propagate_natural_height=True, max_content_height=max(200, min(heights, default=720) - 96))
+        content.get_first_child().set_margin_end(36)  # deja sitio al botón
+        close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Cerrar", css_classes=["flat", "circular", "close"],
+                           halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8)
+        close.connect("clicked", lambda _: self.hide())
+        view = Gtk.Overlay(child=scroll)
+        view.add_overlay(close)
+        return view
+
+    def _keep_while_used(self, window):
+        """No se oculta con el ratón encima; tras un clic, se queda hasta que se cierre."""
+        pinned = []
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", lambda *_: self._stop_timer())
+        motion.connect("leave", lambda *_: pinned or self._start_timer())
+        window.add_controller(motion)
+        click = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+
+        def pressed(*_):
+            pinned.append(True)
+            self._stop_timer()
+
+        click.connect("pressed", pressed)
+        window.add_controller(click)
+
+    def _start_timer(self):
+        self._stop_timer()
+        if self._window:
+            self._timer = GLib.timeout_add_seconds(HIDE_AFTER_SECONDS, self._expire)
+
+    def _stop_timer(self):
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
 
     @staticmethod
     def _let_clicks_through(window):
@@ -258,9 +337,7 @@ class Companion(Adw.Application):
         return GLib.SOURCE_REMOVE
 
     def hide(self):
-        if self._timer:
-            GLib.source_remove(self._timer)
-            self._timer = 0
+        self._stop_timer()
         if self._window:
-            self._window.destroy()
-            self._window = None
+            window, self._window = self._window, None
+            window.destroy()

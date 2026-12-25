@@ -22,13 +22,15 @@ Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar co
 ## Usar
 
 1. Con el juego en inglés, pon el cursor sobre un objeto y pulsa Ctrl+C.
-2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos.
+2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar.
+
+El panel acepta clics: marca en él los modificadores que quieras buscar. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Los clics fuera del panel van al juego.
 
 El porcentaje indica en qué punto de su rango cayó la tirada: 0% es el mínimo y 100% el máximo.
 
 ## Preparar una búsqueda de precio
 
-Copia el objeto con Ctrl+C y pulsa el atajo «Preparar búsqueda de precio» (asígnalo en «Atajos»), o pégalo en «Inspeccionar». Los modificadores salen ordenados por tier y, a igual tier, por tirada; los implícitos, runas y encantamientos van al final. Marca los que quieras tener en cuenta y usa los filtros resultantes en la web oficial de trade.
+Puedes hacerlo en el propio panel al inspeccionar. Para copiar el texto de los filtros, usa la ventana: copia el objeto con Ctrl+C y pulsa el atajo «Preparar búsqueda de precio» (asígnalo en «Atajos»), o pégalo en «Inspeccionar». Los modificadores salen ordenados por tier y, a igual tier, por tirada; los implícitos, runas y encantamientos van al final. Marca los que quieras tener en cuenta y usa los filtros resultantes en la web oficial de trade.
 
 La app no consulta precios: GGG no ofrece una API pública para buscar objetos en venta y prohíbe usar la interna de su web. El orden tampoco refleja la probabilidad real de cada modificador, que el juego no muestra.
 
