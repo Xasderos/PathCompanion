@@ -82,7 +82,7 @@ La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de
 - Los botones de cada build la duplican, la renombran (también el archivo) o la mueven a la papelera.
 - Al pulsar una build puedes cambiar sus datos, pasivas, habilidades, gemas de asistencia y equipo: niveles, notas y elementos. El archivo solo cambia al pulsar «Guardar».
 
-Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. No convierte builds de Path of Building.
+Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas. La app no convierte builds de Path of Building.
 
 ## Privacidad
 

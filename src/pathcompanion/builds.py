@@ -59,7 +59,8 @@ def _reject(_constant):
 
 def _expand(owner, kind):
     """El formato admite «"x"» como abreviatura de «{"id": "x"}»; en memoria se usa siempre la forma larga."""
-    if kind not in owner:
+    if owner.get(kind) is None:
+        owner.pop(kind, None)  # opcional: null equivale a no ponerlo
         return
     entries = owner[kind]
     if isinstance(entries, list) and kind != "inventory_slots":

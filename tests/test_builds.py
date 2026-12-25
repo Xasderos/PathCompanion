@@ -113,6 +113,25 @@ class BuildsTest(unittest.TestCase):
                 parse(raw)
         self.assertEqual(parse(b'\xef\xbb\xbf{"name": "a"}'), {"name": "a"})
 
+    def test_official_example(self):
+        # Extracto del ejemplo de https://www.pathofexile.com/developer/docs/game#buildplanner
+        data = parse(rb"""{"name": "Titan Warrior", "author": "Grinding Gear Games", "ascendancy": "Warrior1",
+            "passives": ["melee17", {"id": "strength17", "additional_text": "<m>{<red>{Strength +5 is recommended}}"}],
+            "skills": [{"id": "Metadata/Items/Gems/SkillGemEarthquake", "additional_text": "Intended to be taken <green>{BEFORE} BoneShatter",
+                        "support_skills": ["Metadata/Items/Gems/SupportGemFastForward", "Metadata/Items/Gem/SupportGemTireless"]}],
+            "inventory_slots": [{"inventory_id": "Weapon1", "additional_text": "<silver>{Any Two Handed Mace}\n\n<grey>{Stat Priority}"}]}""")
+        self.assertEqual(entry_summary(data["passives"][1]), "Strength +5 is recommended")
+        self.assertEqual([entry_title(e) for e in data["skills"][0]["support_skills"]], ["Fast Forward", "Tireless"])
+        self.assertEqual(entry_summary(data["inventory_slots"][0]), "Any Two Handed Mace")
+        for entry in (*data["passives"], *data["skills"], *data["inventory_slots"]):
+            set_field(entry, "additional_text", field_text(entry, "additional_text"))
+            set_field(entry, "level_interval", "0-100")
+
+    def test_null_optional_fields(self):
+        data = parse(b'{"name": "a", "author": null, "passives": null, "skills": [{"id": "b", "support_skills": null}]}')
+        self.assertEqual((data["skills"], field_text(data, "author")), ([{"id": "b"}], ""))
+        self.assertNotIn("passives", data)
+
     def test_fields(self):
         entry = {"id": "x"}
         for key, text, value in (("level_interval", "7", 7), ("level_interval", "1 - 100", [1, 100]), ("weapon_set", "2", 2),

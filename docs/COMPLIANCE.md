@@ -61,11 +61,13 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 
 ## Archivos .build del planificador
 
-Aprobado por el usuario el 2026-12-25, **conociendo la duda de abajo**. La app añade, duplica, renombra, modifica y elimina archivos `.build` en la carpeta `BuildPlanner` del usuario. Es la única excepción a no tocar archivos relacionados con el juego.
+Aprobado por el usuario el 2026-12-25. La app añade, duplica, renombra, modifica y elimina archivos `.build` en la carpeta `BuildPlanner` del usuario. Es la única excepción a no tocar archivos relacionados con el juego.
 
-Fuente oficial: sección «Build Planner» de los [Developer Docs](https://www.pathofexile.com/developer/docs/game#buildplanner). Según las páginas que la citan, GGG documenta el formato (JSON, versión 1, experimental) y la carpeta `Documents/My Games/Path of Exile 2/BuildPlanner`, y dice que el usuario puede poner ahí sus propios `*.build`.
+Fuente oficial: sección «Build Planner» de los [Developer Docs](https://www.pathofexile.com/developer/docs/game#buildplanner). Revisada el 2026-12-25 con el texto que aportó el usuario:
 
-Duda aceptada: **esa sección no se ha leído directamente**, solo a través de [poe2budget](https://poe2budget.com/guides/poe2-build-planner) y de código abierto que la cita. Hay que leerla antes de publicar la app o de ampliar esta función.
+- Son archivos «that can be created manually or by tools», y el planificador está «designed for players to import builds from third-party sources».
+- «All *.build files should be added here», en `Documents/My Games/Path of Exile 2/BuildPlanner`. El juego detecta los cambios por sí solo.
+- El formato es JSON, versión 1 (experimental): puede cambiar. No admite metagemas.
 
 Condiciones:
 
