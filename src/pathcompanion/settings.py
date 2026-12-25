@@ -10,8 +10,13 @@ DEFAULTS = {
     "online": 1,         # consultar precios al inspeccionar
     "min_percent": 100,  # mínimo de los filtros, respecto al valor del objeto
     "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
+    "adapt": 1,          # relajar la búsqueda si hay pocos parecidos
+    "min_results": 3,    # parecidos con los que la búsqueda deja de relajarse
+    "remember": 1,       # guardar los objetos inspeccionados que llevan nota de precio
+    "remember_days": 14,
 }
-LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100)}
+LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
+          "min_results": (1, 10), "remember_days": (1, 90)}
 
 
 def load_settings(db):

@@ -359,10 +359,12 @@ class MainWindow(Adw.ApplicationWindow):
 
         equipped, warning, active, settings = self._database(load)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        modifiers = ranked(item)
+        checks, filters = search_controls(modifiers, settings, chosen)
         box.append(item_view(item, equipped, warning, modifiers=False,
-                             price=price_view(self.get_application().market, item, text)))
+                             price=price_view(self.get_application().market, item, text, settings, modifiers, checks)))
         if item.modifiers and item.rarity != "Currency":
-            box.append(self._search_view(item, settings, chosen))
+            box.append(self._search_view(modifiers, checks, filters))
         slots = equipment.possible_slots(item.item_class) if active else ()
         if slots:
             buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
@@ -376,9 +378,7 @@ class MainWindow(Adw.ApplicationWindow):
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
     @staticmethod
-    def _search_view(item, settings, chosen=None):
-        modifiers = ranked(item)
-        checks, filters = search_controls(modifiers, settings, chosen)
+    def _search_view(modifiers, checks, filters):
         filters.set_selectable(True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         hint = "Primero los de mejor tier y, a igual tier, mejor tirada. Desmarca los que no quieras tener en cuenta."
@@ -442,17 +442,35 @@ class MainWindow(Adw.ApplicationWindow):
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
             ("Precios", "Los únicos y las divisas se consultan en poe.ninja. Los raros, en StashSage, que recibe el texto del objeto.",
              self._price_rows(switch)),
-            ("Filtros para la web de trade", "", (
+            ("Búsqueda por modificadores", "El precio se calcula con los objetos que comparten los modificadores marcados.", (
+                switch("adapt", "Adaptar la búsqueda",
+                       "Si hay pocos parecidos, baja el valor mínimo y descarta los modificadores menos importantes, hasta la mitad."),
+                number("min_results", "Parecidos suficientes", "Con estos resultados, la búsqueda deja de adaptarse."),
                 number("min_percent", "Valor mínimo (%)",
-                       "Por debajo de 100, los filtros también encuentran objetos algo peores que el tuyo.", 5),
+                       "Por debajo de 100, también cuentan objetos algo peores que el tuyo. Se aplica también a los filtros para trade.", 5),
                 switch("check_others", "Marcar implícitos, runas y encantamientos",
                        "Si no, empiezan desmarcados."))),
+            ("Precios vistos", "Los objetos raros y mágicos que inspecciones con nota de precio sirven para valorar otros. Se quedan en este equipo.", (
+                switch("remember", "Recordar los precios que inspecciono"),
+                number("remember_days", "Días que se conservan"),
+                self._forget_row())),
         ):
             group = Adw.PreferencesGroup(title=title, description=description)
             for row in rows:
                 group.add(row)
             page.add(group)
         return page
+
+    def _forget_row(self):
+        def forget(_):
+            count = self.get_application().market.forget_seen()
+            self.toast(f"Precios borrados: {count}")
+
+        button = Gtk.Button(label="Borrar", valign=Gtk.Align.CENTER)
+        button.connect("clicked", forget)
+        row = Adw.ActionRow(title="Borrar los precios vistos")
+        row.add_suffix(button)
+        return row
 
     def _price_rows(self, switch):
         market = self.get_application().market

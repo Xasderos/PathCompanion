@@ -17,11 +17,12 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, Pan
 from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
-from pathcompanion.item import parse_item
+from pathcompanion.item import parse_item, plain_line
 from pathcompanion.keyring import load_key
-from pathcompanion.market import Market, Quote
+from pathcompanion.market import Market, Quote, exalts
 from pathcompanion.net import Client
 from pathcompanion.price import is_explicit, ranked, search_filters
+from pathcompanion.search import search
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
@@ -121,28 +122,64 @@ def search_controls(modifiers, settings, chosen=None):
     return checks, filters
 
 
-def price_view(market, item, raw, resized=lambda: None):
-    """Caja que se rellena cuando llega el precio, o None si este objeto no se consulta."""
+def found_text(found):
+    """Qué ha tenido que relajar la búsqueda, para poder juzgar el precio."""
+    count = len(found.matches)
+    lines = [f"{count} {'objeto' if count == 1 else 'objetos'} con {len(found.used)} de {len(found.used) + len(found.dropped)} "
+             f"modificadores marcados, desde el {found.percent}% de tu valor."]
+    if found.dropped:
+        lines.append("Sin tener en cuenta: " + "; ".join(plain_line(line) for m in found.dropped for line in m.lines or [m.name]))
+    return lines
+
+
+def price_view(market, item, raw, settings, modifiers, checks, resized=lambda: None):
+    """Caja que se rellena cuando llega el precio y sigue a las casillas, o None si este objeto no se consulta."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     box.append(row(label("Precio"), label("Buscando…", "dim")))
+    received = []
 
-    def received(result):
+    def draw(*_):
+        if not received:
+            return
+        result = received[-1]
         while child := box.get_first_child():
             box.remove(child)
-        if not isinstance(result, Quote):
+        if isinstance(result, Quote):
+            draw_quote(result)
+        else:
             box.append(label(result, "dim"))
-            resized()
-            return
-        box.append(row(label("Precio"), label(result.price, "price")))
-        for detail in result.details:
-            box.append(label(detail, "dim"))
-        if result.similar:
-            box.append(label("Parecidos en venta", "dim"))
-        for name, price in result.similar:
-            box.append(row(label(name, width=30), label(price, "number")))
         resized()
 
-    return box if market.price(item, raw, received) else None
+    def draw_quote(quote):
+        marked = [m for m, c in zip(modifiers, checks) if c.get_active()]
+        found = search(marked, quote.comparables, settings["min_percent"], settings["min_results"], bool(settings["adapt"]))
+        listed = found.matches if found else quote.comparables
+        if found:
+            box.append(row(label("Según lo marcado"), label(f"≈ {exalts(found.price, quote.per_divine)}", "price")))
+            if len(listed) > 1:
+                box.append(label(f"Entre {exalts(listed[0].price, quote.per_divine)} y {exalts(listed[-1].price, quote.per_divine)}", "dim"))
+            for line in found_text(found):
+                box.append(label(line, "dim"))
+        if quote.price:
+            box.append(row(label("Objeto completo" if found else "Precio"), label(quote.price, "number" if found else "price")))
+        for detail in quote.details:
+            box.append(label(detail, "dim"))
+        if quote.comparables and not found:
+            box.append(label("Ningún objeto con precio se parece bastante en lo marcado. Los más cercanos:" if marked
+                             else "Marca algún modificador para buscar por él. Los más cercanos:", "dim"))
+        elif found:
+            box.append(label("Con lo marcado", "dim"))
+        for other in listed[:5]:
+            box.append(row(label(other.name + (" (visto por ti)" if other.seen else ""), width=30),
+                           label(exalts(other.price, quote.per_divine), "number")))
+
+    def arrived(result):
+        received.append(result)
+        draw()
+
+    for check in checks:
+        check.connect("toggled", draw)
+    return box if market.price(item, raw, arrived) else None
 
 
 def item_view(item, equipped=None, warning="", modifiers=True, search=None, price=None):
@@ -292,7 +329,7 @@ class Companion(Adw.Application):
         modifiers = ranked(item)
         checks, filters = search_controls(modifiers, settings)
         view = item_view(item, equipped, warning, modifiers=item.rarity != "Currency", search=(modifiers, checks, filters),
-                         price=price_view(self.market, item, raw, self._fit_window))
+                         price=price_view(self.market, item, raw, settings, modifiers, checks, self._fit_window))
         view.append(self._panel_buttons(item, raw, checks, bool(character)))
         self.show(view, interactive=True)
         self._shown = raw

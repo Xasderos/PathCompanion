@@ -3,6 +3,7 @@ import unittest
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
 from pathcompanion.market import NO_KEY, Market, Quote, exchange_types, money, read_prediction, unique_type
+from pathcompanion.search import Comparable
 from pathcompanion.settings import load_text, save_setting, save_text
 from test_item import BOW, RING
 
@@ -16,8 +17,9 @@ CURRENCY = {"core": CORE, "items": [{"id": "exalted", "name": "Exalted Orb"}], "
 PREDICTION = {
     "release": {"training_data_as_of": "2026-12-24T10:00:00Z"}, "currency_conversions": {"divine_to_exalt": 300},
     "xgb": {"predictions": {"xgb": 45.4}, "bucket_low": 30, "bucket_high": 600},
+    "target_item": {"mods": [{"pattern": "+# to maximum Life", "value": 40}]},
     "knn": {"summary": {"count": 8, "median": 50.0}, "neighbors": [
-        {"item_name": "Doom Loop", "price_exalts": 40}, {"item_name": "Sin precio", "price_exalts": None}]}}
+        {"item_name": "Doom Loop", "price_exalts": 40, "mods": [{"pattern": "+# to maximum Life", "value": 30}]}, {"item_name": "Sin precio", "price_exalts": None}]}}
 
 
 class FakeClient:
@@ -82,7 +84,7 @@ class MarketTest(unittest.TestCase):
         quote = self.price(text)
         self.assertEqual(quote.price, "≈ 45,4 ex")
         self.assertEqual(quote.details[:2], ["Entre 30 ex y 2 div", "Mediana de 8 objetos parecidos: 50 ex"])
-        self.assertEqual(quote.similar, [("Doom Loop", "40 ex")])
+        self.assertEqual(quote.comparables, [Comparable("Doom Loop", 40.0, {"# to maximum life": 0.75})])
         self.assertEqual(self.price(text), quote)
         (url, _, headers, body), = self.client.calls
         self.assertEqual(headers, {"X-API-Key": "clave"})
@@ -105,6 +107,31 @@ class MarketTest(unittest.TestCase):
             self.assertIs(self.price(text), False)
         self.assertEqual(self.client.calls, [])
 
+    def test_remembers_seen_prices(self):
+        other = RING.replace("Test Grasp", "Otro Anillo").replace("+40(", "+44(") + "--------\nNote: ~b/o 2 divine\n"
+        save_setting(self.db, "online", 0)
+        self.assertIs(self.price(other), False)  # no se compara consigo mismo
+        self.assertEqual(self.price(RING).comparables, [])  # sin cambio de moneda conocido
+        save_setting(self.db, "online", 1)
+        quote = self.price(RING)
+        self.assertEqual([(c.name, c.price, c.seen) for c in quote.comparables], [("Otro Anillo", 600.0, True), ("Doom Loop", 40.0, False)])
+        self.assertAlmostEqual(quote.comparables[0].ratios["# to maximum life"], 1.1)
+        magic = self.price(RING.replace("Rarity: Rare", "Rarity: Magic"))
+        self.assertEqual((magic.price, len(magic.comparables)), ("", 1))
+        self.assertIs(self.price(BOW.replace("Rarity: Rare", "Rarity: Magic")), False)
+        self.time += 15 * 86400
+        self.assertEqual(len(self.price(RING).comparables), 1)
+
+    def test_seen_prices_can_be_disabled_and_deleted(self):
+        priced = RING + "Note: ~price 5 exalted\n"
+        save_setting(self.db, "remember", 0)
+        self.price(priced)
+        self.assertEqual(self.market.forget_seen(), 0)
+        save_setting(self.db, "remember", 1)
+        self.price(priced)
+        self.price(priced)
+        self.assertEqual(self.market.forget_seen(), 1)
+
     def test_kinds_and_money(self):
         self.assertEqual([unique_type(c) for c in ("Bows", "Quivers", "Boots", "Rings", "Waystones")],
                          ["UniqueWeapons", "UniqueArmours", "UniqueArmours", "UniqueAccessories", None])
@@ -113,8 +140,8 @@ class MarketTest(unittest.TestCase):
         self.assertEqual(len(set(exchange_types(item))), 14)
         self.assertEqual(money(0.5, "divine", CORE["rates"]), "150 ex")
         with self.assertRaises(KeyError):
-            read_prediction({})
-        self.assertIsInstance(read_prediction({"xgb": {"predictions": {"xgb": 3}}}), Quote)
+            read_prediction({}, item)
+        self.assertIsInstance(read_prediction({"xgb": {"predictions": {"xgb": 3}}}, item), Quote)
 
     def test_contact_cannot_break_the_header(self):
         save_text(self.db, "contact", " a@b.c)\r\nX: ñ ")

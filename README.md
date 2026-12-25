@@ -35,9 +35,18 @@ Los colores siguen el tema del sistema, también si cambia con la app abierta. E
 El precio aparece en el propio panel al inspeccionar:
 
 - **Únicos, divisas y similares:** de [poe.ninja](https://poe.ninja/poe2/economy), sin configurar nada. En los únicos es orientativo: no tiene en cuenta tus tiradas.
-- **Objetos raros:** una estimación de [StashSage](https://rheinze08.github.io/StashSage/) con objetos parecidos en venta. Necesita una clave gratuita, que se aprueba a mano: entra en su Discord, escribe por privado al bot «StashSage Serve» `!apikey request` seguido de para qué la quieres, y pega la clave en «Ajustes». Se guarda en el llavero del sistema.
+- **Objetos raros:** una estimación de [StashSage](https://rheinze08.github.io/StashSage/), más un precio calculado por la app según los modificadores que marques. Necesita una clave gratuita, que se aprueba a mano: entra en su Discord, escribe por privado al bot «StashSage Serve» `!apikey request` seguido de para qué la quieres, y pega la clave en «Ajustes». Se guarda en el llavero del sistema.
 
-En «Ajustes» también eliges la liga o desactivas la conexión.
+### Búsqueda por modificadores
+
+La app compara los modificadores marcados con los de objetos cuyo precio conoce y muestra la mediana. Si hay menos de tres parecidos, baja el valor mínimo al 80% y al 60%, y después descarta modificadores: primero los que nadie tiene y luego los menos importantes, hasta la mitad de los marcados. El panel dice siempre qué ha relajado. Al marcar o desmarcar, el precio se recalcula al momento, sin más consultas.
+
+Los objetos con precio salen de dos sitios:
+
+- Los parecidos que devuelve StashSage para tu objeto. Son pocos y los elige por el objeto completo, así que desmarcar modificadores no trae otros nuevos.
+- Los objetos raros y mágicos que tú inspecciones y cuyo texto incluya una nota de precio (`Note: ~b/o 5 divine`). Se guardan 14 días en tu equipo. Funciona sin clave, pero empieza vacío.
+
+Son precios pedidos, no ventas. En «Ajustes» también eliges la liga o desactivas la conexión.
 
 ## Preparar una búsqueda en trade
 
@@ -66,7 +75,7 @@ Las mismas acciones están disponibles en la terminal: `./pathcompanion ayuda`.
 
 ## Privacidad
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas y las piezas que marcas como equipadas. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. Solo se conecta a poe.ninja y a StashSage para los precios; a StashSage le envía el texto del objeto raro que inspeccionas, y nunca tu personaje ni tu cuenta. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas, las piezas que marcas como equipadas y los objetos con nota de precio que inspeccionas (se puede desactivar y borrar). De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. Solo se conecta a poe.ninja y a StashSage para los precios; a StashSage le envía el texto del objeto raro que inspeccionas, y nunca tu personaje ni tu cuenta. No pide tus credenciales del juego ni interactúa con él.
 
 ## Desarrollar
 

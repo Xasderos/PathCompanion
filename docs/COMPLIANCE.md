@@ -69,6 +69,8 @@ El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar
 | [StashSage](https://rheinze08.github.io/StashSage/) | Estimación de raros | Clave personal que pide el usuario. Máximo 30 consultas por minuto; se respeta `Retry-After` |
 
 - A poe.ninja no se le envía el objeto. A StashSage se le envía su texto, sin la nota de precio, y nunca el personaje ni la cuenta.
+- La búsqueda por modificadores (`search.py`) es local: compara los parecidos que ya ha devuelto StashSage y los objetos con nota de precio que el usuario ha inspeccionado. No hace peticiones propias.
+- Esos objetos con nota se guardan solo en la base de datos local, un tiempo limitado, a partir de la misma lectura manual de `inspect` o de lo que el usuario pega. Se puede desactivar y borrar. Los parecidos de StashSage no se guardan en disco: no autoriza a redistribuir sus anuncios como conjunto de datos.
 - La clave de StashSage se guarda en el llavero del sistema, nunca en la base de datos, logs ni git.
 - Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona o de abrir los ajustes. Se puede desactivar en «Ajustes».
 - La API interna de la web de trade sigue prohibida, aunque la usen otras herramientas: GGG no la documenta y la aprobación del usuario no sustituye a una fuente oficial.
