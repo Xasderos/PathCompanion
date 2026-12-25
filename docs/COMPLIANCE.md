@@ -71,7 +71,8 @@ Fuente oficial: sección «Build Planner» de los [Developer Docs](https://www.p
 
 Condiciones:
 
-- El usuario elige la carpeta. La app no la busca, y solo acepta una que se llame `BuildPlanner`.
+- Por defecto usa la carpeta que documenta GGG. Para encontrarla lee la lista de bibliotecas de Steam (`libraryfolders.vdf`), que no es del juego. El verificador solo admite esas dos rutas, y solo en `builds.py` (aprobado por el usuario el 2026-12-25).
+- Si `BuildPlanner` no existe, la crea al abrir la ventana (pedido por el usuario), pero no las carpetas que la contienen. El usuario puede elegir otra en «Ajustes», siempre con ese nombre.
 - Solo abre y modifica los `.build` que están directamente en ella; ni subcarpetas, ni enlaces simbólicos, ni otros archivos. Para guardar usa un temporal, `.pathcompanion.tmp`, en la misma carpeta.
 - Cada cambio nace de una pulsación del usuario. La carpeta se relee al abrir la ventana o volver a ella; no hay vigilancia en segundo plano.
 - Eliminar mueve a la papelera. Un archivo que cambió fuera de la app no se sobrescribe.

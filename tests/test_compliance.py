@@ -1,6 +1,6 @@
 import unittest
 
-from check_compliance import check_source
+from check_compliance import ALLOWED_PATHS, check_source
 
 BAD = [
     'cookie = "POESESSID"',
@@ -35,6 +35,13 @@ class ComplianceTest(unittest.TestCase):
 
     def test_allows_local_code(self):
         self.assertEqual(check_source("import re\nfrom pathcompanion.item import parse_item\nre.compile('x')", "new.py"), [])
+
+    def test_steam_paths_are_exact_and_limited_to_builds(self):
+        for path in ALLOWED_PATHS["builds.py"]:
+            self.assertEqual(check_source(f'x = "{path}"', "builds.py"), [])
+            self.assertTrue(check_source(f'x = "{path}"', "window.py"))
+            self.assertTrue(check_source(f'x = "{path}/otro"', "builds.py"))
+        self.assertTrue(check_source('x = "steamapps/common"', "builds.py"))
 
     def test_network_is_limited_to_net(self):
         self.assertEqual(check_source('from gi.repository import Soup\nx = "https://poe.ninja/poe2/api/economy/"', "net.py"), [])

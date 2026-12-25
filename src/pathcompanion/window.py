@@ -4,7 +4,7 @@ from pathlib import Path
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
-from pathcompanion.builds import BuildError, valid_folder
+from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, trade_button
@@ -72,7 +72,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._character_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._character_page, "character", "Personaje", "avatar-default-symbolic")
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspeccionar", "system-search-symbolic")
-        self._builds_page = BuildsPage(self, lambda: self._database(load_folder), self.choose_build_folder)
+        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder)
         self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "view-list-symbolic")
         self._shortcuts_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Atajos", "preferences-desktop-keyboard-shortcuts-symbolic")
@@ -380,6 +380,9 @@ class MainWindow(Adw.ApplicationWindow):
 
     # Carpeta de builds
 
+    def _build_folder(self):
+        return self._database(load_folder) or default_folder()
+
     def choose_build_folder(self):
         folder_dialog(self, self._set_build_folder)
 
@@ -389,12 +392,15 @@ class MainWindow(Adw.ApplicationWindow):
         except BuildError as error:
             self.toast(str(error))
             return
-        self._database(lambda db: save_folder(db, folder))
-        self._folder_row.set_text(folder)
+        # La predeterminada no se guarda, para seguir encontrándola si el juego cambia de biblioteca.
+        default = default_folder()
+        chosen = "" if default and folder == str(Path(default).resolve()) else folder
+        self._database(lambda db: save_folder(db, chosen))
+        self._folder_row.set_text(self._build_folder())
         self._builds_page.reload()
 
     def _build_folder_row(self):
-        self._folder_row = Adw.EntryRow(title="Carpeta BuildPlanner", show_apply_button=True, text=self._database(load_folder))
+        self._folder_row = Adw.EntryRow(title="Carpeta BuildPlanner", show_apply_button=True, text=self._build_folder())
         self._folder_row.connect("apply", lambda row: self._set_build_folder(row.get_text()))
         browse = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"], tooltip_text="Elegir carpeta")
         browse.connect("clicked", lambda _: self.choose_build_folder())
@@ -444,7 +450,7 @@ class MainWindow(Adw.ApplicationWindow):
                        "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
-            ("Builds", "Carpeta de la que el juego lee los archivos .build. Déjala vacía para que la aplicación no acceda a ella.",
+            ("Builds", "Carpeta de la que el juego lee los archivos .build. Déjala vacía para usar la predeterminada. Si no existe, se crea.",
              (self._build_folder_row(),)),
             ("Precios", "Las divisas y similares se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
             ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
@@ -505,7 +511,7 @@ class MainWindow(Adw.ApplicationWindow):
                 group.add(self._shortcut_row(shortcuts, action, title))
         privacy = Adw.PreferencesGroup(title="Tu cuenta")
         privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, instalación o pantalla. "
-                             "De sus carpetas, solo gestiona los .build de la que tú elijas."))
+                             "De sus carpetas, solo gestiona los .build de BuildPlanner."))
         privacy.add(text_row("Tus datos se quedan aquí", "Solo se conecta a poe.ninja para los precios. Nunca se pide tu contraseña."))
         page.add(privacy)
         self._shortcuts_page.set_child(page)

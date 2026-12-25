@@ -13,7 +13,7 @@ LISTS = {"passives": ("Pasivas", "Pasiva"), "skills": ("Habilidades", "Habilidad
          "support_skills": ("Gemas de asistencia", "Gema de asistencia"), "inventory_slots": ("Equipo", "Pieza de equipo")}
 MULTILINE = {"description", "additional_text"}
 FOLDER_HELP = ("El juego lee los archivos .build de Documents/My Games/Path of Exile 2/BuildPlanner, "
-               "dentro del prefijo de Proton. Si no existe, créala.")
+               "dentro del prefijo de Proton. No se ha podido usar automáticamente.")
 
 
 def _row(title, subtitle=""):

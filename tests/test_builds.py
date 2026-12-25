@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pathcompanion.builds import BuildError, Library, entry_summary, entry_title, field_text, file_stem, parse, set_field
+from pathcompanion.builds import BuildError, Library, default_folder, entry_summary, entry_title, field_text, file_stem, parse, set_field
 from pathcompanion.db import open_database
 from pathcompanion.settings import load_folder, save_folder
 
@@ -35,6 +35,30 @@ class BuildsTest(unittest.TestCase):
         for path in (self.root, self.root / "nada" / "BuildPlanner"):
             with self.assertRaises(BuildError):
                 Library(path)
+
+    def test_creates_only_the_last_folder(self):
+        folder = self.root / "Path of Exile 2" / "BuildPlanner"
+        with self.assertRaises(BuildError):
+            Library(folder)
+        folder.parent.mkdir()
+        self.assertEqual(Library(folder).builds(), [])
+        self.assertTrue(folder.is_dir())
+
+    def test_default_folder_is_in_the_library_with_the_game(self):
+        self.assertEqual(default_folder(self.root), "")
+        (self.root / "steamapps").mkdir()
+        libraries = self.root / "steamapps" / "libraryfolders.vdf"
+        libraries.write_text('''"libraryfolders"
+{
+	"0" { "path"		"/uno"
+		"apps" { "730"		"2694490" } }
+	"1" { "path"		"/mnt/dos"
+		"apps" { "2694490"		"154852134505" } }
+}''')
+        folder = default_folder(self.root)
+        self.assertTrue(folder.startswith("/mnt/dos/") and folder.endswith("/My Games/Path of Exile 2/BuildPlanner"))
+        libraries.write_text('"path" "/uno"')
+        self.assertEqual(default_folder(self.root), "")
 
     def test_add_copies_the_exact_file_without_overwriting(self):
         path = self.library.add(self.source)

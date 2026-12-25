@@ -76,7 +76,7 @@ Las mismas acciones están disponibles en la terminal: `./pathcompanion ayuda`.
 
 ## Builds del planificador
 
-La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de PoE2. La primera vez, elige la carpeta `BuildPlanner`: está en `Documents/My Games/Path of Exile 2`, dentro del prefijo de Proton. Si no existe, créala. También puedes pegar su ruta en «Ajustes».
+La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de PoE2. Si el juego está instalado con Steam, la app encuentra sola la carpeta `BuildPlanner` (en `Documents/My Games/Path of Exile 2`, dentro del prefijo de Proton) y la crea si no existe. En «Ajustes» puedes usar otra.
 
 - **Añadir archivo** copia a esa carpeta un `.build` descargado; **Nueva** crea una build vacía.
 - Los botones de cada build la duplican, la renombran (también el archivo) o la mueven a la papelera.
@@ -86,7 +86,7 @@ Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/It
 
 ## Privacidad
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de la que tú elijas. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Buscar en trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Buscar en trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
 
 ## Desarrollar
 

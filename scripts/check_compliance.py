@@ -14,7 +14,11 @@ EXTRA_GI = {"net.py": {"Soup"}}
 # net.py: único servicio al que se conecta la app. trade.py: página que abre el navegador del usuario, nunca la app.
 # Ver «Precios» y «Enlace a la web de trade» en docs/COMPLIANCE.md.
 ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/"}, "trade.py": {"https://pathofexile2.com/trade/search/poe2/"}}
-OPENS_BROWSER = re.compile(r"uri_?launcher|show_uri|launch_default|open_uri", re.IGNORECASE)
+# builds.py: lista de bibliotecas de Steam y carpeta BuildPlanner, como textos completos. Ver «Archivos .build».
+ALLOWED_PATHS = {"builds.py": (
+    "steamapps/libraryfolders.vdf",
+    "steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/BuildPlanner")}
+OPENS_BROWSER =re.compile(r"uri_?launcher|show_uri|launch_default|open_uri", re.IGNORECASE)
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
 
@@ -32,7 +36,10 @@ FORBIDDEN_TEXT = [
 
 
 def check_source(source, filename):
-    problems = [why for pattern, why in FORBIDDEN_TEXT if re.search(pattern, source, re.IGNORECASE)]
+    text = source
+    for path in ALLOWED_PATHS.get(filename, ()):
+        text = text.replace(f'"{path}"', '""')
+    problems = [why for pattern, why in FORBIDDEN_TEXT if re.search(pattern, text, re.IGNORECASE)]
     if filename != "trade.py" and OPENS_BROWSER.search(source):
         problems.append("abrir el navegador fuera de trade.py")
     if not filename.endswith(".py"):

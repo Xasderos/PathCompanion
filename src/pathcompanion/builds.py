@@ -1,4 +1,4 @@
-"""Gestiona los archivos .build del planificador de PoE2, solo en la carpeta BuildPlanner que elige el usuario.
+"""Gestiona los archivos .build del planificador de PoE2, solo en su carpeta BuildPlanner o en la que elija el usuario.
 
 Es la única carpeta relacionada con el juego que toca la app: ver «Archivos .build» en docs/COMPLIANCE.md.
 Los campos desconocidos se conservan, porque GGG marca el formato como experimental.
@@ -12,6 +12,11 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 FOLDER_NAME = "BuildPlanner"
+# El verificador solo admite estas dos rutas, y solo aquí. La segunda es la que documenta GGG para Proton.
+STEAM = Path.home() / ".local/share/Steam"
+STEAM_LIBRARIES = "steamapps/libraryfolders.vdf"
+GAME_FOLDER = "steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/BuildPlanner"
+GAME_ID = "2694490"
 MAX_FILE = 5_000_000
 GENERAL = ("name", "author", "ascendancy", "link", "description")
 FIELDS = {
@@ -148,13 +153,33 @@ def file_stem(name):
     return f"{stem}_" if _RESERVED.fullmatch(stem) else stem
 
 
+def default_folder(steam=STEAM):
+    """Carpeta BuildPlanner de la biblioteca de Steam donde está PoE2, o "" si no se encuentra. No abre nada del juego."""
+    try:
+        text = (steam / STEAM_LIBRARIES).read_text("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    library = ""
+    for key, value in re.findall(r'"([^"\n]*)"[ \t]+"([^"\n]*)"', text):
+        if key == "path":
+            library = value
+        elif key == GAME_ID and library:
+            return str(Path(library) / GAME_FOLDER)
+    return ""
+
+
 def valid_folder(path):
-    """Solo se acepta la carpeta que documenta GGG, para no tocar nunca otra por error."""
+    """Solo se acepta la carpeta que documenta GGG, para no tocar nunca otra por error. La crea si falta."""
     folder = Path(path).expanduser().resolve()
     if folder.name.casefold() != FOLDER_NAME.casefold():
         raise BuildError(f"Elige la carpeta llamada «{FOLDER_NAME}».")
-    if not folder.is_dir():
-        raise BuildError("Esa carpeta no existe.")
+    try:
+        folder.mkdir(exist_ok=True)  # sin crear las superiores: si faltan, el juego no está ahí
+    except FileNotFoundError:
+        raise BuildError("No se puede crear BuildPlanner porque falta la carpeta que la contiene. "
+                         "Si acabas de instalar el juego, ábrelo una vez.") from None
+    except OSError:
+        raise BuildError("No se puede crear la carpeta BuildPlanner.") from None
     return folder
 
 
