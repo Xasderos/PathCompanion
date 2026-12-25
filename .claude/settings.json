@@ -3,6 +3,7 @@
   "permissions": {
     "deny": [
       "Read(./.env*)",
+      "Read(~/.local/share/RustyPathOfBuilding*/**/Settings.xml)",
       "Read(~/**/steamapps/common/Path of Exile*/**)",
       "Edit(~/**/steamapps/common/Path of Exile*/**)",
       "Read(~/**/Grinding Gear Games/**)",

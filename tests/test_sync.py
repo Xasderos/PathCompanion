@@ -1,0 +1,48 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from pathcompanion import equipment, sync
+from pathcompanion.db import open_database
+from pathcompanion.pob import PobError, read_build_file
+from test_equipment import XML
+
+
+class SyncTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        builds = self.root / "Path of Building (PoE2)" / "Builds"  # estructura real bajo userdata/
+        (builds / "liga").mkdir(parents=True)
+        self.file = builds / "liga" / "Prueba.xml"
+        self.file.write_text(XML)
+        self.db = open_database(":memory:")
+        self.addCleanup(self.db.close)
+
+    def weapon(self):
+        return equipment.load_equipment(self.db, equipment.active_character(self.db))["Weapon 1"].name
+
+    def test_follows_changes_and_survives_bad_files(self):
+        sync.link(self.db, "Prueba", sync.find_build("prueba", self.root))
+        character = equipment.active_character(self.db)
+        self.assertEqual(sync.refresh(self.db, character), "")
+        self.file.write_text(XML.replace("Old Song", "Newer Song"))
+        self.assertEqual(sync.refresh(self.db, character), "")
+        self.assertEqual(self.weapon(), "Newer Song")
+        self.file.write_text(XML[:300])
+        self.assertTrue(sync.refresh(self.db, character))
+        self.assertEqual(self.weapon(), "Newer Song")
+        self.file.write_text(XML.replace("Old Song", "Last Song"))
+        self.assertEqual(sync.refresh(self.db, character), "")
+        self.assertEqual(self.weapon(), "Last Song")
+        self.file.unlink()
+        self.assertTrue(sync.refresh(self.db, character))
+
+    def test_never_opens_pob_settings(self):
+        settings = self.root / "Settings.xml"
+        settings.write_text(XML)
+        with self.assertRaises(PobError):
+            read_build_file(settings)
+        with self.assertRaises(PobError):
+            sync.find_build("Settings", self.root)

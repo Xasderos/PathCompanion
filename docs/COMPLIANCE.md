@@ -50,7 +50,9 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 
 - La app no inicia sesión, no contacta con GGG ni con PoB, y no lee los tokens ni la configuración de PoB.
 - **Prohibido usar el `client_id` de PoB** o de cualquier otra app: sería suplantarla ante GGG.
-- El código se lee del portapapeles una vez por orden manual, o de un archivo que indique el usuario.
+- El código se lee del portapapeles una vez por orden manual.
+- Con `link`, la app relee el archivo local de esa build si ha cambiado, solo cuando el usuario consulta o equipa un objeto. No provoca ninguna petición a GGG ni automatiza PoB: importar allí sigue siendo manual.
+- `Settings.xml` de PoB contiene su sesión y no se abre nunca.
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.
 

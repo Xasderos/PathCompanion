@@ -67,7 +67,10 @@ def metrics(item):
 
 
 def import_build(db, name, build):
-    """Crea o actualiza el personaje, lo activa y sustituye todo su equipo."""
+    """Crea o actualiza el personaje y lo activa. Devuelve su id.
+
+    Las piezas que no han cambiado en PoB conservan la copia exacta del juego.
+    """
     db.execute("BEGIN IMMEDIATE")
     try:
         db.execute("UPDATE character SET active = 0 WHERE game_id = 'poe2'")
@@ -78,14 +81,21 @@ def import_build(db, name, build):
                  level = excluded.level, source_id = 'pob', active = 1,
                  updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                RETURNING id""", (name, build.class_name, build.ascendancy, build.level)).fetchone()[0]
-        db.execute("DELETE FROM equipped_item WHERE character_id = ?", (character,))
-        db.executemany("INSERT INTO equipped_item (character_id, slot, format, raw_text) VALUES (?, ?, 'pob', ?)",
-                       [(character, slot, raw) for slot, raw in build.equipment.items()])
+        known = dict(db.execute("SELECT slot, pob_text FROM equipped_item WHERE character_id = ?", (character,)))
+        for slot in known.keys() | build.equipment.keys():
+            raw = build.equipment.get(slot)
+            if slot in known and known[slot] == raw:
+                continue
+            db.execute("DELETE FROM equipped_item WHERE character_id = ? AND slot = ?", (character, slot))
+            if raw:
+                db.execute("""INSERT INTO equipped_item (character_id, slot, format, raw_text, pob_text)
+                              VALUES (?, ?, 'pob', ?, ?)""", (character, slot, raw, raw))
         db.execute("COMMIT")
     except BaseException:
         if db.in_transaction:
             db.execute("ROLLBACK")
         raise
+    return character
 
 
 def active_character(db):

@@ -106,9 +106,17 @@ class EquipmentTest(unittest.TestCase):
         self.assertEqual(equipment.slot_to_replace(new, equipped), "Weapon 1")
         self.assertEqual(equipment.slot_to_replace(new, {"Weapon 1": wand}), "Weapon 1")
 
-    def test_reimport_replaces_everything(self):
-        equipment.equip(self.db, self.character, "Belt", RING)
+    def test_reimport_keeps_game_copy_until_pob_changes(self):
+        equipment.equip(self.db, self.character, "Weapon 1", BOW)
+        equipment.equip(self.db, self.character, "Ring 2", RING)
         equipment.import_build(self.db, "Prueba", parse_build(XML))
-        self.assertEqual(set(self.load()), {"Weapon 1", "Ring 1"})
+        self.assertEqual({s: i.name for s, i in self.load().items()},
+                         {"Weapon 1": "Test Song", "Ring 1": "Old Grasp", "Ring 2": "Test Grasp"})
+        equipment.import_build(self.db, "Prueba", parse_build(XML.replace("Old Song", "New Song")))
+        self.assertEqual(self.load()["Weapon 1"].name, "New Song")
+        equipment.import_build(self.db, "Prueba", parse_build(XML.replace('name="Ring 1" itemId="2"', 'name="Ring 1" itemId="0"')))
+        self.assertNotIn("Ring 1", self.load())
+
+    def test_only_one_active_character(self):
         equipment.import_build(self.db, "Otro", parse_build(XML))
         self.assertNotEqual(equipment.active_character(self.db), self.character)

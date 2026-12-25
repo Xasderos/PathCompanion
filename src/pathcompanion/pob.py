@@ -65,6 +65,18 @@ def parse_build(text):
     return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment)
 
 
+def read_build_file(path):
+    # Settings.xml contiene la sesión de PoB: no se abre nunca.
+    if path.suffix.lower() != ".xml" or path.name.lower() == "settings.xml":
+        raise PobError("Indica el archivo .xml de una build guardada en Path of Building.")
+    try:
+        with open(path, encoding="utf-8") as source:
+            text = source.read(MAX_XML + 1)
+    except (OSError, UnicodeDecodeError):
+        raise PobError(f"No se puede leer {path}") from None
+    return parse_build(text)
+
+
 def _decode(code):
     code = "".join(code.split())
     if not code or len(code) > MAX_CODE or not re.fullmatch(r"[A-Za-z0-9_+/=-]+", code):

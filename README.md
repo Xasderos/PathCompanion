@@ -29,16 +29,18 @@ En Linux, Path of Building funciona de forma nativa con [rusty-path-of-building]
 
 1. Abre `rusty-path-of-building poe2` y entra en Import/Export Build.
 2. Pulsa «Authorize with Path of Exile», inicia sesión en la web oficial e importa las pasivas y el equipo.
-3. Genera el código de exportación y cópialo.
-4. Ejecuta `./pathcompanion import "NombreDelPersonaje"`.
+3. Guarda la build con el nombre de tu personaje.
+4. Ejecuta `./pathcompanion link "NombreDelPersonaje"`.
 
-Desde entonces, Mod+X compara cada objeto con lo que llevas. Importar de nuevo sustituye todo el equipo guardado.
+Desde entonces, Mod+X compara cada objeto con lo que llevas. Cuando cambies de equipo, vuelve a importar y guarda en Path of Building: la app detecta el cambio en la siguiente consulta.
 
-Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X. Haz lo mismo cuando cambies una pieza. Si hay dos huecos posibles, usa `./pathcompanion equip "Ring 2"`.
+Si guardaste la build en otra carpeta, añade la ruta del archivo a `link`. También puedes copiar un código de exportación y usar `./pathcompanion import "NombreDelPersonaje"`, sin sincronización.
+
+Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X. Esa copia se conserva hasta que la pieza cambie en Path of Building. Si hay dos huecos posibles, usa `./pathcompanion equip "Ring 2"`.
 
 ## Privacidad
 
-La app lee el portapapeles una vez por cada orden tuya. Solo guarda, en `data/`, el personaje que importas y las piezas que marcas como equipadas. No se conecta a internet, no pide tus credenciales y no interactúa con el juego.
+La app lee el portapapeles una vez por cada orden tuya. Solo guarda, en `data/`, el personaje que importas y las piezas que marcas como equipadas. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. No se conecta a internet, no pide tus credenciales y no interactúa con el juego.
 
 ## Desarrollar
 

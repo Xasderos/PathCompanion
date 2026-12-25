@@ -17,6 +17,7 @@ from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
+from pathcompanion.sync import refresh
 
 HIDE_AFTER_SECONDS = 15
 RARITY_CLASSES = {"Normal", "Magic", "Rare", "Unique"}
@@ -82,12 +83,15 @@ def comparison_rows(item, equipped):
             yield label("Valores aproximados. Actualiza esa pieza copiándola en el juego.", "dim")
 
 
-def item_view(item, equipped=None):
+def item_view(item, equipped=None, warning=""):
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel"])
     rarity = [item.rarity] if item.rarity in RARITY_CLASSES else []
     box.append(label(item.name, "name", *rarity))
     facts = [item.base, f"Nivel de objeto {item.level}" if item.level else "", *(FLAGS[f] for f in item.flags)]
     box.append(label(" · ".join(filter(None, facts)), "dim"))
+
+    if warning:
+        box.append(label(warning, "worse"))
 
     if item.dps:
         physical, other, total = item.dps
@@ -169,10 +173,11 @@ class Companion(Gtk.Application):
         db = self._open_db()
         try:
             character = equipment.active_character(db)
+            warning = refresh(db, character) if character else ""
             equipped = equipment.load_equipment(db, character) if character else {}
         finally:
             db.close()
-        self.show(item_view(item, equipped))
+        self.show(item_view(item, equipped, warning))
 
     def equip(self, item, raw, slot=None):
         options = equipment.possible_slots(item.item_class)
@@ -185,6 +190,8 @@ class Companion(Gtk.Application):
             character = equipment.active_character(db)
             if not character:
                 return "Primero importa tu personaje desde Path of Building."
+            # Antes de guardar, para que un cambio pendiente de PoB no pise esta pieza después.
+            refresh(db, character)
             slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
             if not slot:
                 return f"Puede ir en {' o '.join(options)}. Elige el hueco con: pathcompanion equip \"{options[1]}\""
