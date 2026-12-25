@@ -1,5 +1,6 @@
 """Ajustes de la aplicación. Los que no se han cambiado usan su valor por defecto."""
 DEFAULTS = {
+    "system_theme": 1,   # colores del sistema; si no, los propios de la aplicación
     "horizontal": 0,     # 0 izquierda, 1 centro, 2 derecha
     "vertical": 1,       # 0 arriba, 1 centro, 2 abajo
     "margin": 24,        # píxeles hasta el borde

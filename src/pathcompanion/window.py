@@ -421,8 +421,12 @@ class MainWindow(Adw.ApplicationWindow):
             row.connect("notify::selected", lambda row, _: save(key, row.get_selected()))
             return row
 
+        theme = switch("system_theme", "Usar el tema del sistema",
+                       "El panel y la ventana siguen los colores del escritorio. Si no, usan los oscuros de PathCompanion.")
+        theme.connect("notify::active", lambda *_: self.get_application().reload_theme())
         page = Adw.PreferencesPage()
         for title, description, rows in (
+            ("Apariencia", "", (theme,)),
             ("Posición del panel", "Los cambios se aplican la próxima vez que inspecciones un objeto.", (
                 choice("horizontal", "Horizontal", ["Izquierda", "Centro", "Derecha"]),
                 choice("vertical", "Vertical", ["Arriba", "Centro", "Abajo"]),

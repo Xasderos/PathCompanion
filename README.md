@@ -28,7 +28,7 @@ El panel acepta clics: marca en él los modificadores que quieras buscar. No se 
 
 El porcentaje indica en qué punto de su rango cayó la tirada: 0% es el mínimo y 100% el máximo.
 
-La posición del panel, su cierre y los valores de búsqueda se cambian en «Ajustes».
+Los colores siguen el tema del sistema, también si cambia con la app abierta. Eso, la posición del panel, su cierre y los valores de búsqueda se cambian en «Ajustes».
 
 ## Preparar una búsqueda de precio
 

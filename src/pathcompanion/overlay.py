@@ -21,6 +21,7 @@ from pathcompanion.item import parse_item
 from pathcompanion.price import is_explicit, ranked, search_filters
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
+from pathcompanion.theme import Theme
 from pathcompanion.tray import show_tray_icon
 
 RARITY_CLASSES = {"Normal", "Magic", "Rare", "Unique"}
@@ -29,14 +30,13 @@ FLAGS = {"Corrupted": "Corrupto", "Mirrored": "Reflejado", "Unidentified": "Sin 
          "Fractured Item": "Fracturado", "Sanctified": "Santificado"}
 CSS = """
 window.companion { background: transparent; }
-.panel { background: #14161a; color: #d8dade; border: 1px solid #3a3f47; border-radius: 6px; padding: 14px 16px; font-size: 14px; }
+.panel { background: var(--window-bg-color); color: var(--window-fg-color); border: 1px solid alpha(currentColor, 0.2); border-radius: 6px; padding: 14px 16px; font-size: 14px; }
 .name { font-size: 17px; font-weight: 600; }
-.Magic { color: #8f9bff; } .Rare { color: #f2e27a; } .Unique { color: #d8803f; }
-.dim { color: #9aa0aa; font-size: 12px; }
-.better { color: #7fc98a; } .worse { color: #e58a80; }
+.dim { color: alpha(var(--window-fg-color), 0.7); font-size: 12px; }
+.better { color: var(--success-color); } .worse { color: var(--error-color); }
 .keycap { border: 1px solid alpha(currentColor, 0.25); border-radius: 6px; padding: 3px 8px; font-size: 13px; }
 .paste { border: 1px solid alpha(currentColor, 0.25); }
-.close { color: #d8dade; }
+.close { color: var(--window-fg-color); }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 """
 
@@ -191,12 +191,21 @@ class Companion(Adw.Application):
         provider.load_from_string(CSS)
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self._theme = Theme(Gdk.Display.get_default())
+        self.reload_theme()
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", lambda *_: self.quit())
         self.add_action(quit_action)
         self.set_accels_for_action("app.quit", ["<Control>q"])
         if connection := self.get_dbus_connection():
             show_tray_icon(connection, self.activate)
+
+    def reload_theme(self):
+        db = self._open_db()
+        try:
+            self._theme.apply(bool(load_settings(db)["system_theme"]))
+        finally:
+            db.close()
 
     def do_command_line(self, command_line):
         command, *rest = command_line.get_arguments()[1:]
