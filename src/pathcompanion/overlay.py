@@ -13,7 +13,9 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, Pango
 
+from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
+from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
 
 HIDE_AFTER_SECONDS = 15
@@ -27,6 +29,7 @@ window.companion { background: transparent; }
 .name { font-size: 17px; font-weight: 600; }
 .Magic { color: #8f9bff; } .Rare { color: #f2e27a; } .Unique { color: #d8803f; }
 .dim { color: #9aa0aa; font-size: 12px; }
+.better { color: #7fc98a; } .worse { color: #e58a80; }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 """
 
@@ -62,7 +65,24 @@ def describe_kind(modifier):
     return text
 
 
-def item_view(item):
+def comparison_rows(item, equipped):
+    for slot in equipment.slots_to_compare(item, equipped):
+        current = equipped[slot]
+        yield Gtk.Separator()
+        yield label(f"Frente a {current.name} ({slot})", "dim")
+        for name, change in equipment.compare(item, current).items():
+            if change is None:
+                yield row(label(name), label("sin dato", "dim"))
+                continue
+            change = round(change)
+            tone = ["better"] if change > 0 else ["worse"] if change < 0 else []
+            unit = "%" if name.startswith("Res.") else ""
+            yield row(label(name), label(f"{change:+d}{unit}" if change else "igual", "number", *tone))
+        if current.approximate:
+            yield label("Valores aproximados. Actualiza esa pieza copiándola en el juego.", "dim")
+
+
+def item_view(item, equipped=None):
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel"])
     rarity = [item.rarity] if item.rarity in RARITY_CLASSES else []
     box.append(label(item.name, "name", *rarity))
@@ -80,6 +100,9 @@ def item_view(item):
     if item.open_affixes:
         prefixes, suffixes = item.open_affixes
         box.append(row(label("Huecos libres"), label(f"Prefijos {prefixes}, sufijos {suffixes}", "number")))
+
+    for widget in comparison_rows(item, equipped or {}):
+        box.append(widget)
 
     if item.modifiers:
         box.append(Gtk.Separator())
@@ -102,10 +125,11 @@ def message_view(text):
 
 
 class Companion(Gtk.Application):
-    def __init__(self, read=read_once, application_id="io.github.pathcompanion"):
+    def __init__(self, read=read_once, application_id="io.github.pathcompanion", open_db=open_database):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
-        self._gate = KeyPressGate()
+        self._open_db = open_db
+        self._gates = {"inspect": KeyPressGate(), "equip": KeyPressGate()}
         self._window = None
         self._timer = 0
 
@@ -118,23 +142,56 @@ class Companion(Gtk.Application):
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     def do_command_line(self, command_line):
-        command = command_line.get_arguments()[1]
+        command, *rest = command_line.get_arguments()[1:]
         if command == "quit":
             self.quit()
         elif command == "hide":
             self.hide()
-        elif command == "inspect" and self._gate.accept(time.monotonic()):
-            self.inspect()
+        elif self._gates[command].accept(time.monotonic()):
+            item, raw = self._read_item()
+            if not item:
+                # El texto que no es un objeto se descarta sin mostrarlo ni guardarlo.
+                self.show(message_view("No hay ningún objeto copiado. Pon el cursor encima y pulsa Ctrl+C en el juego."))
+            elif command == "inspect":
+                self.inspect(item)
+            else:
+                self.show(message_view(self.equip(item, raw, *rest)))
         return 0
 
     def do_activate(self):
         pass
 
-    def inspect(self):
-        item = parse_item(self._read())
-        # El texto que no es un objeto se descarta sin mostrarlo ni guardarlo.
-        self.show(item_view(item) if item else
-                  message_view("No hay ningún objeto copiado. Pon el cursor encima y pulsa Ctrl+C en el juego."))
+    def _read_item(self):
+        raw = self._read()
+        return parse_item(raw), raw
+
+    def inspect(self, item):
+        db = self._open_db()
+        try:
+            character = equipment.active_character(db)
+            equipped = equipment.load_equipment(db, character) if character else {}
+        finally:
+            db.close()
+        self.show(item_view(item, equipped))
+
+    def equip(self, item, raw, slot=None):
+        options = equipment.possible_slots(item.item_class)
+        if not options:
+            return "Ese tipo de objeto no se compara, así que no se guarda."
+        if slot and slot not in options:
+            return f"{item.name} no puede ir en {slot}."
+        db = self._open_db()
+        try:
+            character = equipment.active_character(db)
+            if not character:
+                return "Primero importa tu personaje desde Path of Building."
+            slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
+            if not slot:
+                return f"Puede ir en {' o '.join(options)}. Elige el hueco con: pathcompanion equip \"{options[1]}\""
+            equipment.equip(db, character, slot, raw)
+        finally:
+            db.close()
+        return f"{item.name} guardado como equipado en {slot}."
 
     def show(self, content):
         self.hide()

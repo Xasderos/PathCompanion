@@ -18,22 +18,23 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 
 ## Estado: fase 1
 
-App de escritorio independiente (no web) con un overlay para inspeccionar objetos copiados con Ctrl+C.
+App de escritorio independiente (no web) con un overlay para inspeccionar objetos copiados con Ctrl+C y compararlos con el equipo del personaje.
 Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
 
 ## Técnica
 
 - Python del sistema, GTK4 y gtk4-layer-shell, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). El atajo lo define niri, no la app.
-- `item.py` interpreta el texto, `clipboard.py` hace la lectura única y `overlay.py` dibuja el panel.
-- Base de datos: `data/pathcompanion.db` (fuera de git). El overlay todavía no la usa.
+- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `clipboard.py` hace la lectura única y `overlay.py` dibuja el panel.
+- PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
+- Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
 ## Comandos
 
 - `./scripts/setup` activa el hook de git y crea la base de datos
 - `./scripts/test` pasa el verificador y los tests
-- `./pathcompanion inspect|hide|quit|migrate`
+- `./pathcompanion inspect|equip|import|hide|quit|migrate`
 
 ## Git
 

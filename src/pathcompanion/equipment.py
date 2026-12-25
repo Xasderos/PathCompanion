@@ -1,0 +1,106 @@
+"""Equipo del personaje activo y comparación con un objeto inspeccionado."""
+from pathcompanion.item import parse_item
+from pathcompanion.pob import parse_pob_item
+
+ONE_HAND = {"Claws", "Daggers", "Flails", "One Hand Axes", "One Hand Maces", "One Hand Swords", "Sceptres", "Spears", "Wands"}
+TWO_HAND = {"Bows", "Crossbows", "Quarterstaves", "Staves", "Talismans", "Two Hand Axes", "Two Hand Maces", "Two Hand Swords"}
+OFF_HAND = {"Bucklers", "Foci", "Quivers", "Shields"}
+SINGLE = {"Amulets": "Amulet", "Belts": "Belt", "Body Armours": "Body Armour", "Boots": "Boots",
+          "Gloves": "Gloves", "Helmets": "Helmet"}
+WEAPON_SLOTS = ("Weapon 1", "Weapon 2")
+RING_SLOTS = ("Ring 1", "Ring 2")
+
+
+def possible_slots(item_class):
+    if item_class in SINGLE:
+        return (SINGLE[item_class],)
+    if item_class == "Rings":
+        return RING_SLOTS
+    if item_class in ONE_HAND:
+        return WEAPON_SLOTS
+    if item_class in OFF_HAND:
+        return ("Weapon 2",)
+    return ("Weapon 1",) if item_class in TWO_HAND else ()
+
+
+def _is_off_hand(item):
+    return item.item_class in OFF_HAND or "Quiver" in item.base or any(item.defences.values())
+
+
+def slots_to_compare(item, equipped):
+    slots = [s for s in possible_slots(item.item_class) if s in equipped]
+    if item.item_class in ONE_HAND and "Weapon 2" in slots and _is_off_hand(equipped["Weapon 2"]):
+        slots.remove("Weapon 2")
+    return slots
+
+
+def slot_to_replace(item, equipped):
+    """Hueco inequívoco para el objeto, o None si debe elegirlo el usuario."""
+    options = possible_slots(item.item_class)
+    if len(options) < 2:
+        return options[0] if options else None
+    same = [s for s in options if s in equipped and (equipped[s].name, equipped[s].base) == (item.name, item.base)]
+    if len(same) == 1:
+        return same[0]
+    if item.item_class in ONE_HAND and len(slots_to_compare(item, equipped)) < 2:
+        return "Weapon 1"
+    free = [s for s in options if s not in equipped]
+    return free[0] if free else None
+
+
+def compare(item, current):
+    """{métrica: diferencia}; el valor es None si no se conoce el del equipado."""
+    new, old = metrics(item), metrics(current)
+    result = {}
+    for name, value in new.items():
+        if name == "DPS" and (value is None or old[name] is None):
+            if value is not None:
+                result[name] = None
+        elif value or old[name]:
+            result[name] = value - old[name]
+    return result
+
+
+def metrics(item):
+    return {"DPS": item.dps[2] if item.dps else None, "Vida": 0, "Res. elemental": 0, "Res. caos": 0,
+            **item.totals, **item.defences}
+
+
+def import_build(db, name, build):
+    """Crea o actualiza el personaje, lo activa y sustituye todo su equipo."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        db.execute("UPDATE character SET active = 0 WHERE game_id = 'poe2'")
+        character = db.execute(
+            """INSERT INTO character (game_id, name, class, ascendancy, level, source_id, active)
+               VALUES ('poe2', ?, ?, ?, ?, 'pob', 1)
+               ON CONFLICT (game_id, name) DO UPDATE SET class = excluded.class, ascendancy = excluded.ascendancy,
+                 level = excluded.level, source_id = 'pob', active = 1,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+               RETURNING id""", (name, build.class_name, build.ascendancy, build.level)).fetchone()[0]
+        db.execute("DELETE FROM equipped_item WHERE character_id = ?", (character,))
+        db.executemany("INSERT INTO equipped_item (character_id, slot, format, raw_text) VALUES (?, ?, 'pob', ?)",
+                       [(character, slot, raw) for slot, raw in build.equipment.items()])
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
+def active_character(db):
+    row = db.execute("SELECT id FROM character WHERE game_id = 'poe2' AND active = 1").fetchone()
+    return row[0] if row else None
+
+
+def load_equipment(db, character):
+    parsers = {"pob": parse_pob_item, "game": parse_item}
+    rows = db.execute("SELECT slot, format, raw_text FROM equipped_item WHERE character_id = ?", (character,))
+    items = {slot: parsers[form](raw) for slot, form, raw in rows}
+    return {slot: item for slot, item in items.items() if item}
+
+
+def equip(db, character, slot, raw):
+    db.execute("""INSERT INTO equipped_item (character_id, slot, format, raw_text) VALUES (?, ?, 'game', ?)
+                  ON CONFLICT (character_id, slot) DO UPDATE SET format = 'game', raw_text = excluded.raw_text,
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')""", (character, slot, raw))

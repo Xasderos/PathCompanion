@@ -14,6 +14,7 @@ Para Linux con Wayland y un compositor compatible con layer-shell (probado en ni
 Añade un atajo en el bloque `binds` de niri. `repeat=false` es obligatorio: garantiza una lectura por pulsación.
 
     Mod+X repeat=false { spawn "/ruta/a/PathCompanion/pathcompanion" "inspect"; }
+    Mod+Shift+X repeat=false { spawn "/ruta/a/PathCompanion/pathcompanion" "equip"; }
 
 ## Usar
 
@@ -22,7 +23,22 @@ Añade un atajo en el bloque `binds` de niri. `repeat=false` es obligatorio: gar
 
 El porcentaje indica en qué punto de su rango cayó la tirada: 0% es el mínimo y 100% el máximo.
 
-La app lee el portapapeles una vez por cada pulsación de Mod+X, solo para mostrar el panel. No lo guarda ni lo envía, no se conecta a internet y no interactúa con el juego.
+## Importar tu personaje
+
+En Linux, Path of Building funciona de forma nativa con [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building).
+
+1. Abre `rusty-path-of-building poe2` y entra en Import/Export Build.
+2. Pulsa «Authorize with Path of Exile», inicia sesión en la web oficial e importa las pasivas y el equipo.
+3. Genera el código de exportación y cópialo.
+4. Ejecuta `./pathcompanion import "NombreDelPersonaje"`.
+
+Desde entonces, Mod+X compara cada objeto con lo que llevas. Importar de nuevo sustituye todo el equipo guardado.
+
+Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X. Haz lo mismo cuando cambies una pieza. Si hay dos huecos posibles, usa `./pathcompanion equip "Ring 2"`.
+
+## Privacidad
+
+La app lee el portapapeles una vez por cada orden tuya. Solo guarda, en `data/`, el personaje que importas y las piezas que marcas como equipadas. No se conecta a internet, no pide tus credenciales y no interactúa con el juego.
 
 ## Desarrollar
 

@@ -1,0 +1,136 @@
+"""Lee códigos de exportación y archivos XML de Path of Building para PoE2, sin red.
+
+El contenido se trata como no fiable: tamaños acotados y sin entidades XML.
+"""
+import base64
+import re
+import zlib
+from dataclasses import dataclass
+from xml.etree import ElementTree
+
+from pathcompanion.item import Item, Modifier
+
+MAX_CODE = 2_000_000
+MAX_XML = 20_000_000
+_TAG = re.compile(r"\{([A-Za-z]+)(?::([^}]*))?\}")
+_RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
+_DEFENCES = {"Armour", "Evasion", "Energy Shield"}
+_FLAGS = {"Corrupted": "Corrupted", "Twice Corrupted": "Corrupted", "Mirrored": "Mirrored", "Sanctified": "Sanctified"}
+
+
+class PobError(ValueError):
+    pass
+
+
+@dataclass
+class Build:
+    class_name: str
+    ascendancy: str
+    level: int
+    equipment: dict[str, str]  # hueco -> texto del objeto
+
+
+def parse_build(text):
+    text = text.strip()
+    if text.startswith("<"):
+        xml = text
+    else:
+        xml = _decode(text)
+    if len(xml) > MAX_XML or "<!DOCTYPE" in xml or "<!ENTITY" in xml:
+        raise PobError("El contenido no es una exportación válida de Path of Building.")
+    try:
+        root = ElementTree.fromstring(xml)
+    except ElementTree.ParseError:
+        raise PobError("El contenido no es una exportación válida de Path of Building.") from None
+    if root.tag == "PathOfBuilding":
+        raise PobError("Es una build de PoE1. De momento solo se admite PoE2.")
+    info, items = root.find("Build"), root.find("Items")
+    if root.tag != "PathOfBuilding2" or info is None or items is None:
+        raise PobError("El contenido no es una exportación de Path of Building para PoE2.")
+    try:
+        level = int(info.get("level", ""))
+    except ValueError:
+        level = 0
+    if not 1 <= level <= 100:
+        raise PobError("La exportación no indica un nivel válido.")
+
+    by_id = {node.get("id"): (node.text or "").strip() for node in items.findall("Item")}
+    sets = items.findall("ItemSet")
+    active = next((s for s in sets if s.get("id") == items.get("activeItemSet")), sets[0] if sets else None)
+    equipment = {}
+    for slot in active.findall("Slot") if active is not None else []:
+        if raw := by_id.get(slot.get("itemId")):
+            equipment[slot.get("name", "")] = raw
+    ascendancy = info.get("ascendClassName") or ""
+    return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment)
+
+
+def _decode(code):
+    code = "".join(code.split())
+    if not code or len(code) > MAX_CODE or not re.fullmatch(r"[A-Za-z0-9_+/=-]+", code):
+        raise PobError("Eso no parece un código de Path of Building.")
+    code = code.rstrip("=").replace("-", "+").replace("_", "/")
+    try:
+        inflater = zlib.decompressobj()
+        data = inflater.decompress(base64.b64decode(code + "=" * (-len(code) % 4)), MAX_XML)
+        if not inflater.eof:
+            raise PobError("El código está incompleto o es demasiado grande.")
+        return data.decode("utf-8")
+    except (ValueError, zlib.error) as error:
+        if isinstance(error, PobError):
+            raise
+        raise PobError("El código está dañado o incompleto.") from None
+
+
+def parse_pob_item(raw):
+    """Convierte el texto de un objeto de PoB. PoB no exporta el DPS de las armas."""
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    if len(lines) < 2 or not lines[0].startswith("Rarity: "):
+        return None
+    rarity = lines[0].removeprefix("Rarity: ").capitalize()
+    rarity = "Unique" if rarity == "Relic" else rarity
+    titled = rarity in ("Rare", "Unique") and len(lines) > 2
+    item = Item("", rarity, lines[1], lines[2] if titled else "")
+
+    start = next((i for i, line in enumerate(lines) if line.startswith("Implicits: ")), len(lines))
+    variant = None
+    for line in lines[3 if titled else 2:start]:
+        key, _, value = line.partition(": ")
+        if key in _DEFENCES:
+            item.properties.append((key, value))
+        elif key == "Item Level" and value.isdigit():
+            item.level = int(value)
+        elif key == "Sockets":
+            item.sockets = value
+        elif key == "Selected Variant":
+            variant = value
+        elif key == "CatalystQuality":
+            item.approximate = True  # PoB guarda los valores sin el catalizador
+
+    for line in lines[start + 1:]:
+        if line in _FLAGS:
+            item.flags.append(_FLAGS[line])
+            continue
+        tags = dict(_TAG.findall(line))
+        if "disabled" in tags or ("variant" in tags and variant not in tags["variant"].split(",")):
+            continue
+        text = _TAG.sub("", line)
+        if _RANGE.search(text) or tags.keys() & {"version", "group", "base", "corruptedRange"}:
+            item.approximate = True
+            text = _apply_range(text, tags.get("range"))
+        item.modifiers.append(Modifier("rune" if "rune" in tags else "", lines=[text]))
+    return item
+
+
+def _apply_range(text, fraction):
+    try:
+        fraction = float((fraction or "0.5").split(",")[0])
+    except ValueError:
+        fraction = 0.5
+
+    def value(match):
+        low, high = match.groups()
+        decimals = max(len(n.partition(".")[2]) for n in (low, high))
+        return f"{float(low) + fraction * (float(high) - float(low)):.{decimals}f}"
+
+    return _RANGE.sub(value, text).replace("+-", "-")

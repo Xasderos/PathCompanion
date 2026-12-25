@@ -41,6 +41,16 @@ class Item:
     level: int | None = None
     modifiers: list[Modifier] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
+    approximate: bool = False
+
+    @property
+    def defences(self):
+        names = {"Armour": "Armadura", "Evasion": "Evasión", "Evasion Rating": "Evasión", "Energy Shield": "Escudo de energía"}
+        result = dict.fromkeys(names.values(), 0)
+        for key, value in self.properties:
+            if key in names and (number := re.match(_NUMBER, value)):
+                result[names[key]] = _int(number[0])
+        return result
 
     @property
     def dps(self):

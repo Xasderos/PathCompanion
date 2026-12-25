@@ -7,7 +7,7 @@ from pathlib import Path
 ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion", "pathlib", "re", "sqlite3", "sys", "time"}
 ALLOWED_GI = {"Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
-EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "overlay.py": {"ctypes"}}
+EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"}}
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
 

@@ -1,0 +1,114 @@
+import base64
+import unittest
+import zlib
+
+from pathcompanion import equipment
+from pathcompanion.db import open_database
+from pathcompanion.item import parse_item
+from pathcompanion.pob import PobError, parse_build, parse_pob_item
+from test_item import BOW, RING
+
+XML = """<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+<Build level="90" className="Ranger" ascendClassName="Deadeye"/>
+<Items activeItemSet="2">
+<Item id="1">
+Rarity: RARE
+Old Song
+Obliterator Bow
+Item Level: 80
+Implicits: 1
+50% reduced Projectile Range
+100% increased Physical Damage
+</Item>
+<Item id="2">
+Rarity: RARE
+Old Grasp
+Ruby Ring
+Unique ID: abc
+Item Level: 80
+LevelReq: 60
+Implicits: 2
+{rune}+5% to Chaos Resistance
+{range:0.5}+(20-30)% to Fire Resistance
+{prefix}+60 to maximum Life
+{disabled}+99 to maximum Life
+Corrupted
+<ModRange id="1" range="0.5"/></Item>
+<ItemSet id="1"><Slot name="Ring 1" itemId="1"/></ItemSet>
+<ItemSet id="2"><Slot name="Weapon 1" itemId="1"/><Slot name="Ring 1" itemId="2"/><Slot name="Ring 2" itemId="0"/></ItemSet>
+</Items>
+</PathOfBuilding2>"""
+
+
+def encode(xml):
+    return base64.urlsafe_b64encode(zlib.compress(xml.encode())).decode()
+
+
+class PobTest(unittest.TestCase):
+    def test_reads_code_and_xml(self):
+        for text in (XML, encode(XML), encode(XML).rstrip("=") + "\n"):
+            build = parse_build(text)
+            self.assertEqual((build.class_name, build.ascendancy, build.level), ("Ranger", "Deadeye", 90))
+            self.assertEqual(list(build.equipment), ["Weapon 1", "Ring 1"])
+
+    def test_rejects_bad_input(self):
+        bomb = base64.urlsafe_b64encode(zlib.compress(b"a" * 30_000_000)).decode()
+        for text in ("", "hola mundo!", "abcd", encode(XML)[:-40], bomb, "<PathOfBuilding/>", "<otro/>",
+                     '<!DOCTYPE x [<!ENTITY a "b">]><PathOfBuilding2/>', XML.replace('level="90"', 'level="x"')):
+            with self.subTest(text[:30]), self.assertRaises(PobError):
+                parse_build(text)
+
+    def test_item(self):
+        ring = parse_pob_item(parse_build(XML).equipment["Ring 1"])
+        self.assertEqual((ring.name, ring.base, ring.level, ring.flags), ("Old Grasp", "Ruby Ring", 80, ["Corrupted"]))
+        self.assertEqual(ring.totals, {"Vida": 60, "Res. elemental": 25, "Res. caos": 5})
+        self.assertTrue(ring.approximate)
+
+
+class EquipmentTest(unittest.TestCase):
+    def setUp(self):
+        self.db = open_database(":memory:")
+        self.addCleanup(self.db.close)
+        equipment.import_build(self.db, "Prueba", parse_build(XML))
+        self.character = equipment.active_character(self.db)
+
+    def load(self):
+        return equipment.load_equipment(self.db, self.character)
+
+    def test_compare(self):
+        self.assertEqual(equipment.compare(parse_item(RING), self.load()["Ring 1"]),
+                         {"Vida": -20, "Res. elemental": 42, "Res. caos": 7})
+        self.assertIsNone(equipment.compare(parse_item(BOW), self.load()["Weapon 1"])["DPS"])
+
+    def test_equip_from_game_gives_dps(self):
+        bow = parse_item(BOW)
+        slot = equipment.slot_to_replace(bow, self.load())
+        equipment.equip(self.db, self.character, slot, BOW)
+        self.assertEqual(equipment.compare(bow, self.load()["Weapon 1"])["DPS"], 0)
+
+    def test_ring_slots(self):
+        ring = parse_item(RING)
+        self.assertEqual(equipment.slot_to_replace(ring, self.load()), "Ring 2")
+        equipment.equip(self.db, self.character, "Ring 2", RING.replace("Test Grasp", "Other Grasp"))
+        self.assertIsNone(equipment.slot_to_replace(ring, self.load()))
+        equipment.equip(self.db, self.character, "Ring 1", RING)
+        self.assertEqual(equipment.slot_to_replace(ring, self.load()), "Ring 1")
+
+    def test_one_hand_ignores_shield(self):
+        wand = parse_item(BOW.replace("Item Class: Bows", "Item Class: Wands"))
+        shield = parse_item("Item Class: Shields\nRarity: Normal\nTest Shield\n--------\nArmour: 1,100 (augmented)")
+        self.assertEqual(shield.defences["Armadura"], 1100)
+        equipped = {"Weapon 1": wand, "Weapon 2": shield}
+        self.assertEqual(equipment.slots_to_compare(wand, equipped), ["Weapon 1"])
+        self.assertEqual(equipment.slots_to_compare(shield, equipped), ["Weapon 2"])
+        new = parse_item(BOW.replace("Item Class: Bows", "Item Class: Wands").replace("Test Song", "New Song"))
+        self.assertEqual(equipment.slot_to_replace(new, equipped), "Weapon 1")
+        self.assertEqual(equipment.slot_to_replace(new, {"Weapon 1": wand}), "Weapon 1")
+
+    def test_reimport_replaces_everything(self):
+        equipment.equip(self.db, self.character, "Belt", RING)
+        equipment.import_build(self.db, "Prueba", parse_build(XML))
+        self.assertEqual(set(self.load()), {"Weapon 1", "Ring 1"})
+        equipment.import_build(self.db, "Otro", parse_build(XML))
+        self.assertNotEqual(equipment.active_character(self.db), self.character)
