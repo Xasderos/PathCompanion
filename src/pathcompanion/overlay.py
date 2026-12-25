@@ -18,6 +18,9 @@ from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
+from pathcompanion.keyring import load_key
+from pathcompanion.market import Market, Quote
+from pathcompanion.net import Client
 from pathcompanion.price import is_explicit, ranked, search_filters
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
@@ -37,6 +40,7 @@ window.companion { background: transparent; }
 .keycap { border: 1px solid alpha(currentColor, 0.25); border-radius: 6px; padding: 3px 8px; font-size: 13px; }
 .paste { border: 1px solid alpha(currentColor, 0.25); }
 .close { color: var(--window-fg-color); }
+.price { font-size: 17px; font-weight: 600; }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 """
 
@@ -62,6 +66,8 @@ def describe_kind(modifier):
         text = "Prefijo"
     elif "Suffix" in modifier.kind:
         text = "Sufijo"
+    elif "Unique" in modifier.kind:
+        text = "Único"
     elif "Implicit" in modifier.kind:
         text = "Implícito"
     else:
@@ -115,7 +121,31 @@ def search_controls(modifiers, settings, chosen=None):
     return checks, filters
 
 
-def item_view(item, equipped=None, warning="", modifiers=True, search=None):
+def price_view(market, item, raw, resized=lambda: None):
+    """Caja que se rellena cuando llega el precio, o None si este objeto no se consulta."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    box.append(row(label("Precio"), label("Buscando…", "dim")))
+
+    def received(result):
+        while child := box.get_first_child():
+            box.remove(child)
+        if not isinstance(result, Quote):
+            box.append(label(result, "dim"))
+            resized()
+            return
+        box.append(row(label("Precio"), label(result.price, "price")))
+        for detail in result.details:
+            box.append(label(detail, "dim"))
+        if result.similar:
+            box.append(label("Parecidos en venta", "dim"))
+        for name, price in result.similar:
+            box.append(row(label(name, width=30), label(price, "number")))
+        resized()
+
+    return box if market.price(item, raw, received) else None
+
+
+def item_view(item, equipped=None, warning="", modifiers=True, search=None, price=None):
     """Con search (modificadores ordenados, casillas, filtros), incluye los controles de búsqueda."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel"])
     rarity = [item.rarity] if item.rarity in RARITY_CLASSES else []
@@ -125,6 +155,10 @@ def item_view(item, equipped=None, warning="", modifiers=True, search=None):
 
     if warning:
         box.append(label(warning, "worse"))
+
+    if price:
+        box.append(price)
+        box.append(Gtk.Separator())
 
     if item.dps:
         physical, other, total = item.dps
@@ -173,10 +207,11 @@ def message_view(text):
 
 
 class Companion(Adw.Application):
-    def __init__(self, read=read_once, application_id="io.github.pathcompanion", open_db=open_database):
+    def __init__(self, read=read_once, application_id="io.github.pathcompanion", open_db=open_database, market=None):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
         self._open_db = open_db
+        self.market = market or Market(open_db, Client(), load_key)
         self._gates = {"inspect": KeyPressGate(), "equip": KeyPressGate()}
         self._window = None
         self._main = None
@@ -256,10 +291,16 @@ class Companion(Adw.Application):
             db.close()
         modifiers = ranked(item)
         checks, filters = search_controls(modifiers, settings)
-        view = item_view(item, equipped, warning, search=(modifiers, checks, filters))
+        view = item_view(item, equipped, warning, modifiers=item.rarity != "Currency", search=(modifiers, checks, filters),
+                         price=price_view(self.market, item, raw, self._fit_window))
         view.append(self._panel_buttons(item, raw, checks, bool(character)))
         self.show(view, interactive=True)
         self._shown = raw
+
+    def _fit_window(self):
+        # GTK no agranda sola una ventana ya visible cuando crece su contenido.
+        if self._window:
+            self._window.set_default_size(-1, -1)
 
     def _panel_buttons(self, item, raw, checks, can_equip):
         buttons = Adw.WrapBox(child_spacing=8, line_spacing=8, margin_top=6)

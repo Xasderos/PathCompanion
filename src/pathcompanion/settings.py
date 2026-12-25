@@ -7,6 +7,7 @@ DEFAULTS = {
     "auto_hide": 1,
     "hide_after": 15,    # segundos
     "toggle": 1,         # repetir el atajo con el mismo objeto cierra el panel
+    "online": 1,         # consultar precios al inspeccionar
     "min_percent": 100,  # mínimo de los filtros, respecto al valor del objeto
     "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
 }
@@ -24,3 +25,20 @@ def save_setting(db, key, value):
     low, high = LIMITS.get(key, (0, 1))
     value = min(high, max(low, int(value)))
     db.execute("INSERT INTO setting VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
+
+
+# Textos: liga de los precios ("" es la actual) y contacto opcional que se envía a los servicios de precios.
+TEXTS = {"league", "contact"}
+
+
+def load_text(db, key):
+    row = db.execute("SELECT value FROM text_setting WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else ""
+
+
+def save_text(db, key, value):
+    if key not in TEXTS:
+        raise KeyError(key)
+    # Solo ASCII visible: el contacto viaja en una cabecera HTTP.
+    value = "".join(c for c in value.strip() if " " <= c <= "~" and c not in "()")[:100]
+    db.execute("INSERT INTO text_setting VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))

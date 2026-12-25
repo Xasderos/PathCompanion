@@ -20,6 +20,8 @@ BAD = [
     'args = ["ydotool", "key"]',
     'args = ["wl-paste", "--watch"]',
     "display.get_clipboard()",
+    'url = "https://poe.ninja/"',
+    "from gi.repository import Secret",
 ]
 
 
@@ -31,6 +33,12 @@ class ComplianceTest(unittest.TestCase):
 
     def test_allows_local_code(self):
         self.assertEqual(check_source("import re\nfrom pathcompanion.item import parse_item\nre.compile('x')", "new.py"), [])
+
+    def test_network_is_limited_to_net(self):
+        self.assertEqual(check_source('from gi.repository import Soup\nx = "https://poe.ninja/poe2/api/economy/"', "net.py"), [])
+        for url in ("https://www.pathofexile.com/trade2", "https://poe.ninja/poe2/api/builds", "http://example.com"):
+            self.assertTrue(check_source(f'x = "{url}"', "net.py"))
+        self.assertTrue(check_source("from gi.repository import Soup", "market.py"))
 
     def test_exceptions_are_per_file(self):
         self.assertEqual(check_source("import subprocess", "clipboard.py"), [])

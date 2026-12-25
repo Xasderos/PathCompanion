@@ -5,10 +5,11 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
 from pathcompanion.item import parse_item
-from pathcompanion.overlay import describe_kind, item_view, modifier_detail, search_controls
+from pathcompanion.keyring import load_key, save_key
+from pathcompanion.overlay import describe_kind, item_view, modifier_detail, price_view, search_controls
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.price import ranked
-from pathcompanion.settings import LIMITS, load_settings, save_setting
+from pathcompanion.settings import LIMITS, load_settings, load_text, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
@@ -358,8 +359,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         equipped, warning, active, settings = self._database(load)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.append(item_view(item, equipped, warning, modifiers=False))
-        if item.modifiers:
+        box.append(item_view(item, equipped, warning, modifiers=False,
+                             price=price_view(self.get_application().market, item, text)))
+        if item.modifiers and item.rarity != "Currency":
             box.append(self._search_view(item, settings, chosen))
         slots = equipment.possible_slots(item.item_class) if active else ()
         if slots:
@@ -389,7 +391,7 @@ class MainWindow(Adw.ApplicationWindow):
             row.add_suffix(Gtk.Label(label=modifier_detail(modifier), css_classes=["number"]))
             group.add(row)
         search = Adw.PreferencesGroup(title="Para buscar en la web de trade", description=(
-            "Usa estos filtros en la web oficial. PathCompanion no consulta precios: GGG no ofrece una API para ello."))
+            "Por si quieres comprobarlo a mano en la web oficial."))
         search.add(filters)
         box.append(group)
         box.append(search)
@@ -438,7 +440,9 @@ class MainWindow(Adw.ApplicationWindow):
                        "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
-            ("Búsqueda de precio", "", (
+            ("Precios", "Los únicos y las divisas se consultan en poe.ninja. Los raros, en StashSage, que recibe el texto del objeto.",
+             self._price_rows(switch)),
+            ("Filtros para la web de trade", "", (
                 number("min_percent", "Valor mínimo (%)",
                        "Por debajo de 100, los filtros también encuentran objetos algo peores que el tuyo.", 5),
                 switch("check_others", "Marcar implícitos, runas y encantamientos",
@@ -449,6 +453,48 @@ class MainWindow(Adw.ApplicationWindow):
                 group.add(row)
             page.add(group)
         return page
+
+    def _price_rows(self, switch):
+        market = self.get_application().market
+        saved = self._database(lambda db: load_text(db, "league"))
+        names = ["", *([saved] if saved else [])]
+        league = Adw.ComboRow(title="Liga", model=Gtk.StringList.new([name or "La actual" for name in names]), selected=len(names) - 1)
+
+        def loaded(found, _age):
+            for name in found or []:
+                if name not in names:
+                    names.append(name)
+                    league.get_model().append(name)
+
+        league.connect("notify::selected", lambda row, _: self._database(
+            lambda db: save_text(db, "league", names[row.get_selected()])))
+
+        key = Adw.PasswordEntryRow(title="Clave de StashSage", show_apply_button=True)
+        load_key(lambda current: current and key.set_title("Clave de StashSage (guardada)"))
+
+        def save(row):
+            text = row.get_text().strip()
+
+            def saved_key(ok):
+                if not ok:
+                    self.toast("No se ha podido usar el llavero del sistema.")
+                    return
+                market.key_changed()
+                row.set_text("")
+                row.set_title("Clave de StashSage" + (" (guardada)" if text else ""))
+                self.toast("Clave guardada en el llavero del sistema" if text else "Clave borrada")
+
+            save_key(text, saved_key)
+
+        key.connect("apply", save)
+        contact = Adw.EntryRow(title="Contacto para esos servicios (opcional)", show_apply_button=True,
+                               text=self._database(lambda db: load_text(db, "contact")))
+        contact.connect("apply", lambda row: self._database(lambda db: save_text(db, "contact", row.get_text())))
+        online = switch("online", "Consultar precios al inspeccionar", "Si lo desactivas, la aplicación no se conecta a internet.")
+        online.connect("notify::active", lambda row, _: row.get_active() and market.leagues(loaded))
+        if online.get_active():
+            market.leagues(loaded)
+        return online, league, key, contact
 
     # Atajos
 
@@ -467,7 +513,7 @@ class MainWindow(Adw.ApplicationWindow):
                 group.add(self._shortcut_row(shortcuts, action, title))
         privacy = Adw.PreferencesGroup(title="Tu cuenta")
         privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, archivos o pantalla."))
-        privacy.add(text_row("Sin conexión a internet", "Tus datos se quedan en este ordenador. Nunca se pide tu contraseña."))
+        privacy.add(text_row("Tus datos se quedan aquí", "Solo se conecta a poe.ninja y StashSage para los precios. Nunca se pide tu contraseña."))
         page.add(privacy)
         self._shortcuts_page.set_child(page)
 

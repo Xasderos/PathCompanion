@@ -43,7 +43,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 - Los atajos los gestiona niri. La app solo escribe su propio archivo de atajos, siempre con `repeat=false`, y no acepta los que taparían Ctrl+C o Ctrl+V. Para elegir uno, lee el teclado únicamente en su diálogo y con él enfocado.
 - La ventana principal nunca lee el portapapeles: GGG lo limita a pulsaciones de tecla, así que no hay botones de lectura y el usuario pega con Ctrl+V.
 - Sin vigilancia del portapapeles, temporizadores de lectura ni hooks globales de teclado. El único temporizador oculta nuestro panel.
-- `inspect` solo usa el texto para mostrar el panel y lo que el usuario pida desde él (verlo en la ventana o guardarlo como equipado), sin volver a leer el portapapeles. No se consultan precios: haría falta una API oficial de búsqueda de objetos. `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25). Nada se envía. Lo que no es un objeto se descarta.
+- `inspect` solo usa el texto para mostrar el panel y lo que el usuario pida desde él (verlo en la ventana o guardarlo como equipado), sin volver a leer el portapapeles. También consulta su precio (ver «Precios»). `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25) y no envía nada. Lo que no es un objeto se descarta.
 - El panel es una superficie independiente del compositor (layer-shell). No se engancha al juego, no lee la pantalla y no recibe el teclado.
 - El panel de un objeto acepta clics para sus propios controles (pedido por el usuario el 2026-12-25). Solo afectan a esta aplicación y a sus datos locales: nunca se reenvían al juego ni provocan acciones en él. Los avisos dejan pasar los clics.
 
@@ -59,11 +59,26 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.
 
-## API oficial: requisitos antes de escribir código de red
+## Precios: conexión a servicios de terceros
+
+El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con los dos servicios siguientes, que documentan una API para otras aplicaciones. La lista está en `net.py` y en el verificador.
+
+| Servicio | Para qué | Condiciones que cumplimos |
+|---|---|---|
+| [poe.ninja](https://poe.ninja/docs/api) | Únicos, divisas y similares | Solo los endpoints de economía. Una descarga por lista y hora como máximo. La app se identifica; el usuario puede añadir un contacto |
+| [StashSage](https://rheinze08.github.io/StashSage/) | Estimación de raros | Clave personal que pide el usuario. Máximo 30 consultas por minuto; se respeta `Retry-After` |
+
+- A poe.ninja no se le envía el objeto. A StashSage se le envía su texto, sin la nota de precio, y nunca el personaje ni la cuenta.
+- La clave de StashSage se guarda en el llavero del sistema, nunca en la base de datos, logs ni git.
+- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona o de abrir los ajustes. Se puede desactivar en «Ajustes».
+- La API interna de la web de trade sigue prohibida, aunque la usen otras herramientas: GGG no la documenta y la aprobación del usuario no sustituye a una fuente oficial.
+- StashSage entrena sus modelos con anuncios públicos de trade por su cuenta; no documenta si GGG se lo ha autorizado. Si el servicio cambia o GGG se pronuncia, se revisa.
+
+## API oficial: requisitos antes de escribir código que contacte con GGG
 
 Al revisar los docs, GGG indicaba que **no puede procesar solicitudes nuevas de registro**. Además exige un `User-Agent` con esta forma:
 `OAuth {clientId}/{version} (contact: {contacto})`.
-Sin registro no hay `clientId`, y por eso la app no hace ninguna petición, tampoco a los endpoints públicos. Es una lectura prudente nuestra; se puede consultar a GGG.
+Sin registro no hay `clientId`, y por eso la app no hace ninguna petición a GGG, tampoco a los endpoints públicos. Es una lectura prudente nuestra; se puede consultar a GGG.
 
 Cuando haya registro:
 

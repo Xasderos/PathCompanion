@@ -7,7 +7,11 @@ from pathlib import Path
 ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion", "pathlib", "re", "shutil", "sqlite3", "sys", "time"}
 ALLOWED_GI = {"Adw", "Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
-EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},"overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"}}
+EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},"overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
+                 "market.py": {"json"}, "net.py": {"json"}}
+EXTRA_GI = {"net.py": {"Soup"}, "keyring.py": {"Secret"}}
+# Únicos servicios a los que se conecta la app: ver «Precios» en docs/COMPLIANCE.md.
+ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/", "https://stashsage-serve.fly.dev/"}}
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
 
@@ -37,9 +41,13 @@ def check_source(source, filename):
         elif isinstance(node, ast.ImportFrom):
             names = [node.module or "pathcompanion"]
             if node.module == "gi.repository":
-                problems += [f"gi no autorizado: {a.name}" for a in node.names if a.name not in ALLOWED_GI]
+                gi_names = ALLOWED_GI | EXTRA_GI.get(filename, set())
+                problems += [f"gi no autorizado: {a.name}" for a in node.names if a.name not in gi_names]
             elif node.module == "os":
                 problems.append("usa «import os», no «from os import»")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and re.search(r"\w://", node.value):
+            if node.value not in ALLOWED_URLS.get(filename, set()):
+                problems.append(f"dirección no autorizada: {node.value}")
         elif isinstance(node, ast.Name) and node.id in FORBIDDEN_CALLS:
             problems.append(f"carga dinámica de código: {node.id}")
         elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):

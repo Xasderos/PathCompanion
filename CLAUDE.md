@@ -19,13 +19,13 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 ## Estado: fase 1
 
 App de escritorio independiente (no web) con un overlay para inspeccionar objetos copiados con Ctrl+C y compararlos con el equipo del personaje.
-Sin código de red ni lectura de logs; el verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
+Solo `net.py` se conecta a internet, y solo a poe.ninja y StashSage (aprobado por el usuario); nunca a GGG. Sin lectura de logs. El verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
 
 ## Técnica
 
-- Python del sistema, GTK4, libadwaita y gtk4-layer-shell, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
+- Python del sistema, GTK4, libadwaita, gtk4-layer-shell, libsoup y libsecret, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). Los atajos los ejecuta niri: `shortcuts.py` lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`). No edites los demás archivos de niri del usuario.
-- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `price.py` ordena modificadores y prepara filtros (sin consultar precios) `settings.py` guarda los ajustes, `theme.py` aplica los colores del sistema y `tray.py` pone el icono en la barra.
+- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `price.py` ordena modificadores y prepara filtros, `market.py` consulta precios a través de `net.py`, `keyring.py` guarda la clave de StashSage, `settings.py` guarda los ajustes, `theme.py` aplica los colores del sistema y `tray.py` pone el icono en la barra.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Ajustes».

@@ -1,6 +1,6 @@
 """Prepara a mano una búsqueda de precio: ordena los modificadores y los traduce a filtros.
 
-No consulta precios: GGG no ofrece una API pública para ello (ver docs/COMPLIANCE.md).
+Los precios los consulta market.py; la web de trade solo la usa el usuario a mano (ver docs/COMPLIANCE.md).
 """
 import re
 
