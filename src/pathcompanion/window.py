@@ -4,10 +4,12 @@ from pathlib import Path
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from pathcompanion import equipment, sync
+from pathcompanion.builds import BuildError, valid_folder
+from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, trade_button
 from pathcompanion.pob import PobError, parse_build
-from pathcompanion.settings import LIMITS, load_settings, load_text, save_setting, save_text
+from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 from pathcompanion.trade import can_search, prepare
 
@@ -61,7 +63,7 @@ def paste_box(hint, on_text):
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app, open_db):
-        super().__init__(application=app, title="PathCompanion", default_width=760, default_height=720)
+        super().__init__(application=app, title="PathCompanion", default_width=880, default_height=720)
         self._open_db = open_db
         self._shown = None
         self._pasted = None
@@ -70,6 +72,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._character_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._character_page, "character", "Personaje", "avatar-default-symbolic")
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspeccionar", "system-search-symbolic")
+        self._builds_page = BuildsPage(self, lambda: self._database(load_folder), self.choose_build_folder)
+        self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "view-list-symbolic")
         self._shortcuts_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Atajos", "preferences-desktop-keyboard-shortcuts-symbolic")
         self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Ajustes", "preferences-system-symbolic")
@@ -87,10 +91,14 @@ class MainWindow(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self._toasts)
         view.add_top_bar(header)
         self.set_content(view)
+        self._reload_all()
+        # Al volver a la ventana se recogen los cambios hechos en Path of Building, en las builds o en niri.
+        self.connect("notify::is-active", lambda *_: self.is_active() and self._reload_all())
+
+    def _reload_all(self):
         self.reload()
+        self._builds_page.reload()
         self._reload_shortcuts()
-        # Al volver a la ventana se recogen los cambios hechos en Path of Building o en niri.
-        self.connect("notify::is-active", lambda *_: self.is_active() and (self.reload(), self._reload_shortcuts()))
 
     @staticmethod
     def _menu():
@@ -370,6 +378,29 @@ class MainWindow(Adw.ApplicationWindow):
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
+    # Carpeta de builds
+
+    def choose_build_folder(self):
+        folder_dialog(self, self._set_build_folder)
+
+    def _set_build_folder(self, path):
+        try:
+            folder = str(valid_folder(path)) if path.strip() else ""
+        except BuildError as error:
+            self.toast(str(error))
+            return
+        self._database(lambda db: save_folder(db, folder))
+        self._folder_row.set_text(folder)
+        self._builds_page.reload()
+
+    def _build_folder_row(self):
+        self._folder_row = Adw.EntryRow(title="Carpeta BuildPlanner", show_apply_button=True, text=self._database(load_folder))
+        self._folder_row.connect("apply", lambda row: self._set_build_folder(row.get_text()))
+        browse = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"], tooltip_text="Elegir carpeta")
+        browse.connect("clicked", lambda _: self.choose_build_folder())
+        self._folder_row.add_suffix(browse)
+        return self._folder_row
+
     # Ajustes
 
     def _build_settings_page(self):
@@ -413,6 +444,8 @@ class MainWindow(Adw.ApplicationWindow):
                        "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
+            ("Builds", "Carpeta de la que el juego lee los archivos .build. Déjala vacía para que la aplicación no acceda a ella.",
+             (self._build_folder_row(),)),
             ("Precios", "Las divisas y similares se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
             ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
                 number("mark_best", "Modificadores marcados de entrada", "Empieza por los mejores. Con muchos a la vez apenas hay resultados."),
@@ -471,7 +504,8 @@ class MainWindow(Adw.ApplicationWindow):
             for action, title in ACTIONS.items():
                 group.add(self._shortcut_row(shortcuts, action, title))
         privacy = Adw.PreferencesGroup(title="Tu cuenta")
-        privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, archivos o pantalla."))
+        privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, instalación o pantalla. "
+                             "De sus carpetas, solo gestiona los .build de la que tú elijas."))
         privacy.add(text_row("Tus datos se quedan aquí", "Solo se conecta a poe.ninja para los precios. Nunca se pide tu contraseña."))
         page.add(privacy)
         self._shortcuts_page.set_child(page)

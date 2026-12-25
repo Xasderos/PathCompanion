@@ -47,3 +47,13 @@ def save_text(db, key, value):
     # Solo ASCII visible: el contacto viaja en una cabecera HTTP.
     value = "".join(c for c in value.strip() if " " <= c <= "~" and c not in "()")[:100]
     db.execute("INSERT INTO text_setting VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
+
+
+# Carpeta de los archivos .build. Aparte de TEXTS, cuya limpieza estropearía una ruta con acentos o larga.
+def load_folder(db):
+    row = db.execute("SELECT value FROM text_setting WHERE key = 'build_folder'").fetchone()
+    return row[0] if row else ""
+
+
+def save_folder(db, path):
+    db.execute("INSERT INTO text_setting VALUES ('build_folder', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (path,))

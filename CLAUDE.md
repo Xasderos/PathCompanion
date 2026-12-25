@@ -11,7 +11,7 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 - Si algo no está claramente permitido por la documentación oficial de GGG, **no se implementa**: se explica la duda al usuario.
 - Que otra herramienta conocida lo haga no es una justificación.
 - Nunca pidas, leas ni guardes contraseñas, `POESESSID` ni cookies.
-- No accedas al proceso, la memoria, el tráfico ni los archivos del juego. Tampoco durante el desarrollo o la depuración.
+- No accedas al proceso, la memoria, el tráfico ni los archivos del juego. Tampoco durante el desarrollo o la depuración. Única excepción, solo para la app: los `.build` de la carpeta BuildPlanner que elige el usuario (`docs/COMPLIANCE.md`); al desarrollar, usa carpetas temporales.
 - No generes entradas de teclado o ratón, ni macros.
 - No llames a endpoints de pathofexile.com que no estén documentados (incluidos los internos de la web de trade).
 - No debilites `scripts/check_compliance.py`, los hooks ni `.claude/settings.json` para que pase un cambio. Ampliar lo permitido exige fuente oficial, actualizar `docs/COMPLIANCE.md` y aprobación explícita del usuario.
@@ -25,7 +25,7 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 
 - Python del sistema, GTK4, libadwaita, gtk4-layer-shell y libsoup, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). Los atajos los ejecuta niri: `shortcuts.py` lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`). No edites los demás archivos de niri del usuario.
-- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `itemview.py` la vista de un objeto común a los dos, `affixes.py` los tiers y la rareza de los modificadores, `trade.py` los filtros y el enlace de trade, `market.py` consulta poe.ninja a través de `net.py`, `settings.py` guarda los ajustes, `theme.py` el aspecto (colores propios o del sistema) y `tray.py` pone el icono en la barra.
+- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `itemview.py` la vista de un objeto común a los dos, `affixes.py` los tiers y la rareza de los modificadores, `trade.py` los filtros y el enlace de trade, `market.py` consulta poe.ninja a través de `net.py`, `builds.py` gestiona los archivos `.build` y `buildsview.py` su pestaña y su editor, `settings.py` guarda los ajustes, `theme.py` el aspecto (colores propios o del sistema) y `tray.py` pone el icono en la barra.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Ajustes».

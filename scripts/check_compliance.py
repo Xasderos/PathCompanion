@@ -8,7 +8,7 @@ ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion
 ALLOWED_GI = {"Adw", "Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
 EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},"overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
-                 "market.py": {"json"}, "net.py": {"json"}, "affixes.py": {"functools", "json"},
+                 "market.py": {"json"}, "net.py": {"json"}, "affixes.py": {"functools", "json"}, "builds.py": {"json"},
                  "trade.py": {"base64", "functools", "json", "zlib"}}
 EXTRA_GI = {"net.py": {"Soup"}}
 # net.py: único servicio al que se conecta la app. trade.py: página que abre el navegador del usuario, nunca la app.

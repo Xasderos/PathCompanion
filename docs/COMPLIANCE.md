@@ -59,6 +59,23 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.
 
+## Archivos .build del planificador
+
+Aprobado por el usuario el 2026-12-25, **conociendo la duda de abajo**. La app añade, duplica, renombra, modifica y elimina archivos `.build` en la carpeta `BuildPlanner` del usuario. Es la única excepción a no tocar archivos relacionados con el juego.
+
+Fuente oficial: sección «Build Planner» de los [Developer Docs](https://www.pathofexile.com/developer/docs/game#buildplanner). Según las páginas que la citan, GGG documenta el formato (JSON, versión 1, experimental) y la carpeta `Documents/My Games/Path of Exile 2/BuildPlanner`, y dice que el usuario puede poner ahí sus propios `*.build`.
+
+Duda aceptada: **esa sección no se ha leído directamente**, solo a través de [poe2budget](https://poe2budget.com/guides/poe2-build-planner) y de código abierto que la cita. Hay que leerla antes de publicar la app o de ampliar esta función.
+
+Condiciones:
+
+- El usuario elige la carpeta. La app no la busca, y solo acepta una que se llame `BuildPlanner`.
+- Solo abre y modifica los `.build` que están directamente en ella; ni subcarpetas, ni enlaces simbólicos, ni otros archivos. Para guardar usa un temporal, `.pathcompanion.tmp`, en la misma carpeta.
+- Cada cambio nace de una pulsación del usuario. La carpeta se relee al abrir la ventana o volver a ella; no hay vigilancia en segundo plano.
+- Eliminar mueve a la papelera. Un archivo que cambió fuera de la app no se sobrescribe.
+- No provoca ninguna acción en el juego, no se conecta a la red y no abre los enlaces de las builds.
+- La instalación del juego, su configuración y sus logs siguen prohibidos.
+
 ## Precios: conexión a poe.ninja
 
 El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones. La dirección está en `net.py` y en el verificador.

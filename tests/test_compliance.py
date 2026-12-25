@@ -51,6 +51,8 @@ class ComplianceTest(unittest.TestCase):
     def test_exceptions_are_per_file(self):
         self.assertEqual(check_source("import subprocess", "clipboard.py"), [])
         self.assertTrue(check_source("import subprocess", "overlay.py"))
+        self.assertEqual(check_source("import json", "builds.py"), [])
+        self.assertTrue(check_source("import json", "buildsview.py"))
         self.assertEqual(check_source('import subprocess\nsubprocess.run(["niri", "validate"])', "shortcuts.py"), [])
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["niri", "msg"])', "shortcuts.py"))
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["curl", "x"])', "clipboard.py"))
