@@ -3,7 +3,11 @@ from dataclasses import dataclass, field
 
 from pathcompanion.affixes import template
 from pathcompanion.builds import entry_title, field_text, plain_text
-from pathcompanion.passives import MAX_LEVEL, Budget, Move, connected, find_gem, gear_level, load_tree, plan_route
+from pathcompanion.item import Item
+from pathcompanion.passives import MAX_LEVEL, Budget, Move, connected, find_gear, find_gem, gear_level, load_tree, plan_route, simpler_supports
+from pathcompanion.upgrades import (
+    CAMPAIGN_END, ELEMENTS, character_resistances, choose_pieces, choose_runes, find_base, goal_at, line_resistances, needed_tier, penalty, search_for,
+    settle, slot_base, stand_in)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
 TRIAL_LEVELS = (22, 45, 65, 75)
@@ -24,6 +28,8 @@ class Step:
     entry: dict | None = None  # elemento de la build que consigue
     ascending: list[int] = field(default_factory=list)  # pasivas de ascendencia que asigna
     level: int = 0  # si hay que esperar a un nivel posterior al actual
+    search: Item | None = None  # objeto de muestra para buscar parecidos en trade
+    until: int = 0  # en una pieza intermedia, último nivel antes de la definitiva
 
 
 @dataclass
@@ -91,14 +97,17 @@ def gem_name(gem_id):
     return gem.name if gem else entry_title({"id": gem_id})
 
 
-def make_plan(character, data, size=10, quests=None):
+def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
-    quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas."""
-    return _Planner(character, data, size, quests).plan()
+    quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
+    arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
+    piezas intermedias."""
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins).plan()
 
 
 class _Planner:
-    def __init__(self, character, data, size, quests):
+    def __init__(self, character, data, size, quests, goal, lineage, stand_ins):
+        self.goal, self.lineage, self.stand_ins = goal, lineage, stand_ins
         self.tree = load_tree()
         self.me = character
         self.data = data
@@ -124,8 +133,10 @@ class _Planner:
         keeps = not self.same_class or not target_ascendancy and self.ascendancy == self.wanted_ascendancy
         moves, start_tree = self._route(current, target, current_ascendancy if keeps else target_ascendancy, ascending)
 
-        skills, unused = self._skill_steps()
-        gear = self._gear_steps()
+        self.resists = character_resistances(self.me, self.quests) if self.goal and self.me.equipment else None
+        skills, rare_gems, unused = self._skill_steps()
+        gear, owned = self._gear_steps()
+        resists, resist_detail = self._resist_steps(owned)
         weapons = [(level, step) for level, step, weapon in gear if weapon]
         others = [(level, step) for level, step, weapon in gear if not weapon]
         now = self.me.level
@@ -137,18 +148,23 @@ class _Planner:
         price = self._respec_price(now)
         lost = self.tree.ascendancy_factor * self._cost(self.returned_ascendancy) + len(current) - len(start_tree)
         title, detail = self._ascendancy_title()
-        phases = [Phase("Skills and weapons", "Get these before touching the tree.", ready(skills) + ready(weapons), now, start_tree),
+        # Primero lo que más protege y menos cuesta; lo más difícil, al final.
+        phases = [Phase("Elemental resistances", resist_detail, ready(resists), now, start_tree),
+                  Phase("Skills and weapons", "Get these before touching the tree.", ready(skills) + ready(weapons), now, start_tree),
                   Phase(title, detail, ready(ascending), now, start_tree, gold=lost * price)]
         chunks = self._chunks(respec)
-        for chunk in chunks:
-            number = f" ({len(phases) - 1} of {len(chunks)})" if len(chunks) > 1 else ""
+        for position, chunk in enumerate(chunks, 1):
+            number = f" ({position} of {len(chunks)})" if len(chunks) > 1 else ""
             phases.append(self._tree_phase(f"Reassign passives{number}", chunk, "At your current level."))
         tree_now = respec[-1].taken if respec else start_tree
-        phases.append(Phase("Rest of the gear", "Swap each piece when you have a better one.", ready(others), now, tree_now))
+        phases.append(Phase("Rest of the gear", "Easiest first. Swap each piece when you have a better one.", ready(others), now, tree_now))
         growth = [self._tree_phase("", chunk, "") for chunk in self._chunks(later)]
-        self._add_later(growth, [s for s in (*skills, *weapons, *ascending, *others) if s[0] > now], tree_now)
+        self._add_later(growth, [s for s in (*resists, *skills, *weapons, *ascending, *others) if s[0] > now], tree_now)
         phases += growth
         last = phases[-1]
+        phases.append(Phase("Long-term goals", "Hard to get and usually expensive: leave these until everything else is in place.", rare_gems,
+                            max(last.level, self.lineage), last.passives))
+        last = phases[-1] if rare_gems else last
         phases.append(Phase("Finishing touches", "", unused, last.level, last.passives))
         for phase in phases:
             if phase.gold:
@@ -391,12 +407,67 @@ class _Planner:
             step.detail = " · ".join(filter(None, (f"From level {level}", step.detail)))
             phase.steps.append(step)
 
+    # Resistencias
+
+    def _resist_steps(self, owned):
+        """([(nivel, paso)], explicación de la fase). «owned»: huecos que ya tienen la pieza de la build."""
+        if not self.resists:
+            return [], ""
+        now, have = self.me.level, self.resists.values
+        goal = goal_at(self.goal, now)
+        self.progress.append(("Elemental resistances", round(sum(min(goal, max(0, have[e])) for e in ELEMENTS)), 3 * goal))
+        need = {e: goal - have[e] for e in ELEMENTS}
+        steps = []
+        if max(need.values()) > 0:
+            if self.resists.quests:
+                acts = {"Cold": ("Act 1", "Head of the Winter Wolf, dropped by Beira"), "Lightning": ("Act 2", "Sisters of Garukhan shrine"),
+                        "Fire": ("Act 3", "The Flame Core, dropped by Blackjaw")}
+                lines = [(f"+10% to {e} Resistance", " · ".join(acts[e])) for e in self.resists.quests]
+                steps.append((now, Step(f"resist-quests:{self.resists.quests}", "Collect the permanent resistance rewards", "Free, from campaign quests", lines)))
+                for element in self.resists.quests:
+                    need[element] -= 10
+            if runes := choose_runes(self.me, need):
+                lines = [(f"{r.slot}: {r.name}", f"+{r.value}% to {r.element} Resistance"
+                          + (" · replaces a rune, which is lost: check your attributes first" if r.replaces else "")) for r in runes]
+                steps.append((now, Step(f"resist-runes:{lines}", f"Add {_count(len(runes), 'resistance rune', 'resistance runes')}",
+                                        "The cheapest fix", lines)))
+            for piece in choose_pieces(self.me, need, owned):
+                change = ", ".join(f"{e} {value:+.0f}%" for e, value in piece.change.items() if round(value))
+                wearing = f"Wearing {piece.item.name}" if piece.item else "Empty slot"
+                steps.append((now, Step(f"resist:{piece.slot}:{piece.base}:{piece.wanted}", f"{piece.slot}: one with more resistances", f"{change} · {wearing}",
+                                        piece.wanted, search=piece.search)))
+            left = [f"{e} at {goal - value:.0f}%" for e, value in need.items() if value > 2]
+            if steps and left:
+                self.notes.append(f"The resistance steps still leave {' and '.join(left)}: look for more in the pieces you replace later.")
+        if now < CAMPAIGN_END:
+            steps.append((CAMPAIGN_END, Step("resist-endgame", f"Raise elemental resistances to {self.goal}%",
+                                             f"The campaign penalty grows from -{penalty(now)}% to -{penalty(CAMPAIGN_END)}% by then")))
+        current = ", ".join(f"{e} {have[e]:.0f}%" for e in ELEMENTS)
+        return steps, (f"You have {current}. Aim for {goal}% each at your level before chasing damage or rare gems. "
+                       f"Chaos is at {have['Chaos']:.0f}% and can wait.")
+
+    def _lost_resistances(self, rows, current, level):
+        """Aviso si la pieza de la build quita resistencias que hacen falta."""
+        if not self.resists or not current or not rows:
+            return []
+        new, old = line_resistances(rows), line_resistances(line for m in current.modifiers for line in m.lines)
+        level = max(level, self.me.level)
+        goal = goal_at(self.goal, level) + penalty(level) - penalty(self.me.level)
+        lost = [f"{old[e] - new[e]:.0f}% {e}" for e in ELEMENTS if old[e] - new[e] > 0 and self.resists.values[e] - old[e] + new[e] < goal]
+        return [(f"You would lose {', '.join(lost)} Resistance", "Make up for it in another piece before swapping.")] if lost else []
+
     # Habilidades
 
+    @staticmethod
+    def _meanwhile(gem_id, taken):
+        """Gemas más fáciles de la misma familia que la build no usa ya."""
+        gem = find_gem(gem_id)
+        return [g for g in simpler_supports(gem) if g.name not in taken] if gem else []
+
     def _skill_steps(self):
-        """([(nivel, paso)], [paso con lo que la build no usa])"""
+        """([(nivel, paso)], [pasos con las gemas de linaje], [paso con lo que la build no usa])"""
         mine = [(gem_name(s.gem), [gem_name(g) for g in s.supports]) for s in self.me.skills]
-        steps, used, have = [], set(), 0
+        steps, rare, used, have = [], [], set(), 0
         wanted = _wanted(self.data.get("skills", []), self.me.level)
         for item in wanted:
             gem_id = item.entry["id"]
@@ -404,38 +475,58 @@ class _Planner:
             supports = [(gem_name(s.entry["id"]), " · ".join(filter(None, (s.until, plain_text(s.entry)))), s.start)
                         for s in _wanted(item.entry.get("support_skills", []), self.me.level)]
             names = [s[0] for s in supports]
+            hard = {}  # gema de linaje -> las que la sustituyen mientras tanto
+            for position, support in enumerate(_wanted(item.entry.get("support_skills", []), self.me.level)):
+                found, title = find_gem(support.entry["id"]), names[position]
+                easier = self._meanwhile(support.entry["id"], names)
+                if found and found.kind == "l":
+                    hard[title] = easier
+                    note = "Lineage gem: leave it for later" + (f". Meanwhile: {easier[-1].name}" if easier else "")
+                elif easier:
+                    note = f"Until you can engrave it: {easier[-1].name}"
+                else:
+                    continue
+                supports[position] = title, " · ".join(filter(None, (supports[position][1], note))), supports[position][2]
             same = [(sum(g in names for g in gems), gems) for n, gems in mine if n == name]
             used.add(name)
             have += bool(same)
             level = max(item.start, gem.level if gem else 0)
             detail = " · ".join(filter(None, (item.until, plain_text(item.entry).partition("\n")[0])))
             key = f"skill:{name}:{','.join(names)}"
+            gems = max(same)[1] if same else []
+            for title, easier in hard.items():
+                if title not in gems:
+                    rare.append(Step(f"lineage:{name}:{title}", f"{name}: get {title}",
+                                     "Lineage support gem: it cannot be engraved from an Uncut Support Gem, only found or bought",
+                                     [(f"Meanwhile: {g.name}", f"Same family, from an Uncut Support Gem of tier {g.tier}") for g in easier]))
             if not same:
                 steps.append((level, Step(key, f"Get {name}", detail, [(s, note) for s, note, _ in supports], item.entry)))
                 continue
-            gems = max(same)[1]
             missing = [(f"Add {s}", " · ".join(filter(None, (start > self.me.level and f"From level {start}", note))))
-                       for s, note, start in supports if s not in gems]
-            surplus = [(f"Remove {g}", "") for g in gems if g not in names] if missing else []
+                       for s, note, start in supports if s not in gems and s not in hard]
+            standing = {g.name for easier in hard.values() for g in easier}
+            missing += [(f"Add {easier[-1].name}", f"In place of {title}, a lineage gem to leave for later") for title, easier in hard.items()
+                        if title not in gems and easier and not {g.name for g in easier} & set(gems)]
+            surplus = [(f"Remove {g}", "") for g in gems if g not in names and g not in standing] if missing else []
             if missing:
                 summary = f"{_count(len(missing), 'support gem', 'support gems')} to add"
                 steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, detail))), missing + surplus, item.entry)))
         if not wanted:
-            return steps, []
+            return steps, rare, []
         self.progress.append(("Skills", have, len(wanted)))
         if self.me.passives and not self.me.skills:
             self.notes.append("The imported character has no gems: every skill shows as pending.")
         extra = list(dict.fromkeys(n for n, _ in mine if n not in used))
         if not extra:
-            return steps, []
-        return steps, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
+            return steps, rare, []
+        return steps, rare, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
                             "The .build format does not support meta gems: check before removing one.", [(n, "") for n in extra])]
 
     # Equipo
 
     def _gear_steps(self):
-        """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas."""
-        steps, have = [], 0
+        """([(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil, huecos ya resueltos)"""
+        steps, owned = [], set()
         wanted = _wanted(self.data.get("inventory_slots", []), self.me.level)
         for item in wanted:
             entry = item.entry
@@ -448,16 +539,35 @@ class _Planner:
             # Path of Building pone el nombre de la pieza en las primeras líneas.
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
             if unique.casefold() in names if unique else titled:
-                have += 1
+                owned.add(slot)
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
             title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
             level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2])))
-            steps.append((level, Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (wearing, item.until))),
-                                           self._compare(rows if unique else rows[1:], current), entry), place[0].startswith(("Weapon", "Offhand"))))
+            weapon = place[0].startswith(("Weapon", "Offhand"))
+            known = find_gear(unique) if unique else None
+            wants = [_unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
+            base = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None) or slot_base(slot, current)
+            search, item_level = None, 0
+            if unique and base:
+                search = Item(base[0], "Unique", unique, base[1])
+            elif base and not slot.startswith(("Flask", "Charm")):
+                item_level = max((needed_tier(*base, row) for row in wants), default=0)
+                level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
+                usable = [settle(row) for row in wants if needed_tier(*base, row)]
+                search = search_for(*base, usable) if usable else None
+            step = Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (
+                wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
+                self._lost_resistances(wants, current, level) + self._compare(wants, current), entry, search=search)
+            steps.append((max(level, item_level), level, step, weapon))
+            if self.stand_ins and base and not slot.startswith(("Flask", "Charm")) and (unique or max(level, item_level) > self.me.level) \
+                    and (easier := stand_in(*base, wants, current, self.me.level)):
+                steps.append((0, self.me.level, Step(
+                    f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
+                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, until=level - 1), weapon))
         if wanted:
-            self.progress.append(("Gear", have, len(wanted)))
-        return steps
+            self.progress.append(("Gear", len(owned), len(wanted)))
+        return [step[1:] for step in sorted(steps, key=lambda s: s[0])], owned
 
     @staticmethod
     def _compare(rows, current):
@@ -465,21 +575,25 @@ class _Planner:
         mine = {template(line): line for m in current.modifiers for line in m.lines} if current else {}
         found = []
         for row in rows:
-            head, dot, rest = row.partition(". ")
-            row = rest if dot and head.isdigit() else row  # listas numeradas
             line = mine.get(template(row))
             found.append((row, f"Now: {line}" if line else ""))
         return found
 
 
-def plan_build(plan, data):
+def _unnumbered(row):
+    """Una línea de una lista numerada, sin su número."""
+    head, dot, rest = row.partition(". ")
+    return rest if dot and head.isdigit() else row
+
+
+def plan_build(plan, data, lineage=CAMPAIGN_END):
     """Contenido de un único .build con todas las fases, para seguirlas en el planificador del juego.
 
     El formato separa por nivel del personaje. Lo que se hace a un mismo nivel solo se distingue por la nota de su fase.
     """
     tree = load_tree()
     now = plan.level
-    passives, steps, summary = [], {}, []
+    passives, steps, summary, stand_ins = [], {}, [], []
 
     def add(node, weapon_set, start, end, note):
         info = tree.nodes[node]
@@ -514,7 +628,11 @@ def plan_build(plan, data):
         level = phase.level
         for step in phase.steps:
             ascended += [(node, step.level or now, label) for node in step.ascending]
-            if step.entry:
+            if step.until:
+                if step.until > now:  # si la definitiva ya se puede llevar, solo cabe una de las dos
+                    stand_ins.append(step.entry | {"level_interval": [1, step.until], "additional_text": "\n".join(
+                        (step.title.partition(": ")[2].capitalize(), *(text for text, _ in step.lines), label))})
+            elif step.entry:
                 steps[id(step.entry)] = step.level or now, label
         details = [not phase.title.startswith("Level") and f"level {level}", returned and f"refund {returned} passives", phase.gold and f"about {_gold(phase.gold)} gold"]
         details = ", ".join(filter(None, details))
@@ -531,7 +649,26 @@ def plan_build(plan, data):
             entry["additional_text"] = "\n".join(filter(None, (field_text(entry, "additional_text"), label)))
         if max(level, item.start) > now:
             entry["level_interval"] = [min(max(level, item.start), item.end), item.end]
+        if "support_skills" in entry:
+            entry["support_skills"] = supports(entry["support_skills"])
         return entry
+
+    def supports(entries):
+        """Las gemas de linaje, desde el nivel al que se dejan; antes, una más fácil de su familia."""
+        found, names = [], {gem_name(e["id"]) for e in entries}
+        for support in _wanted(entries, now):
+            gem = find_gem(support.entry["id"])
+            found.append(dict(support.entry))
+            if not gem or gem.kind != "l":
+                continue
+            easier = next((g for g in reversed(simpler_supports(gem)) if g.name not in names), None)
+            note = f"Lineage gem: get it last.{f' Meanwhile: {easier.name}' if easier else ''}"
+            found[-1]["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note)))
+            if max(now, support.start) < lineage <= support.end:
+                found[-1]["level_interval"] = [lineage, support.end]
+                if easier:
+                    found.append({"id": easier.id, "level_interval": [max(1, support.start), lineage - 1], "additional_text": f"Until you get {gem.name}"})
+        return found
 
     result = {"name": f"{data['name']} · plan", "description": "\n".join(("Plan created by PathCompanion.", *summary)),
               "passives": sorted(passives, key=lambda p: p["id"])}
@@ -539,4 +676,5 @@ def plan_build(plan, data):
         result["ascendancy"] = plan.ascendancy
     for key in ("skills", "inventory_slots"):
         result[key] = [noted(item) for item in _wanted(data.get(key, []), now)]
+    result["inventory_slots"] += stand_ins
     return result

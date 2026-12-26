@@ -75,11 +75,11 @@ def base_name(item):
 def find_pool(item):
     data = load_data()
     index = data["bases"].get(item.item_class, {}).get(base_name(item))
-    return _pool(index) if index is not None else None
+    return load_pool(index) if index is not None else None
 
 
 @functools.cache
-def _pool(index):
+def load_pool(index):
     data = load_data()
 
     def tier(name, weight):

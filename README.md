@@ -94,11 +94,15 @@ Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/It
 
 «Plan», junto a cada build, compara con ella tu personaje activo y ordena por fases lo que falta:
 
-1. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
-2. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
-3. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
-4. **Resto del equipo**, con los modificadores que pide la build y los que ya tiene tu pieza.
-5. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
+1. **Resistencias elementales**, si no llegan al objetivo: recompensas de misiones pendientes, runas y, si no basta, qué piezas cambiar y qué buscar en ellas.
+2. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
+3. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
+4. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
+5. **Resto del equipo**, de lo más fácil a lo más difícil, con los modificadores que pide la build, los que ya tiene tu pieza y las resistencias que perderías al cambiarla.
+6. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
+7. **Objetivos a largo plazo**: las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia.
+
+Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Los pasos de equipo tienen su botón «Search on trade».
 
 Todo parte del nivel de tu personaje: lo que aún no puedes usar pasa a la fase del nivel que lo permite, y los puntos de ascendencia que te faltan, al nivel en que se suele superar cada prueba (22, 45, 65 y 75, orientativos). Si una fase devuelve pasivas, indica el oro aproximado al nivel que tendrás entonces.
 
@@ -110,17 +114,21 @@ En «Options», dentro del plan:
 - **Quests done** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.
 - **Passives per phase**, también en «Settings».
 
+En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) y si se proponen piezas intermedias.
+
 Los puntos se cuentan por conjunto de armas, como en el juego: con cada uno valen las pasivas comunes y las suyas, y lo que gastas en un conjunto no resta a los otros. En cada conjunto se pueden especializar los puntos de misiones (hasta 24) y los que convierta tu ascendencia.
 
 Límites:
 
 - La clase no se puede cambiar: si la build es de otra, un aviso lo indica y el plan solo se acerca a su árbol, sin la ascendencia.
 - El coste en oro sale de los datos de Path of Building y es aproximado: cuenta todas las pasivas al mismo precio, también las de cada conjunto de armas.
-- Los pasos para cambiar de ascendencia proceden de guías de la comunidad, no de GGG.
-- El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni defensas, ni sabe qué piezas son mejores.
+- Los pasos para cambiar de ascendencia, los actos de las recompensas de resistencia y que una runa se pueda sustituir proceden de guías de la comunidad, no de GGG.
+- Las resistencias son aproximadas: suman equipo, joyas, pasivas y misiones con el primer conjunto de armas, y restan la penalización de la campaña según tu nivel. No cuentan auras ni efectos condicionales. Hasta el nivel 65 el objetivo es menor, con una escala propia de la app.
+- La dificultad se mide por el nivel de objeto y el tier, no por el precio: un único de nivel bajo puede ser caro.
+- El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni otras defensas, ni sabe qué piezas son mejores.
 - El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. El plan sí cuenta el tercer conjunto si aparece en la build, pero «Save .build» lo omite. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 
-Los datos del árbol son la exportación oficial de GGG, y los de gemas, niveles del equipo y oro, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
+Los datos del árbol son la exportación oficial de GGG, y los de gemas, runas, equipo y oro, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
 
 ## Privacidad
 

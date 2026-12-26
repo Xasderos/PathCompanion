@@ -70,17 +70,23 @@ def parse_build(text):
     for slot in active.findall("Slot") if active is not None else []:
         if raw := by_id.get(slot.get("itemId")):
             equipment[slot.get("name", "")] = raw
+    spec = _active_spec(root.find("Tree"))
+    jewels = [by_id.get(s.get("itemId")) for s in spec.iterfind("Sockets/*")] if spec is not None else []
+    equipment |= {f"Jewel {number}": raw for number, raw in enumerate(filter(None, jewels), 1)}
     ascendancy = info.get("ascendClassName") or ""
     return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment,
-                 _passives(root.find("Tree")), _skills(root.find("Skills")))
+                 _passives(spec), _skills(root.find("Skills")))
 
 
-def _passives(tree):
+def _active_spec(tree):
     specs = tree.findall("Spec") if tree is not None else []
-    if not specs:
+    active = tree.get("activeSpec", "") if specs else ""
+    return specs[int(active) - 1] if active.isdecimal() and 1 <= int(active) <= len(specs) else specs[0] if specs else None
+
+
+def _passives(spec):
+    if spec is None:
         return {}
-    active = tree.get("activeSpec", "")
-    spec = specs[int(active) - 1] if active.isdecimal() and 1 <= int(active) <= len(specs) else specs[0]
     found = dict.fromkeys(_numbers(spec), 0)
     for number in (1, 2, 3):
         for node in spec.findall(f"WeaponSet{number}"):
@@ -157,6 +163,9 @@ def parse_pob_item(raw):
             item.level = int(value)
         elif key == "Sockets":
             item.sockets = value
+            item.runes = 0
+        elif key == "Rune":
+            item.runes = (item.runes or 0) + (value != "None")
         elif key == "Selected Variant":
             variant = value
         elif key == "CatalystQuality":

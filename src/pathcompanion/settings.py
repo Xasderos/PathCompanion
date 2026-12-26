@@ -15,9 +15,12 @@ DEFAULTS = {
     "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
     "trade_status": 1,   # 0 compra inmediata, 1 también en persona, 2 todos
     "phase_points": 10,  # pasivas nuevas por fase del plan
+    "resist_goal": 75,   # resistencias elementales que el plan intenta alcanzar antes que nada; 0 para no mirarlas
+    "lineage_level": 65, # nivel desde el que el plan propone las gemas de linaje, que no se graban
+    "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
 }
 LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
-          "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40)}
+          "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100)}
 
 
 def load_settings(db):

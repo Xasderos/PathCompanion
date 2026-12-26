@@ -15,14 +15,15 @@ def _plain(row, title, detail):
 class PlanDialog(Adw.Dialog):
     """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
 
-    «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas) y «save» guarda las dos primeras.
+    «trade» crea el botón que busca en trade algo parecido a un objeto. «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas) y «save» guarda las dos primeras.
     """
 
-    def __init__(self, build_name, load, check, export, options, save):
+    def __init__(self, build_name, load, check, export, trade, options, save):
         super().__init__(title=f"Plan towards {build_name}", content_width=680, content_height=720)
         self._load = load
         self._check = check
         self._export = export
+        self._trade = trade
         self._shown = None
         self._scroll = Adw.Bin()
         self._toasts = Adw.ToastOverlay(child=self._scroll)
@@ -116,13 +117,18 @@ class PlanDialog(Adw.Dialog):
         return group
 
     def _step(self, step, done):
-        row = _plain(Adw.ExpanderRow(subtitle_lines=2) if step.lines else Adw.ActionRow(subtitle_lines=3), step.title, step.detail)
+        row = _plain(Adw.ExpanderRow(subtitle_lines=2) if step.lines or step.search else Adw.ActionRow(subtitle_lines=3), step.title, step.detail)
         box = Gtk.CheckButton(active=done, valign=Gtk.Align.CENTER, tooltip_text="Done")
         box.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {step.title}"])
         box.connect("toggled", lambda box: self._toggle(step.key, box.get_active()))
         row.add_prefix(box)
         for title, detail in step.lines:
             row.add_row(_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail))
+        if step.search:
+            button = self._trade(step.search)
+            for side in ("top", "bottom", "start", "end"):
+                getattr(button, f"set_margin_{side}")(10)
+            row.add_row(Gtk.ListBoxRow(child=button, activatable=False))
         return row
 
     def _toggle(self, key, done):

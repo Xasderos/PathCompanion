@@ -42,6 +42,13 @@ class Item:
     modifiers: list[Modifier] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     approximate: bool = False
+    runes: int | None = None  # huecos ocupados, si se saben
+
+    @property
+    def free_sockets(self):
+        """Huecos de runa libres. Los de joya no cuentan. Si el texto no dice cuántos están ocupados, se supone que todos."""
+        used = self.runes if self.runes is not None else 99 if any("rune" in m.kind.lower() for m in self.modifiers) else 0
+        return max(0, self.sockets.count("S") - used)
 
     @property
     def defences(self):
@@ -95,15 +102,18 @@ class Item:
             line = plain_line(line)
             if match := re.fullmatch(r"([+-]\d+) to maximum Life", line):
                 result["Life"] += float(match[1])
-            elif match := re.fullmatch(r"([+-]\d+(?:\.\d+)?)% to (.+?) Resistances?", line):
-                value, target = float(match[1]), match[2]
-                names = set(target.split(" and "))
-                if target == "all Elemental":
-                    result["Elemental Res."] += 3 * value
-                elif names <= _ELEMENTS | {"Chaos"}:
-                    result["Elemental Res."] += value * len(names & _ELEMENTS)
-                    result["Chaos Res."] += value * ("Chaos" in names)
+            for name, value in resistances(line).items():
+                result["Chaos Res." if name == "Chaos" else "Elemental Res."] += value
         return {k: v for k, v in result.items() if v}
+
+
+def resistances(line):
+    """{Fire, Cold, Lightning o Chaos: valor} de una línea sin rangos; vacío si no da resistencias al personaje."""
+    match = re.fullmatch(r"([+-]\d+(?:\.\d+)?)% to (.+?) Resistances?", line)
+    if not match:
+        return {}
+    names = _ELEMENTS if match[2] == "all Elemental" else set(match[2].split(" and "))
+    return dict.fromkeys(names, float(match[1])) if names <= _ELEMENTS | {"Chaos"} else {}
 
 
 def plain_line(line):

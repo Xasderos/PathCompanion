@@ -7,7 +7,10 @@ from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
 from pathcompanion.passives import Budget, connected, find_gem, gear_level, load_tree, plan_route, points_at
 from pathcompanion.plan import make_plan, plan_build
-from pathcompanion.pob import Build, Skill, parse_build
+from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
+from pathcompanion.settings import DEFAULTS
+from pathcompanion.trade import can_search, prepare
+from pathcompanion.upgrades import character_resistances, goal_at, line_resistances, penalty
 from test_equipment import XML
 
 GEMS = "Metadata/Items/Gems/"
@@ -166,10 +169,12 @@ class PlanTest(unittest.TestCase):
         plan = make_plan(self.me, build({}, inventory_slots=[
             {"inventory_id": "Helm1", "additional_text": "Any Helmet\n1. +60 to maximum Life\n2. +30% to Fire Resistance"},
             {"inventory_id": "Weapon1", "unique_name": "Widowhail"}, {"inventory_id": "Raro9"}]))
-        self.assertEqual([p.title for p in plan.phases], ["Skills and weapons", "Rest of the gear", "Finishing touches"][:2])
+        # Un casco con +30% a un elemento exige nivel 38: el 80 % del nivel de objeto desde el que sale ese tier.
+        self.assertEqual([p.title for p in plan.phases], ["Skills and weapons", "Rest of the gear", "Level 38"])
         self.assertEqual([(s.title, s.detail) for s in steps(plan)], [
-            ("Weapon 1: Widowhail", "Empty slot"), ("Helmet: Any Helmet", "Wearing Old Crown"), ("Raro9: no details given", "Empty slot")])
-        self.assertEqual(steps(plan)[1].lines, [("+60 to maximum Life", "Now: +31 to maximum Life"), ("+30% to Fire Resistance", "")])
+            ("Weapon 1: Widowhail", "Empty slot"), ("Raro9: no details given", "Empty slot"),
+            ("Helmet: Any Helmet", "From level 38 · Wearing Old Crown · Needs item level 48")])
+        self.assertEqual(steps(plan)[2].lines, [("+60 to maximum Life", "Now: +31 to maximum Life"), ("+30% to Fire Resistance", "")])
 
     def test_ascendancy_has_its_own_phase(self):
         notable = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger1"]].near) if TREE.nodes[n].ascendancy)
@@ -302,9 +307,88 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([(p.title, p.steps[0].detail) for p in plan.phases][0], ("Level 55", "From level 55 · Empty slot"))
 
 
+class PriorityTest(unittest.TestCase):
+    """Lo fácil y lo que más protege va antes; lo difícil, al final y con algo parecido mientras tanto."""
+
+    def setUp(self):
+        self.passives = grow(TREE.starts["Ranger"], 40)
+        self.quests = {n: 0 for n, i in TREE.nodes.items() if i.stats in ("+10% to Cold Resistance", "+10% to Fire Resistance") and "f" in i.flags}
+        gloves = parse_pob_item("Rarity: RARE\nOld Grasp\nPlate Gauntlets\nArmour: 70\nSockets: S S\nRune: None\nRune: Adept Rune\nImplicits: 1\n"
+                                "{enchant}{rune}+9 to Dexterity\n+80 to maximum Life\n+10% to Lightning Resistance")
+        ring = Item("", "Rare", "Old Loop", "Iron Ring", modifiers=[Modifier("", lines=["+12% to all Elemental Resistances"])])
+        swap = Item("", "Rare", "Old Song", "Crude Bow", modifiers=[Modifier("", lines=["+90% to Fire Resistance"])])
+        self.me = Build("Ranger", "Deadeye", 70, {"Gloves": gloves, "Ring 1": ring, "Weapon 1 Swap": swap}, self.passives | self.quests,
+                        [Skill(GEMS + "SkillGemEarthquake", [])])
+        self.lineage = [{"id": GEMS + "SkillGemEarthquake", "support_skills": [GEMS + "SupportGemOisinsOath"]}]
+
+    def test_resistances_count_quests_and_the_campaign_penalty(self):
+        stats = line_resistances(s for n in self.passives for s in TREE.nodes[n].stats.split("; "))
+        found = character_resistances(self.me)
+        self.assertEqual({e: found.values[e] - stats[e] for e in ("Fire", "Cold", "Lightning")}, {"Fire": -38, "Cold": -38, "Lightning": -38})
+        self.assertEqual(found.quests, ["Lightning"])
+        self.me.passives = self.passives  # importado sin recompensas de misiones: se suponen hechas
+        self.assertEqual(character_resistances(self.me).quests, [])
+        self.assertEqual(len(character_resistances(self.me, 0).quests), 3)
+        self.assertEqual([penalty(n) for n in (1, 16, 64, 65)], [0, 10, 50, 60])
+        self.assertEqual([goal_at(75, n) for n in (1, 40, 65, 90)], [25, 55, 75, 75])
+
+    def test_resistances_come_first_and_lineage_gems_last(self):
+        plan = make_plan(self.me, build(self.passives, skills=self.lineage), goal=75)
+        self.assertEqual([p.title for p in plan.phases], ["Elemental resistances", "Skills and weapons", "Long-term goals"])
+        first = plan.phases[0].steps
+        self.assertEqual([s.title for s in first[:2]], ["Collect the permanent resistance rewards", "Add 2 resistance runes"])
+        self.assertEqual([("lost" in detail) for _, detail in first[1].lines], [False, True])  # antes el hueco libre
+        self.assertGreater(len(first), 2)
+        for step in first[2:]:
+            self.assertTrue(can_search(step.search, prepare(step.search, DEFAULTS)))
+        self.assertEqual(plan.phases[1].steps[0].lines, [("Add Mana Leech", "In place of Oisin's Oath, a lineage gem to leave for later")])
+        self.assertEqual(plan.phases[2].steps[0].title, "Earthquake: get Oisin's Oath")
+        # Con la sustituta puesta no queda nada que hacer hasta el final, y no se propone quitarla.
+        self.me.skills[0].supports.append(GEMS + "SkillGemManaLeechSupport")
+        self.assertEqual([p.title for p in make_plan(self.me, build(self.passives, skills=self.lineage)).phases], ["Long-term goals"])
+
+    def test_no_resistance_steps_when_covered_or_disabled(self):
+        self.me.equipment["Ring 1"].modifiers[0].lines = ["+140% to all Elemental Resistances"]
+        self.me.equipment["Gloves"].modifiers[-1].lines = ["+30% to Lightning Resistance"]
+        self.assertEqual(make_plan(self.me, build(self.passives), goal=75).phases, [])
+        self.me.equipment["Ring 1"].modifiers = []
+        self.assertEqual(make_plan(self.me, build(self.passives)).phases, [])
+
+    def test_lineage_gems_in_the_build_file(self):
+        self.me.level = 40
+        data = build(self.passives, skills=self.lineage)
+        result = parse(json.dumps(plan_build(make_plan(self.me, data), data)).encode())
+        self.assertEqual([(find_gem(s["id"]).name, s["level_interval"]) for s in result["skills"][0]["support_skills"]],
+                         [("Oisin's Oath", [65, 100]), ("Mana Leech", [1, 64])])
+        self.me.level = 70
+        supports = plan_build(make_plan(self.me, data), data)["skills"][0]["support_skills"]
+        self.assertEqual([s.get("level_interval") for s in supports], [None])
+        self.assertIn("Mana Leech", supports[0]["additional_text"])
+
+    def test_stand_in_until_the_unique(self):
+        self.me.level = 40
+        data = build(self.passives, inventory_slots=[{"inventory_id": "BodyArmour1", "unique_name": "Temporalis"}])
+        plan = make_plan(self.me, data, stand_ins=True)
+        easy, final = steps(plan)
+        self.assertEqual((easy.title, plan.phases[0].level, plan.phases[1].level), ("Body Armour: rare stand-in for Temporalis", 40, 64))
+        self.assertIn("maximum Energy Shield", easy.lines[0][0])
+        self.assertIn("Resistance", easy.lines[1][0])
+        self.assertEqual((final.search.rarity, final.search.name, final.search.base), ("Unique", "Temporalis", "Silk Robe"))
+        slots = parse(json.dumps(plan_build(plan, data)).encode())["inventory_slots"]
+        self.assertEqual([(s.get("unique_name"), s["level_interval"]) for s in slots], [("Temporalis", [64, 100]), (None, [1, 63])])
+        # Si ya lleva algo parecido, no hace falta otra.
+        self.me.equipment["Body Armour"] = Item("", "Rare", "Good Robe", "Silk Robe", modifiers=[Modifier("", lines=[text for text, _ in easy.lines[:-1]])])
+        self.assertEqual([s.key for s in steps(make_plan(self.me, data, stand_ins=True))], [final.key])
+
+    def test_warns_about_lost_resistances(self):
+        data = build(self.passives, inventory_slots=[{"inventory_id": "Ring1", "additional_text": "Gold Ring\n+50 to maximum Life"}])
+        ring = next(s for s in steps(make_plan(self.me, data, goal=75)) if s.key.startswith("gear:"))
+        self.assertEqual(ring.lines[0][0], "You would lose 12% Fire, 12% Cold, 12% Lightning Resistance")
+
+
 class StoredTest(unittest.TestCase):
     def test_passives_gems_and_checks(self):
-        xml = XML.replace("</PathOfBuilding2>", """<Tree activeSpec="2"><Spec nodes="1"/><Spec nodes="10,20,30,x"><WeaponSet2 nodes="20"/></Spec></Tree>
+        xml = XML.replace("</PathOfBuilding2>", """<Tree activeSpec="2"><Spec nodes="1"/><Spec nodes="10,20,30,x"><WeaponSet2 nodes="20"/><Sockets><Socket nodeId="30" itemId="2"/><Socket nodeId="10" itemId="0"/></Sockets></Spec></Tree>
             <Skills activeSkillSet="1"><SkillSet id="1">
             <Skill enabled="true" source="Tree:1"><Gem enabled="true" gemId="Metadata/Items/Gems/SkillGemShroud"/></Skill>
             <Skill enabled="true"><Gem enabled="true" gemId="Metadata/Items/Gems/SkillGemEarthquake"/>
@@ -318,6 +402,7 @@ class StoredTest(unittest.TestCase):
         self.assertEqual((name, found.class_name, found.level, found.passives), ("Prueba", "Ranger", 90, {10: 0, 20: 2, 30: 0}))
         self.assertEqual(found.skills, [Skill("Metadata/Items/Gems/SkillGemEarthquake", ["Metadata/Items/Gem/SupportGemTwofold"])])
         self.assertEqual(found.equipment["Weapon 1"].name, "Old Song")
+        self.assertEqual(found.equipment["Jewel 1"].name, "Old Grasp")
         equipment.save_check(db, character, "a.build", "paso", True)
         self.assertEqual(equipment.load_checks(db, character, "a.build"), {"paso"})
         self.assertEqual(equipment.load_checks(db, character, "b.build"), set())

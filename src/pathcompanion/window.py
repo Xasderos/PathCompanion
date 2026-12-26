@@ -400,25 +400,33 @@ class MainWindow(Adw.ApplicationWindow):
 
             def read(db):
                 sync.refresh(db, character)
-                return *equipment.load_character(db, character), load_settings(db)["phase_points"], equipment.load_quest_points(db, character), equipment.load_checks(
-                    db, character, path.name)
+                return (*equipment.load_character(db, character), load_settings(db), equipment.load_quest_points(db, character),
+                        equipment.load_checks(db, character, path.name))
 
-            name, build, size, quests, checks = self._database(read)
-            source = (name, build, size, quests, data)
+            name, build, settings, quests, checks = self._database(read)
+            choices = [settings[key] for key in ("phase_points", "resist_goal", "lineage_level", "stand_ins")]
+            source = (name, build, choices, quests, data)
             if state.get("source") != source:
-                plan = make_plan(build, data, size, quests)
+                plan = make_plan(build, data, choices[0], quests, *choices[1:])
                 # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
                 pending = {step.key for phase in plan.phases for step in phase.steps}
                 for step in checks - pending:
                     self._database(lambda db, step=step: equipment.save_check(db, character, path.name, step, False))
-                state.update(source=source, data=data, plan=plan, shown=(name, plan, checks & pending))
+                state.update(source=source, data=data, lineage=choices[2], plan=plan, shown=(name, plan, checks & pending))
             return state["shown"]
 
         def check(step, done):
             self._database(lambda db: equipment.save_check(db, character, path.name, step, done))
 
         def export():
-            return self._builds_page.add_data(plan_build(state["plan"], state["data"]))
+            return self._builds_page.add_data(plan_build(state["plan"], state["data"], state["lineage"]))
+
+        def trade(item):
+            settings = self._database(load_settings)
+            entries = prepare(item, settings)
+            for entry in entries:
+                entry.active = entry.searchable
+            return trade_button(self.get_application().market, item, entries, settings)
 
         def save(quests, size):
             def store(db):
@@ -434,7 +442,7 @@ class MainWindow(Adw.ApplicationWindow):
         options = self._database(lambda db: (equipment.load_quest_points(db, character), load_settings(db)["phase_points"], LIMITS["phase_points"]))
 
         try:
-            self._plan = PlanDialog(self._builds_page.load(path)["name"], load, check, export, options, save)
+            self._plan = PlanDialog(self._builds_page.load(path)["name"], load, check, export, trade, options, save)
         except BuildError as error:
             self.toast(str(error))
             return
@@ -515,7 +523,14 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("toggle", "Close with the same shortcut",
                        "Repeating the inspect shortcut without copying another item closes the panel."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
-             (self._build_folder_row(), self._phase_row)),
+             (self._build_folder_row(),)),
+            ("Plan", "How the steps towards a build are ordered. Applies when you open a plan.", (
+                self._phase_row,
+                number("resist_goal", "Elemental resistance goal (%)",
+                       "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
+                switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
+                number("lineage_level", "Level for lineage support gems",
+                       "They cannot be engraved from uncut gems. The plan leaves them for last, from this level on."))),
             ("Prices", "Currency and similar items are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),
             ("Trade search", "“Search on trade” opens the official site in your browser. The app does not connect to it.", (
                 number("mark_best", "Modifiers ticked by default", "Starts with the best ones. Too many at once gives few results."),

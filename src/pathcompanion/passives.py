@@ -50,8 +50,18 @@ class Tree:
 @dataclass
 class Gem:
     name: str
-    kind: str  # "s" asistencia, "m" metagema
+    kind: str  # "s" asistencia, "l" asistencia de linaje, que no se graba con gemas sin tallar, "m" metagema
     level: int  # nivel del personaje para usarla
+    family: str = ""  # las de asistencia que hacen lo mismo
+    tier: int = 0  # el de la gema sin tallar con la que se graba; 0 si no se conoce
+    id: str = ""  # identificador completo, si es el propio del juego
+
+
+@dataclass
+class Gear:
+    level: int  # el que exige
+    base: str  # vacío si es una base y no un único
+    modifiers: list[str]
 
 
 def _rows(name):
@@ -93,20 +103,45 @@ def load_tree():
 def find_gem(gem_id):
     """Datos de una gema por su identificador, o None. La carpeta no cuenta: el juego usa «Gem» y «Gems»."""
     if "gems" not in _loaded:
-        _loaded["gems"] = {key: Gem(name, kind, int(level)) for key, name, kind, level in _rows("gems.tsv")}
+        _loaded["gems"] = {key: Gem(name, kind, int(level), family, int(tier), f"Metadata/Items/{folder}/{key}" if folder else "")
+                           for key, name, kind, level, family, tier, folder in _rows("gems.tsv")}
     return _loaded["gems"].get(gem_id.rsplit("/", 1)[-1])
+
+
+def simpler_supports(gem):
+    """Gemas de asistencia de la misma familia que se graban con gemas sin tallar de un tier menor, de más fácil a más difícil."""
+    if not gem.family or gem.kind not in ("s", "l"):
+        return []
+    find_gem("")
+    top = gem.tier if gem.kind == "s" else 9
+    found = {g.name: g for g in _loaded["gems"].values() if g.id and g.family == gem.family and g.kind == "s" and 0 < g.tier < top}
+    return sorted(found.values(), key=lambda g: (g.tier, g.name))
+
+
+def find_gear(name):
+    """Datos de una base o de un objeto único, o None si no exige nivel o no se conoce."""
+    if "gear" not in _loaded:
+        _loaded["gear"] = {key.casefold(): Gear(int(level), base, list(filter(None, modifiers.split(" | "))))
+                           for key, level, base, modifiers in _rows("gear.tsv")}
+    return _loaded["gear"].get(name.strip().casefold())
 
 
 def gear_level(name):
     """Nivel que exige una base o un objeto único; 0 si no se conoce."""
-    if "gear" not in _loaded:
-        _loaded["gear"] = {key.casefold(): int(level) for key, level in _rows("gear.tsv")}
-    return _loaded["gear"].get(name.strip().casefold(), 0)
+    found = find_gear(name)
+    return found.level if found else 0
+
+
+def best_rune(element, level):
+    """(nombre, resistencia que da en armadura) de la mejor runa de ese elemento a este nivel."""
+    if "runes" not in _loaded:
+        _loaded["runes"] = [(kind, int(needs), int(value), name) for kind, needs, value, name in _rows("runes.tsv")]
+    return max((value, name) for kind, needs, value, name in _loaded["runes"] if kind == element and needs <= level)[::-1]
 
 
 def is_support(gem_id):
     gem = find_gem(gem_id)
-    return gem.kind == "s" if gem else "/SupportGem" in gem_id
+    return gem.kind in ("s", "l") if gem else "/SupportGem" in gem_id
 
 
 def points_at(level, quests=None):

@@ -1,8 +1,8 @@
-"""Genera assets/tree.tsv, assets/gems.tsv y assets/gear.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
+"""Genera assets/tree.tsv, gems.tsv, gear.tsv y runes.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
 
 Uso: python3 -I scripts/build_tree.py <carpeta>, con estos archivos en la carpeta:
   data.json              exportación oficial del árbol: https://github.com/grindinggear/poe2-skilltree-export
-  Gems.lua, Misc.lua, Skills/, Bases/ y Uniques/     PathOfBuilding-PoE2, src/Data
+  Gems.lua, Misc.lua, ModRunes.lua, Skills/, Bases/ y Uniques/     PathOfBuilding-PoE2, src/Data
 Origen y licencias en assets/tree-LICENSE.md. Columnas de cada tipo de fila en src/pathcompanion/passives.py.
 """
 import json
@@ -12,6 +12,8 @@ from pathlib import Path
 
 FLAGS = {"isNotable": "n", "isKeystone": "k", "isJewelSocket": "j", "isGenericAttribute": "a", "isFree": "f", "isMultipleChoiceOption": "f",
          "isMastery": "m"}
+
+METADATA = re.compile(r"(Selected |Has )?(Alt )?Variant|(Version|League|Source|Limited to|Sockets|Radius|LevelReq|Base Type Id|Implicits): |Requires Level")
 
 
 def plain(text):
@@ -61,11 +63,15 @@ def build_gems(folder):
             return found[1] if found else ""
 
         support = "support = true" in body
-        kind = "s" if support else "m" if re.search(r"\bmeta = true", body) else ""
+        # Las de linaje («lineage») no se graban con gemas sin tallar.
+        kind = "l" if support and re.search(r"\blineage = true", body) else "s" if support else "m" if re.search(r"\bmeta = true", body) else ""
         level = 0 if support else levels.get(value("grantedEffectId"), {}).get(int(value("Tier") or 0), 0)
-        game = value("gameId").rsplit("/", 1)[-1]
-        rows[game] = (game, value("name"), kind, level)
-        rows.setdefault(key.rsplit("/", 1)[-1], (key.rsplit("/", 1)[-1], value("name"), kind, level))
+        folder_name, game = value("gameId").rsplit("/", 1)
+        # La familia agrupa las que hacen lo mismo; el tier es el de la gema sin tallar que hace falta (0: ninguna).
+        details = value("name"), kind, level, value("gemFamily") if support else "", int(value("Tier") or 0) if support else 0
+        rows[game] = (game, *details, folder_name.rsplit("/", 1)[-1])
+        other = key.rsplit("/", 1)[-1]
+        rows.setdefault(other, (other, *details, ""))
     return sorted(rows.values())
 
 
@@ -77,7 +83,7 @@ def build_respec(folder):
 
 
 def build_gear(folder):
-    """Nivel que exige cada base y cada objeto único, sin los que no exigen ninguno."""
+    """(nombre, nivel que exige, base, modificadores) de cada base y objeto único. Los dos últimos, solo en los únicos."""
     levels = {}
     for file in sorted((folder / "Bases").glob("*.lua")):
         for body in re.findall(r'itemBases\["[^"]+"\] = \{(.*?)\n\}', file.read_text("utf-8"), re.S):
@@ -90,13 +96,40 @@ def build_gear(folder):
             lines = text.splitlines()
             bases = [line.rpartition("}")[2] for line in lines[1:4]]
             own = [int(n) for n in re.findall(r"^(?:Requires Level|LevelReq:?) (\d+)", text, re.M)]
-            uniques[lines[0]] = max([levels[b] for b in bases if b in levels][-1:] + own, default=0)
-    return sorted((name, level) for name, level in (levels | uniques).items() if level)
+            found = [b for b in bases if b in levels]
+            uniques[lines[0]] = max([levels[b] for b in found][-1:] + own, default=0), *found[-1:], unique_mods(lines)
+    rows = {name: (level,) for name, level in levels.items() if level} | {name: values for name, values in uniques.items() if len(values) == 3}
+    return sorted((name, *(*values, "", "")[:3]) for name, values in rows.items())
+
+
+def unique_mods(lines):
+    """Modificadores de la variante actual, que es la última, sin los implícitos de la base."""
+    start = next((i for i, line in enumerate(lines) if line.startswith("Implicits: ")), 1)
+    implicits = int(lines[start].split()[1]) if start > 1 else 0
+    current = str(sum(line.startswith("Variant: ") for line in lines))
+    found = []
+    for line in lines[start + 1 + implicits:]:
+        if METADATA.match(line):
+            continue
+        variant = re.search(r"\{variant:([\d,]+)\}", line)
+        if not variant or current in variant[1].split(","):
+            found.append(re.sub(r"\{[^{}]*\}", "", line).strip())
+    return " | ".join(filter(None, found))
+
+
+def build_runes(folder):
+    """(elemento, nivel, resistencia en armadura, nombre) de las runas de resistencia elemental."""
+    rows = []
+    for name, body in re.findall(r'\n\t\["([^"]*(?:Desert|Glacial|Storm) Rune)"\] = \{(.*?)\n\t\},', (folder / "ModRunes.lua").read_text("utf-8"), re.S):
+        armour = re.search(r'\["armour"\] = \{(.*?)\n\t\t\}', body, re.S)[1]
+        value, element = re.search(r'"\+(\d+)% to (\w+) Resistance"', armour).groups()
+        rows.append((element, int(re.search(r"levelReq = (\d+)", armour)[1]), int(value), name))
+    return sorted(rows)
 
 
 if __name__ == "__main__":
     source, assets = Path(sys.argv[1]), Path(__file__).resolve().parents[1] / "assets"
     for name, rows in (("tree.tsv", build_tree(json.loads((source / "data.json").read_text("utf-8"))) + build_respec(source)),
-                       ("gems.tsv", build_gems(source)), ("gear.tsv", build_gear(source))):
+                       ("gems.tsv", build_gems(source)), ("gear.tsv", build_gear(source)), ("runes.tsv", build_runes(source))):
         (assets / name).write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), "utf-8")
         print(f"{name}: {len(rows)} filas, {(assets / name).stat().st_size // 1024} KB")

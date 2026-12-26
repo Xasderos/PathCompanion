@@ -25,18 +25,18 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 
 - Python del sistema, GTK4, libadwaita, gtk4-layer-shell y libsoup, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). Los atajos los ejecuta niri: `shortcuts.py` lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`). No edites los demás archivos de niri del usuario.
-- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `itemview.py` la vista de un objeto común a los dos, `rangebar.py` la barra que muestra y ajusta el rango de un modificador, `affixes.py` los tiers y la rareza de los modificadores, `trade.py` los filtros y el enlace de trade, `market.py` consulta poe.ninja a través de `net.py`, `builds.py` gestiona los archivos `.build` y `buildsview.py` su pestaña y su editor, `passives.py` los datos del árbol y las gemas y la ruta entre dos árboles, `plan.py` las fases para acercar el personaje a una build y `planview.py` su ventana, `settings.py` guarda los ajustes, `theme.py` el aspecto (colores propios o del sistema) y `tray.py` pone el icono en la barra.
+- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `itemview.py` la vista de un objeto común a los dos, `rangebar.py` la barra que muestra y ajusta el rango de un modificador, `affixes.py` los tiers y la rareza de los modificadores, `trade.py` los filtros y el enlace de trade, `market.py` consulta poe.ninja a través de `net.py`, `builds.py` gestiona los archivos `.build` y `buildsview.py` su pestaña y su editor, `passives.py` los datos del árbol y las gemas y la ruta entre dos árboles, `upgrades.py` las resistencias y las piezas intermedias, `plan.py` las fases para acercar el personaje a una build y `planview.py` su ventana, `settings.py` guarda los ajustes, `theme.py` el aspecto (colores propios o del sistema) y `tray.py` pone el icono en la barra.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».
-- `assets/mods.json` se genera con `scripts/build_mods.py` a partir de archivos descargados a mano; no se edita. Tiene su propia licencia. Lo mismo `assets/tree.tsv`, `assets/gems.tsv` y `assets/gear.tsv`, con `scripts/build_tree.py`.
+- `assets/mods.json` se genera con `scripts/build_mods.py` a partir de archivos descargados a mano; no se edita. Tiene su propia licencia. Lo mismo `assets/tree.tsv`, `assets/gems.tsv`, `assets/gear.tsv` y `assets/runes.tsv`, con `scripts/build_tree.py`.
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
 ## Pendiente
 
 - Metagemas y tercer conjunto de armas en el plan y en el `.build` del plan: esperar a que GGG los admita en el formato.
-- Daño y defensas en el plan: el usuario lo retomará más adelante. No añadirlo sin que lo pida.
+- Daño y defensas en el plan (salvo las resistencias elementales, que sí pidió): el usuario lo retomará más adelante. No añadirlo sin que lo pida.
 
 ## Comandos
 
