@@ -18,7 +18,7 @@ from pathcompanion import equipment
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, message_view, price_view, trade_button
+from pathcompanion.itemview import item_view, message_view, price_view, save_buttons, trade_button
 from pathcompanion.market import Market
 from pathcompanion.net import Client
 from pathcompanion.settings import load_settings
@@ -110,27 +110,15 @@ class Companion(Adw.Application):
         entries = prepare(item, settings)
         view = item_view(item, equipped, warning, entries, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, item, entries, settings) if can_search(item, entries) else None,
-                         self._panel_buttons(item, raw, entries, bool(character)))
-        self.show(view, interactive=True)
+                         save_buttons(equipment.possible_slots(item.item_class) if character else (),
+                                      lambda slot: self.show(message_view(self.equip(item, raw, slot)))))
+        self.show(view, lambda: self._open_in_window(raw, entries))
         self._shown = raw
 
     def _fit_window(self):
         # GTK no agranda sola una ventana ya visible cuando crece su contenido.
         if self._window:
             self._window.set_default_size(-1, -1)
-
-    def _panel_buttons(self, item, raw, entries, can_equip):
-        buttons = Adw.WrapBox(child_spacing=8, line_spacing=8, margin_top=6)
-
-        def add(text, action):
-            button = Gtk.Button(label=text)
-            button.connect("clicked", lambda _: action())
-            buttons.append(button)
-
-        for slot in equipment.possible_slots(item.item_class) if can_equip else ():
-            add(f"Guardar en {slot}", lambda slot=slot: self.show(message_view(self.equip(item, raw, slot))))
-        add("Abrir en la ventana", lambda: self._open_in_window(raw, entries))
-        return buttons
 
     def _open_in_window(self, raw, entries):
         self.hide()
@@ -160,8 +148,9 @@ class Companion(Adw.Application):
             self._main.reload()
         return f"{item.name} guardado como equipado en {slot}."
 
-    def show(self, content, interactive=False):
-        """El panel interactivo acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""
+    def show(self, content, open_window=None):
+        """Con open_window es el panel de un objeto y acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""
+        interactive = open_window is not None
         self.hide()
         db = self._open_db()
         try:
@@ -171,7 +160,7 @@ class Companion(Adw.Application):
         # Los avisos no tienen botón de cerrar, así que se ocultan siempre.
         self._hide_after = settings["hide_after"] if settings["auto_hide"] or not interactive else None
         if interactive:
-            content = self._with_close_button(content, settings["margin"])
+            content = self._with_controls(content, settings["margin"], open_window)
         window = Gtk.Window(application=self, child=content, decorated=False, css_classes=["companion"])
         Layer.init_for_window(window)
         Layer.set_namespace(window, "pathcompanion")
@@ -190,15 +179,17 @@ class Companion(Adw.Application):
         window.present()
         self._start_timer()
 
-    def _with_close_button(self, content, margin):
+    def _with_controls(self, content, margin, open_window):
         heights = [m.get_geometry().height for m in Gdk.Display.get_default().get_monitors()]
         scroll = Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
                                     propagate_natural_height=True, max_content_height=max(200, min(heights, default=720) - 2 * max(margin, 48)))
-        close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Cerrar", css_classes=["flat", "circular", "close"],
-                           halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8)
-        close.connect("clicked", lambda _: self.hide())
         view = Gtk.Overlay(child=scroll)
-        view.add_overlay(close)
+        for icon, text, side, action in (("window-new-symbolic", "Abrir en la ventana", Gtk.Align.START, open_window),
+                                         ("window-close-symbolic", "Cerrar", Gtk.Align.END, self.hide)):
+            button = Gtk.Button(icon_name=icon, tooltip_text=text, css_classes=["flat", "circular", "corner"], halign=side,
+                                valign=Gtk.Align.START, margin_top=5, margin_start=5, margin_end=5)
+            button.connect("clicked", lambda _, action=action: action())
+            view.add_overlay(button)
         return view
 
     def _keep_while_used(self, window):

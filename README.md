@@ -24,7 +24,13 @@ Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar co
 1. Con el juego en inglés, pon el cursor sobre un objeto y pulsa Ctrl+C.
 2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar. Repetir Mod+X con el mismo objeto también lo cierra.
 
-El panel acepta clics: marca en él los modificadores que quieras buscar. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Desde él también puedes guardar el objeto en tu equipo. Los clics fuera del panel van al juego.
+De un vistazo, el panel muestra:
+
+- **Tabla:** los datos del objeto y su diferencia con lo que llevas (▲ mejor, ▼ peor).
+- **Puntos:** prefijos y sufijos ocupados (●) y libres (○).
+- **Barra de cada modificador:** el triángulo es el valor de este objeto y las marcas de abajo, los tiers. Pon el ratón encima, o sobre el tier, para ver los detalles.
+
+El panel acepta clics: pulsa un modificador para marcarlo y arrastra los extremos de su barra para elegir los valores que buscas (en la ventana también con las flechas, y con Mayús para el máximo). Los iconos de la cabecera lo abren en la ventana o lo cierran. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Desde él también puedes guardar el objeto en tu equipo. Los clics fuera del panel van al juego.
 
 Los colores son propios, con un aire a Path of Exile. En «Ajustes» puedes usar los del sistema, y cambiar la posición del panel, su cierre y los valores de búsqueda.
 

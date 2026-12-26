@@ -7,7 +7,7 @@ from pathcompanion import equipment, sync
 from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, price_view, trade_button
+from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
@@ -367,12 +367,8 @@ class MainWindow(Adw.ApplicationWindow):
         equipped, warning, active, settings = self._database(load)
         app = self.get_application()
         entries = prepare(item, settings) if entries is None else entries
-        slots = equipment.possible_slots(item.item_class) if active else ()
-        buttons = Gtk.Box(spacing=8, css_classes=["actions"]) if slots else None
-        for slot in slots:
-            button = Gtk.Button(label=f"Guardar en {slot}")
-            button.connect("clicked", lambda _, slot=slot: self.toast(app.equip(item, text, slot)))
-            buttons.append(button)
+        buttons = save_buttons(equipment.possible_slots(item.item_class) if active else (),
+                               lambda slot: self.toast(app.equip(item, text, slot)))
         trade = trade_button(app.market, item, entries, settings) if can_search(item, entries) else None
         self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons))
         # Deja el cuadro listo para pegar el siguiente objeto.

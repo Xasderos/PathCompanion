@@ -1,11 +1,14 @@
 """Vista de un objeto, común al panel y a la ventana: datos, comparación, modificadores y búsqueda en trade."""
-from gi.repository import Gtk, Pango
+import re
+
+from gi.repository import Adw, GLib, Gtk, Pango
 
 from pathcompanion import equipment
-from pathcompanion.affixes import find_ladder, find_pool, values
+from pathcompanion.affixes import find_ladder, find_pool, is_explicit, values
 from pathcompanion.item import plain_line
 from pathcompanion.market import Quote
-from pathcompanion.trade import STATUSES, build_link, build_query, open_link
+from pathcompanion.rangebar import RangeBar
+from pathcompanion.trade import STATUSES, Filter, build_link, build_query, open_link
 
 KINDS = {"implicit": "Implícito", "rune": "Runa", "enchant": "Encantamiento"}
 FLAGS = {"Corrupted": "Corrupto", "Mirrored": "Reflejado", "Unidentified": "Sin identificar",
@@ -53,24 +56,26 @@ def describe_kind(modifier):
     return text
 
 
-def describe_modifier(modifier, ladder):
-    """Tipo, rango del tier, tirada y rareza, en una línea."""
-    parts = [describe_kind(modifier)]
-    ranges = [f"{number(low)}–{number(high)}" for line in modifier.lines for _, low, high in values(line) if low != high]
-    if ranges:
-        parts.append(f"rango {' y '.join(ranges)}")
-    if modifier.roll is not None:
-        parts.append(f"tirada al {modifier.roll}%")
-    if ladder and ladder.chance:
-        parts.append(f"sale 1 de cada {max(1, round(1 / ladder.chance))}")
-    return " · ".join(filter(None, parts))
+def roll_ranges(lines):
+    return " y ".join(f"{number(low)}–{number(high)}" for line in lines for _, low, high in values(line) if low != high)
+
+
+def describe_roll(modifier):
+    ranges = roll_ranges(modifier.lines)
+    return f"Rango {ranges}, tirada al {modifier.roll}%." if ranges and modifier.roll is not None else ""
+
+
+def tier_quality(tier, total):
+    """Estilo del tier: el mejor, bueno (en la mitad alta) o ninguno."""
+    return "top" if tier == 1 else "good" if total and tier <= (total + 1) / 2 else None
 
 
 def tier_badge(modifier, ladder):
     if modifier.tier is None:
         return None
+    quality = tier_quality(modifier.tier, ladder and ladder.total)
     badge = Gtk.Label(label=f"T{modifier.tier} de {ladder.total}" if ladder else f"T{modifier.tier}",
-                      valign=Gtk.Align.START, css_classes=["tier", *(["top"] if modifier.tier == 1 else [])])
+                      css_classes=["tier", *filter(None, [quality])])
     help_text = "T1 es el mejor tier."
     if ladder:
         help_text += f" Este aparece desde el nivel de objeto {ladder.tiers[ladder.index].level}."
@@ -83,100 +88,119 @@ def tier_badge(modifier, ladder):
 
 
 def range_text(found):
-    def named(value):
-        tier = found.tier_at(value)
-        return number(value) + (f" (T{tier})" if tier else "")
-
     if found.minimum is None and found.maximum is None:
-        text = "Cualquier valor"
-    elif found.maximum is None:
-        text = f"Desde {named(found.minimum)}"
+        return "cualquiera"
+    if found.maximum is None:
+        tier = found.tier_at(found.minimum)
+        text = f"desde {number(found.minimum)}" + (f" · T{tier}" if tier else "")
+    elif found.minimum is None:
+        text = f"hasta {number(found.maximum)}"
     else:
-        text = f"De {number(found.minimum)} a {number(found.maximum)}"
-    average = " to " in found.text and len(values(found.text)) > 1
-    return text + (", de media" if average else "")
+        text = f"{number(found.minimum)} a {number(found.maximum)}"
+    return ("media " if is_average(found) else "") + text
 
 
-def range_control(found):
-    """Botón con el rango que se busca; al pulsarlo aparecen las barras para cambiarlo."""
-    caption = Gtk.Label(label=range_text(found))
-    content = Gtk.Box(spacing=6)
-    content.append(caption)
-    content.append(Gtk.Image(icon_name="pan-down-symbolic"))
-    button = Gtk.ToggleButton(child=content, halign=Gtk.Align.START, css_classes=["range"], tooltip_text="Ajustar el rango que se busca")
-    bars = Gtk.Grid(column_spacing=8, visible=False)
-    scales, shown = [], []
+def is_average(found):
+    return " to " in found.text and len(values(found.text)) > 1
 
-    def show_values():
-        low, high = scales
-        shown[0].set_label(number(low.get_value()))
-        shown[1].set_label("sin límite" if high.get_value() >= found.high - 1e-9 else number(high.get_value()))
 
-    def changed(scale):
-        low, high = scales
-        # Las dos barras no se cruzan: la que se mueve empuja a la otra.
-        if low.get_value() > high.get_value():
-            (high if scale is low else low).set_value(scale.get_value())
-        found.minimum = round(low.get_value(), 2)
-        found.maximum = round(high.get_value(), 2) if high.get_value() < found.high - 1e-9 else None
-        caption.set_label(range_text(found))
-        show_values()
+def affix_label(text):
+    """Texto de un modificador con los números destacados."""
+    widget = label("", "affix", width=40)
+    # El texto viene del juego: se escapa entero y solo se añade el formato propio.
+    parts = re.split(r"([+-]?\d+(?:\.\d+)?%?)", text)
+    widget.set_markup("".join(f"<b>{p}</b>" if i % 2 else GLib.markup_escape_text(p) for i, p in enumerate(parts)))
+    return widget
 
-    digits = {1: 0, 0.5: 1}.get(found.step, 2)
-    for line, (title, value) in enumerate((("Mínimo", found.minimum), ("Máximo", found.maximum if found.maximum is not None else found.high))):
-        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, found.low, found.high, found.step)
-        scale.set_digits(digits)
-        scale.set_value(value if value is not None else found.low)
-        scale.set_hexpand(True)
-        scale.set_size_request(200, -1)
-        scale.set_draw_value(False)
-        scale.update_property([Gtk.AccessibleProperty.LABEL], [f"{title}: {found.text}"])
-        for low, _ in found.steps if not line else ():
-            scale.add_mark(low, Gtk.PositionType.BOTTOM, None)  # donde empieza cada tier
-        scales.append(scale)
-        shown.append(Gtk.Label(xalign=1, width_chars=9, css_classes=["dim", "number"]))
-        bars.attach(Gtk.Label(label=title, xalign=0, css_classes=["dim"]), 0, line, 1, 1)
-        bars.attach(scale, 1, line, 1, 1)
-        bars.attach(shown[-1], 2, line, 1, 1)
-    show_values()
-    for scale in scales:
-        scale.connect("value-changed", changed)
-    button.connect("toggled", lambda b: bars.set_visible(b.get_active()))
-    box = column(2)
-    box.append(button)
-    box.append(bars)
+
+def bar_row(bar, caption, align):
+    align.add_widget(caption)
+    box = Gtk.Box(spacing=8)
+    box.append(bar)
+    box.append(caption)
     return box
 
 
-def modifier_row(modifier, ladder, entry=None):
-    """Con entry, incluye la casilla para buscarlo y el control de su rango."""
-    texts = column(2)
+def roll_bar(modifier, align):
+    """Barra fija con la posición de la tirada en su rango, o None si no tiene rango."""
+    if modifier.roll is None:
+        return None
+    bar = RangeBar(Filter("", value=modifier.roll, low=0, high=100))
+    bar.set_tooltip_text(describe_roll(modifier))
+    return bar_row(bar, Gtk.Label(label=roll_ranges(modifier.lines), xalign=1, css_classes=["dim", "number"]), align)
+
+
+def modifier_row(modifier, ladder, entry, show_kind, captions, sides):
+    """Con entry, se marca para buscarlo y su barra ajusta el rango. Los dos últimos alinean las columnas entre filas."""
+    line = Gtk.Box(spacing=8, css_classes=["modifier"])
+    texts = column(0)
     texts.set_hexpand(True)
-    texts.append(label("\n".join(map(plain_line, modifier.lines)) or modifier.name, "affix"))
-    if detail := describe_modifier(modifier, ladder):
-        texts.append(label(detail, "dim"))
-    line = Gtk.Box(spacing=10)
+    check = None
+    refreshers = []
     if entry:
         check = Gtk.CheckButton(active=entry.active, sensitive=entry.searchable, valign=Gtk.Align.START)
         check.update_property([Gtk.AccessibleProperty.LABEL], ["\n".join(modifier.lines) or modifier.name])
         line.append(check)
-        ranges = column(2)
-        ranges.set_visible(entry.active)
-        for found in entry.filters:
-            if not found.ids:
-                texts.append(label("La web de trade no tiene un filtro para " + ("esto." if len(entry.filters) == 1 else f"«{found.text}»."), "dim"))
-            elif found.adjustable:
-                ranges.append(range_control(found))
-        texts.append(ranges)
 
+    def text_line(text):
+        widget = affix_label(text)
+        if entry and entry.searchable:  # todo el texto marca, no solo la casilla
+            click = Gtk.GestureClick()
+            click.connect("released", lambda *_: check.set_active(not check.get_active()))
+            widget.add_controller(click)
+        texts.append(widget)
+
+    def filter_bar(found, line):
+        caption = Gtk.Label(xalign=1, css_classes=["dim", "number"])
+
+        def refresh():
+            caption.set_label(range_text(found) if entry.active else roll_ranges([line]))
+            bar.queue_draw()
+
+        def changed():
+            check.set_active(True)  # ajustar un modificador es querer buscarlo
+            refresh()
+
+        bar = RangeBar(found, lambda: entry.active, changed)
+        bar.set_tooltip_text("\n".join(filter(None, [
+            f"▼ Este objeto: {number(found.value)}" + (" de media" if is_average(found) else "") + f". {describe_roll(modifier)}",
+            "Las marcas de abajo son los tiers." if found.steps else "",
+            "Arrastra los extremos para elegir qué valores buscar."])))
+        refreshers.append(refresh)
+        refresh()
+        texts.append(bar_row(bar, caption, captions))
+
+    filters = entry.filters if entry else []
+    if filters:  # uno por línea del modificador
+        for found, source in zip(filters, modifier.lines):
+            text_line(found.text)
+            if not found.ids:
+                texts.append(label("Sin filtro en trade", "dim"))
+            elif found.adjustable:
+                filter_bar(found, source)
+    else:
+        for text in map(plain_line, modifier.lines or [modifier.name]):
+            text_line(text)
+    if not any(f.adjustable for f in filters) and (fixed := roll_bar(modifier, captions)):
+        texts.append(fixed)
+    if check:
         def toggled(_):
             entry.active = check.get_active()
-            ranges.set_visible(entry.active)
+            for refresh in refreshers:
+                refresh()
 
         check.connect("toggled", toggled)
     line.append(texts)
+
+    side = column(2)
+    side.set_valign(Gtk.Align.START)
+    sides.add_widget(side)
     if badge := tier_badge(modifier, ladder):
-        line.append(badge)
+        badge.set_halign(Gtk.Align.END)
+        side.append(badge)
+    if show_kind and (kind := describe_kind(modifier)):
+        side.append(Gtk.Label(label=kind.replace(" ", "\n"), xalign=1, justify=Gtk.Justification.RIGHT, css_classes=["dim"]))
+    line.append(side)
     return line
 
 
@@ -213,8 +237,7 @@ def price_view(market, item, resized=lambda: None):
             box.remove(child)
         if isinstance(result, Quote):
             box.append(row(label("Precio"), label(result.price, "price")))
-            for detail in result.details:
-                box.append(label(detail, "dim"))
+            box.append(label(" · ".join(result.details), "dim"))
         else:
             box.append(label(result, "dim"))
         resized()
@@ -222,21 +245,84 @@ def price_view(market, item, resized=lambda: None):
     return box if market.price(item, arrived) else None
 
 
-def comparison_rows(item, equipped):
-    for slot in equipment.slots_to_compare(item, equipped):
+def save_buttons(slots, save):
+    """Botones que guardan el objeto como equipado, uno por hueco, o None si no va en ninguno."""
+    if not slots:
+        return None
+    box = Gtk.Box(spacing=8, valign=Gtk.Align.START)
+    if len(slots) > 1:
+        box.append(Gtk.Label(label="Guardar en", css_classes=["dim"]))
+    group = Gtk.Box(css_classes=["linked"])
+    for slot in slots:
+        button = Gtk.Button(label=slot if len(slots) > 1 else f"Guardar en {slot}",
+                            tooltip_text=f"Guarda este objeto como tu equipo en {slot}. No cambia nada en el juego.")
+        button.connect("clicked", lambda _, slot=slot: save(slot))
+        group.append(button)
+    box.append(group)
+    return box
+
+
+def change_label(name, change):
+    """Diferencia con lo equipado: flecha, signo y color."""
+    if change is None:
+        return Gtk.Label(label="sin dato", xalign=1, css_classes=["dim"])
+    change = round(change)
+    if not change:
+        return Gtk.Label(label="igual", xalign=1, css_classes=["dim"])
+    unit = "%" if name.startswith("Res.") else ""
+    return Gtk.Label(label=f"{'▲' if change > 0 else '▼'} {change:+d}{unit}", xalign=1,
+                     css_classes=["number", "better" if change > 0 else "worse"])
+
+
+def stats_table(item, equipped):
+    """Una fila por dato y una columna por pieza equipada con la que se compara, o None si no hay datos."""
+    slots = equipment.slots_to_compare(item, equipped)
+    changes = {slot: equipment.compare(item, equipped[slot]) for slot in slots}
+    names = [name for name, value in equipment.metrics(item).items() if value or any(name in c for c in changes.values())]
+    if not names:
+        return None
+    grid = Gtk.Grid(column_spacing=20, row_spacing=2, css_classes=["stats"])
+    if slots:
+        grid.attach(Gtk.Label(label="Este", xalign=1, valign=Gtk.Align.START, css_classes=["dim"]), 1, 0, 1, 1)
+    for position, slot in enumerate(slots, 2):
         current = equipped[slot]
-        yield Gtk.Separator()
-        yield label(f"Frente a {current.name} ({slot})", "dim")
-        for name, change in equipment.compare(item, current).items():
-            if change is None:
-                yield row(label(name), label("sin dato", "dim"))
-                continue
-            change = round(change)
-            tone = ["better"] if change > 0 else ["worse"] if change < 0 else []
-            unit = "%" if name.startswith("Res.") else ""
-            yield row(label(name), label(f"{change:+d}{unit}" if change else "igual", "number", *tone))
-        if current.approximate:
-            yield label("Valores aproximados. Actualiza esa pieza copiándola en el juego.", "dim")
+        title = Gtk.Label(label=f"{'≈ ' if current.approximate else ''}Frente a {slot}\n{current.name}", xalign=1, justify=Gtk.Justification.RIGHT,
+                          ellipsize=Pango.EllipsizeMode.END, max_width_chars=22, css_classes=["dim"], tooltip_text=f"{current.name} ({slot})")
+        grid.attach(title, position, 0, 1, 1)
+    for line, name in enumerate(names, 1):
+        value = equipment.metrics(item)[name] or 0
+        grid.attach(Gtk.Label(label=name, xalign=0, hexpand=True), 0, line, 1, 1)
+        unit = "%" if name.startswith("Res.") else ""
+        grid.attach(Gtk.Label(label=f"{value:.0f}{unit}", xalign=1, css_classes=["number"]), 1, line, 1, 1)
+        for position, slot in enumerate(slots, 2):
+            if name in changes[slot]:
+                grid.attach(change_label(name, changes[slot][name]), position, line, 1, 1)
+    return grid
+
+
+def affix_dots(title, free, total):
+    """Un punto por hueco de afijo: lleno si está ocupado, vacío si está libre."""
+    used = max(0, total - free)
+    text = f"{title}: {used} de {total}, {free} {'libre' if free == 1 else 'libres'}"
+    box = Gtk.Box(spacing=5, tooltip_text=text)
+    box.append(Gtk.Label(label=title, css_classes=["dim"]))
+    dots = Gtk.Label(label="●" * used + "○" * free, css_classes=["dots"])
+    dots.update_property([Gtk.AccessibleProperty.LABEL], [text])
+    box.append(dots)
+    return box
+
+
+def facts_line(item):
+    """Nivel, estados y huecos de afijo, o None."""
+    box = Adw.WrapBox(child_spacing=12, line_spacing=4)
+    if item.level:
+        box.append(Gtk.Label(label=f"Nivel de objeto {item.level}", css_classes=["dim"]))
+    for flag in item.flags:
+        box.append(Gtk.Label(label=FLAGS[flag], css_classes=["flag", *(["bad"] if flag == "Corrupted" else [])]))
+    if item.open_affixes:
+        for title, free in zip(("Prefijos", "Sufijos"), item.open_affixes):
+            box.append(affix_dots(title, free, item.affix_limit))
+    return box if box.get_first_child() else None
 
 
 def header(item):
@@ -257,49 +343,46 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
     panel.append(header(item))
     box = column(6, "body")
     panel.append(box)
-    facts = [f"Nivel de objeto {item.level}" if item.level else "", *(FLAGS[f] for f in item.flags)]
-    if text := " · ".join(filter(None, facts)):
-        box.append(label(text, "dim"))
+    if facts := facts_line(item):
+        box.append(facts)
     if warning:
         box.append(label(warning, "worse"))
     if price:
         box.append(price)
-        box.append(Gtk.Separator())
 
-    if item.dps:
-        physical, other, total = item.dps
-        box.append(row(label("DPS"), label(f"{total:.0f}", "number")))
-        if physical and other:
-            box.append(label(f"{physical:.0f} físico, {other:.0f} elemental o caos", "dim"))
-    for name, value in item.totals.items():
-        unit = "" if name == "Vida" else "%"
-        box.append(row(label(f"{name} total"), label(f"{value:+g}{unit}", "number")))
-    if item.open_affixes:
-        prefixes, suffixes = item.open_affixes
-        box.append(row(label("Huecos libres"), label(f"Prefijos {prefixes}, sufijos {suffixes}", "number")))
-
-    for widget in comparison_rows(item, equipped or {}):
-        box.append(widget)
+    if table := stats_table(item, equipped or {}):
+        box.append(table)
+        if item.dps and item.dps[0] and item.dps[1]:
+            box.append(label(f"DPS: {item.dps[0]:.0f} físico, {item.dps[1]:.0f} elemental o caos", "dim"))
+        if any(equipped[slot].approximate for slot in equipment.slots_to_compare(item, equipped or {})):
+            box.append(label("≈ Valores aproximados. Actualiza esa pieza copiándola en el juego.", "dim"))
 
     if item.modifiers and item.rarity != "Currency":
         box.append(Gtk.Separator())
+        aligned = [Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL) for _ in range(2)]
+
+        def show_kind(modifier):  # en un único, casi todos lo son
+            return item.rarity != "Unique" or not is_explicit(modifier)
+
         if entries is None:
             pool = find_pool(item)
             for modifier in item.modifiers:
-                box.append(modifier_row(modifier, find_ladder(modifier, pool, item.level)))
+                box.append(modifier_row(modifier, find_ladder(modifier, pool, item.level), None, show_kind(modifier), *aligned))
         else:
             if not any(m.tier is not None or m.roll is not None for m in item.modifiers):
                 box.append(label("Este texto no incluye tiers ni rangos. Prueba a copiarlo con Ctrl+Alt+C.", "dim"))
             else:
-                hint = "Marca lo que quieras buscar y pulsa su rango para ajustarlo."
-                box.append(label(hint if item.rarity == "Unique" else f"T1 es el mejor tier. {hint}", "dim"))
+                box.append(label("Marca qué buscar y arrastra la barra. ▼ es este objeto.", "dim"))
             for entry in entries:
-                box.append(modifier_row(entry.modifier, entry.ladder, entry))
-    if trade:
-        trade.set_margin_top(6)
-        box.append(trade)
-    if actions:
-        box.append(actions)
+                box.append(modifier_row(entry.modifier, entry.ladder, entry, show_kind(entry.modifier), *aligned))
+    if trade or actions:
+        footer = Gtk.Box(spacing=8, margin_top=4)
+        if trade:
+            trade.set_hexpand(True)
+            footer.append(trade)
+        if actions:
+            footer.append(actions)
+        box.append(footer)
     return panel
 
 

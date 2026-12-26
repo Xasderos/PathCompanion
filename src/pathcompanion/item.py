@@ -72,6 +72,11 @@ class Item:
         return physical * rate, other * rate, (physical + other) * rate
 
     @property
+    def affix_limit(self):
+        """Máximo de prefijos, igual que de sufijos, de un objeto mágico o raro."""
+        return 1 if self.rarity == "Magic" else 2 if self.item_class == "Jewels" else 3
+
+    @property
     def open_affixes(self):
         """(prefijos, sufijos) libres, o None si el texto no permite saberlo."""
         if self.rarity not in ("Magic", "Rare") or "Unidentified" in self.flags:
@@ -80,8 +85,7 @@ class Item:
         suffixes = sum("Suffix" in m.kind for m in self.modifiers)
         if prefixes + suffixes == 0:
             return None
-        limit = 1 if self.rarity == "Magic" else 2 if self.item_class == "Jewels" else 3
-        return max(0, limit - prefixes), max(0, limit - suffixes)
+        return max(0, self.affix_limit - prefixes), max(0, self.affix_limit - suffixes)
 
     @property
     def totals(self):

@@ -18,27 +18,33 @@ OWN_COLORS = {
 }
 CSS = """
 window.companion { background: transparent; }
-.panel { background: var(--window-bg-color); color: var(--window-fg-color); border: 1px solid @pc_edge; border-radius: 3px; font-size: 14px; }
-.panel .body { padding: 10px 16px 14px 16px; }
-.item-header { padding: 9px 44px; border-bottom: 1px solid @pc_edge; }
-.name { font-family: "Fontin SmallCaps", "Noto Serif", serif; font-size: 18px; font-weight: 600; }
-.base { font-family: "Fontin SmallCaps", "Noto Serif", serif; font-size: 15px; }
+.panel { background: var(--window-bg-color); color: var(--window-fg-color); border: 1px solid @pc_edge; border-radius: 3px; font-size: 13px; }
+.panel .body { padding: 8px 12px 12px 12px; }
+.item-header { padding: 6px 44px; border-bottom: 1px solid @pc_edge; }
+.name { font-family: "Fontin SmallCaps", "Noto Serif", serif; font-size: 17px; font-weight: 600; }
+.base { font-family: "Fontin SmallCaps", "Noto Serif", serif; font-size: 13px; }
 preferencesgroup > box > box.header label.heading { font-family: "Fontin SmallCaps", "Noto Serif", serif; color: @pc_gold; }
 .panel separator { min-height: 1px; background: linear-gradient(to right, transparent, @pc_edge 30%, @pc_edge 70%, transparent); }
 .dim { color: alpha(var(--window-fg-color), 0.72); font-size: 12px; }
 .affix { color: @pc_affix; }
+.rangebar { color: @pc_gold; border-radius: 3px; }
+.rangebar:focus-visible { outline: 1px solid @pc_gold; }
+.dots { color: @pc_gold; letter-spacing: 2px; }
+.flag { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; }
+.flag.bad { color: var(--error-color); border-color: alpha(var(--error-color), 0.5); }
 .better { color: var(--success-color); } .worse { color: var(--error-color); }
-.tier { border: 1px solid @pc_edge; border-radius: 2px; padding: 1px 6px; font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
+.tier { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
 .tier.top { border-color: @pc_gold; color: @pc_gold; background: alpha(@pc_gold, 0.14); }
+.tier.good { border-color: alpha(@pc_gold, 0.6); color: @pc_gold; }
 .price { font-size: 18px; font-weight: 600; color: @pc_gold; }
 .number { font-weight: 600; font-feature-settings: "tnum"; }
 .keycap { border: 1px solid @pc_edge; border-radius: 3px; padding: 3px 8px; font-size: 13px; }
 .paste { border: 1px solid @pc_edge; }
-.close { color: var(--window-fg-color); }
+.corner { color: var(--window-fg-color); }
 .panel button, .actions button { border-radius: 3px; }
 .panel button.text-button, .actions button.text-button { border: 1px solid @pc_edge; }
-button.range { font-size: 12px; font-weight: 400; padding: 1px 8px; min-height: 22px; }
-.panel scale { padding-top: 6px; padding-bottom: 6px; }
+.panel .body button { padding: 3px 12px; min-height: 24px; }
+.panel .body button.suggested-action { border: 1px solid var(--accent-bg-color); }
 .card, list.boxed-list { border-radius: 4px; }
 """
 
