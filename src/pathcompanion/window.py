@@ -496,6 +496,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         def save(key, value):
             self._database(lambda db: save_setting(db, key, value))
+            if key in ("pictures", "online") and (shown := self.get_application().pictures):
+                shown.reload()
 
         def switch(key, title, subtitle=""):
             row = Adw.SwitchRow(title=title, subtitle=subtitle, active=bool(settings[key]))
@@ -587,11 +589,13 @@ class MainWindow(Adw.ApplicationWindow):
         contact = Adw.EntryRow(title="Contact for poe.ninja (optional)", show_apply_button=True,
                                text=self._database(lambda db: load_text(db, "contact")))
         contact.connect("apply", lambda row: self._database(lambda db: save_text(db, "contact", row.get_text())))
-        online = switch("online", "Look up prices when inspecting", "When off, the app does not connect to the internet.")
+        online = switch("online", "Look up prices when inspecting", "When off, the app does not connect to the internet, not even for pictures.")
         online.connect("notify::active", lambda row, _: row.get_active() and market.leagues(loaded))
         if online.get_active():
             market.leagues(loaded)
-        return online, league, contact
+        pictures = switch("pictures", "Show game pictures",
+                          "Currency, crafting materials and lineage gems. Downloaded from poe.ninja when first shown, and kept on this computer.")
+        return online, pictures, league, contact
 
     # Atajos
 

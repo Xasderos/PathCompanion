@@ -39,6 +39,7 @@ _ENHANCEMENT = re.compile(r"#% increased (armour|evasion rating|energy shield)((
 class Recipe:
     summary: str
     steps: list[tuple[str, str]] = field(default_factory=list)  # (qué hacer, detalle)
+    materials: list[tuple[str, ...]] = field(default_factory=list)  # los de cada paso, en el mismo orden
     request: tuple = ()  # argumentos de craft(), para rehacerla con precios
 
 
@@ -348,6 +349,7 @@ def craft(item_class, base, lines, exact=True, prices=None):
             if notes:
                 detail = f"{detail}{'. ' if detail else ''}{'. '.join(notes)}"
         recipe.steps.append((title, detail))
+        recipe.materials.append(materials)
 
     add(f"Get a Normal {base}{'' if exact else ' or similar'}, item level {level} or higher",
         " ".join(filter(None, (
@@ -434,4 +436,5 @@ def craft(item_class, base, lines, exact=True, prices=None):
         recipe.summary += ". Worth crafting yourself"
     recipe.steps.insert(0, ("Gather, on average" + (", starting over with another base when it fails" if loose else ""),
                             " · ".join(f"{_amount(count)} × {name if name != _BASE else base} ({_rarity(name)})" for name, count in way.uses.items())))
+    recipe.materials.insert(0, tuple(name for name in way.uses if name != _BASE))
     return recipe

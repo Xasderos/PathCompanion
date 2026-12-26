@@ -15,7 +15,7 @@ gi.require_version("Gtk4LayerShell", "1.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
 
-from pathcompanion import equipment
+from pathcompanion import equipment, pictures
 from pathcompanion.builds import BuildError
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import IS_WORKTREE, ROOT, open_database
@@ -41,7 +41,10 @@ class Companion(Adw.Application):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
         self._open_db = open_db
-        self.market = market or Market(open_db, Client())
+        client = Client()
+        self.market = market or Market(open_db, client)
+        self.pictures = pictures.Pictures(open_db, self.market, client) if not market else None
+        pictures.use(self.pictures)
         self.plans = Plans(open_db)
         self._gates = {command: KeyPressGate() for command in ("inspect", "equip", "plan")}
         self._window = None

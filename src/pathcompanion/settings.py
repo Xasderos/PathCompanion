@@ -9,6 +9,7 @@ DEFAULTS = {
     "hide_after": 15,    # segundos
     "toggle": 1,         # repetir el atajo con el mismo objeto cierra el panel
     "online": 1,         # consultar precios al inspeccionar
+    "pictures": 1,       # imágenes reales de divisas, materiales y gemas de linaje, de poe.ninja
     "min_from_value": 0, # buscar desde el valor del objeto en vez de desde el mínimo de su tier
     "unique_from_value": 1, # lo mismo para los únicos: el mínimo de su rango lo cumplen todas las copias
     "min_percent": 100,  # con lo anterior, o sin rangos en el texto: parte del valor que se pide

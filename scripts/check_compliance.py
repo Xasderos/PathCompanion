@@ -13,7 +13,7 @@ EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},
 EXTRA_GI = {"net.py": {"Soup"}}
 # net.py: único servicio al que se conecta la app. trade.py: página que abre el navegador del usuario, nunca la app.
 # Ver «Precios» y «Enlace a la web de trade» en docs/COMPLIANCE.md.
-ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/"}, "trade.py": {"https://pathofexile2.com/trade/search/poe2/"}}
+ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/", "https://assets.poe.ninja/poe2/items/"}, "trade.py": {"https://pathofexile2.com/trade/search/poe2/"}}
 # builds.py: lista de bibliotecas de Steam y carpeta BuildPlanner, como textos completos. Ver «Archivos .build».
 ALLOWED_PATHS = {"builds.py": (
     "steamapps/libraryfolders.vdf",

@@ -2,7 +2,7 @@
 from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
-from pathcompanion.itemview import column, label, message_view
+from pathcompanion.itemview import column, label, material_icons, message_view
 
 WIDTH = 44
 
@@ -139,10 +139,13 @@ class PlanPanel(Gtk.Box):
             while child := steps.get_first_child():
                 steps.remove(child)
             summary.set_label(recipe.summary)
-            for number, (title, detail) in enumerate(recipe.steps, 1):
+            for number, ((title, detail), materials) in enumerate(zip(recipe.steps, recipe.materials), 1):
                 steps.append(label(f"{number}. {title}", "affix", width=WIDTH - 6))
                 if detail:
                     steps.append(label(detail, "dim", width=WIDTH - 6))
+                if icons := material_icons(materials, 24):
+                    icons.set_halign(Gtk.Align.START)
+                    steps.append(icons)
             if note:
                 steps.append(label(note, "dim", width=WIDTH - 6))
 

@@ -3,6 +3,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
+from pathcompanion.itemview import material_icons
 
 
 def _plain(row, title, detail):
@@ -149,6 +150,9 @@ class PlanDialog(Adw.Dialog):
             _plain(box, "How to craft it", recipe.summary)
             rows[:] = [_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), f"{number}. {title}", detail)
                        for number, (title, detail) in enumerate(recipe.steps, 1)]
+            for step, materials in zip(rows, recipe.materials):
+                if icons := material_icons(materials):
+                    step.add_suffix(icons)
             if note:
                 rows.append(_plain(Adw.ActionRow(css_classes=["dimmed"]), note, ""))
             for new in rows:

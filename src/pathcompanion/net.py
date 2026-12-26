@@ -1,5 +1,6 @@
 """Única salida a internet de la aplicación. Servicio y condiciones en docs/COMPLIANCE.md."""
 import json
+import re
 
 import gi
 
@@ -7,7 +8,15 @@ gi.require_version("Soup", "3.0")
 from gi.repository import Gio, GLib, Soup
 
 NINJA = "https://poe.ninja/poe2/api/economy/"
-MAX_BYTES = 8_000_000
+PICTURES = "https://assets.poe.ninja/poe2/items/"
+MAX_BYTES, MAX_PICTURE = 8_000_000, 500_000
+_PICTURE = re.compile(r"[a-z0-9_-]+(/[a-z0-9_-]+)*\.webp")
+
+
+def picture_path(url):
+    """Lo que sigue a PICTURES en la dirección de una imagen, o "" si no está allí (las de otros sitios no se piden)."""
+    path = url.removeprefix(PICTURES) if isinstance(url, str) and url.startswith(PICTURES) else ""
+    return path if len(path) <= 200 and _PICTURE.fullmatch(path) else ""
 
 
 class Client:
@@ -18,6 +27,23 @@ class Client:
         """Llama a done(estado HTTP, JSON o None, segundos de Retry-After). Estado 0: sin conexión."""
         if not url.startswith(NINJA):
             raise ValueError("Address not allowed")
+
+        def received(status, data, wait):
+            try:
+                parsed = json.loads(data) if len(data) <= MAX_BYTES else None
+            except ValueError:
+                parsed = None
+            done(status, parsed, wait)
+
+        self._send(url, received, contact)
+
+    def picture(self, path, done, contact=""):
+        """Llama a done(estado HTTP, contenido, segundos de Retry-After)."""
+        if not _PICTURE.fullmatch(path):
+            raise ValueError("Address not allowed")
+        self._send(PICTURES + path, lambda status, data, wait: done(status, data if len(data) <= MAX_PICTURE else b"", wait), contact)
+
+    def _send(self, url, done, contact):
         message = Soup.Message.new("GET", url)
         message.add_flags(Soup.MessageFlags.NO_REDIRECT)
         agent = "PathCompanion/0.1 (personal desktop app" + (f"; contact: {contact})" if contact else ")")
@@ -27,13 +53,9 @@ class Client:
             try:
                 data = session.send_and_read_finish(result).get_data() or b""
             except GLib.Error:
-                done(0, None, 0)
+                done(0, b"", 0)
                 return
-            try:
-                parsed = json.loads(data) if len(data) <= MAX_BYTES else None
-            except ValueError:
-                parsed = None
             wait = message.get_response_headers().get_one("Retry-After") or ""
-            done(int(message.get_status()), parsed, int(wait) if wait.isdecimal() else 0)
+            done(int(message.get_status()), data, int(wait) if wait.isdecimal() else 0)
 
         self._session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, None, finished)
