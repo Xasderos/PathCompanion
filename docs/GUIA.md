@@ -107,21 +107,33 @@ Sirve para seguir la build de una guía o de otra persona. Para añadir tu propi
 
 1. En «Builds», pulsa «Import from PoB».
 2. Pega el código con Ctrl+V, o pulsa «Choose a file» y elige el `.xml` de una build guardada o un `.txt` con el código. Los enlaces no sirven: ábrelos en el navegador y copia el código.
-3. Si trae varios árboles, conjuntos de gemas o de equipo, elige cuáles. De entrada salen los que estaban abiertos en Path of Building; al cambiar de árbol se eligen los que lo acompañan, por su nombre.
-4. Pulsa «Import».
+3. Si trae varios árboles, conjuntos de gemas o de equipo, elige cuáles. De entrada salen los que estaban abiertos en Path of Building; al cambiar de árbol se eligen los que lo acompañan, por su nombre. Si tiene etapas para subir de nivel, elige aquí la final.
+4. Repasa las [etapas](#etapas-para-subir-de-nivel), si las hay.
+5. Pulsa «Import».
 
 Se crea el `.build` de la build y se abre su plan, calculado desde tu personaje activo. Además, según lo que marques:
 
+- **Include the author's notes** pone las notas generales en la descripción. Solo aparece si las hay. Las de cada pasiva y gema van siempre en su elemento, y las de cada hueco, en la descripción.
 - **Set as your goal** la pone como objetivo, en lugar del que tuvieras.
 - **Save the plan as .build too** guarda también el plan en otro `.build`, como el botón [«Save .build»](#planificar-el-camino).
 
 Lo que sale marcado se elige en «Settings». Sin personaje solo se crea la build.
 
+#### Etapas para subir de nivel
+
+Muchas guías traen un árbol para cada tramo. Con «Add the levelling stages» se juntan en un solo `.build`, y cada pasiva, gema y pieza lleva los niveles en que se usa. El planificador del juego las muestra al llegar a cada nivel.
+
+- La app marca los árboles que parecen etapas anteriores al elegido y propone desde qué nivel empieza cada uno. Lo toma de su nombre («Level 12-30») o, si no lo dice, del nivel en que tendrías puntos para completar el anterior. **Es una estimación: repásala.**
+- Quita la marca de las versiones que no sean una etapa, como una variante más barata de la build final.
+- Las gemas y el equipo de cada etapa son los que se llaman como su árbol. Si no se encuentran, un aviso lo dice.
+- La ascendencia es la de la build final. Las joyas y metagemas de cada etapa van en la descripción, con sus niveles.
+
+El plan sigue las gemas y el equipo de cada etapa. Con las pasivas va directo al árbol final, empezando por las que ya usan las etapas anteriores.
+
 Límites:
 
-- Se importa una sola versión de la build, la que elijas. Las etapas para subir de nivel no se juntan en un mismo archivo.
 - El formato `.build` no admite joyas ni metagemas: se apuntan en la descripción. El plan cuenta las metagemas, pero no las joyas.
-- No se importan las notas, la configuración, ni el nivel y la calidad de las gemas.
+- No se importan la configuración ni el nivel y la calidad de las gemas.
 - Las pasivas que la app no conoce, por ejemplo de otra versión del árbol, se quedan fuera y se avisa de cuántas son.
 
 ### Personalizar una build

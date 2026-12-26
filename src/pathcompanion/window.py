@@ -553,6 +553,8 @@ class MainWindow(Adw.ApplicationWindow):
              (self._build_folder_row(),)),
             ("Import from Path of Building", "What is ticked by default when you import a build under “Builds”.", (
                 switch("import_goal", "Set as your goal", "The plan panel and the item verdicts will use it."),
+                switch("import_stages", "Add the levelling stages", "Joins the earlier versions of the build in the same file, each with its levels."),
+                switch("import_notes", "Include the author's notes", "They go in the description of the build."),
                 switch("import_plan", "Save the plan as .build too", "Adds a second build with the steps from your character to the imported one."))),
             ("Plan panel", "Shows the steps towards your goal build over the game. Set its shortcut under “Shortcuts”.", (
                 choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),

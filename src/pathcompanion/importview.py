@@ -3,9 +3,9 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from pathcompanion.passives import load_tree
+from pathcompanion.passives import MAX_LEVEL, load_tree
 from pathcompanion.pob import Export, PobError, read_text
-from pathcompanion.pobgoal import goal_data
+from pathcompanion.pobgoal import Stage, goal_data, suggest_stages
 from pathcompanion.sync import POB_DATA
 
 SETS = {"tree": "Passive tree", "skills": "Skills", "items": "Gear"}
@@ -59,11 +59,20 @@ class ImportDialog(Adw.Dialog):
                                    active=character and bool(settings["import_goal"]), sensitive=character)
         self._plan = Adw.SwitchRow(title="Save the plan as .build too", active=character and bool(settings["import_plan"]), sensitive=character,
                                    subtitle="A second build with the steps from your character to this one, for the game's Build Planner.")
+        self._notes = Adw.SwitchRow(title="Include the author's notes", subtitle="In the description of the build.", active=bool(settings["import_notes"]), visible=False)
+        self._stages = Adw.SwitchRow(title="Add the levelling stages", subtitle="Tick the versions to join in the same file and the level each one starts at.",
+                                     active=bool(settings["import_stages"]))
+        for row in (self._notes, self._stages):
+            row.connect("notify::active", lambda *_: self._changed())
+        self._final = self._level_row("Chosen build")
+        self._stage_rows = []  # (Suggestion, casilla, fila)
+        self._stage_list = self._list(self._stages, self._final)
+        self._stage_list.set_visible(False)
         self._button = Gtk.Button(label="Import", halign=Gtk.Align.CENTER, margin_top=10, margin_bottom=10, css_classes=["pill", "suggested-action"])
         self._button.connect("clicked", lambda _: self._accept())
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=6, margin_bottom=18, margin_start=18, margin_end=18)
-        for widget in (paste, browse, self._status, self._list(self._name, *self._rows.values()), self._list(self._goal, self._plan)):
+        for widget in (paste, browse, self._status, self._list(self._name, *self._rows.values()), self._stage_list, self._list(self._notes, self._goal, self._plan)):
             box.append(widget)
         if not character:
             box.append(Gtk.Label(label="Add your character under “Character” to get a plan towards the build.", xalign=0, wrap=True, css_classes=["dimmed"]))
@@ -80,6 +89,47 @@ class ImportDialog(Adw.Dialog):
         for row in rows:
             box.append(row)
         return box
+
+    def _level_row(self, title):
+        row = Adw.SpinRow.new_with_range(1, MAX_LEVEL, 1)
+        row.set_use_markup(False)
+        row.set_title(title)
+        row.set_subtitle("From level")
+        row.connect("notify::value", lambda *_: self._changed())
+        return row
+
+    def _changed(self):
+        if not self._filling and self._export:
+            self._preview()
+            self._refresh()
+
+    def _fill_stages(self):
+        """Propone las etapas anteriores al árbol elegido."""
+        self._filling = True
+        for _, _, row in self._stage_rows:
+            self._stage_list.remove(row)
+        self._stage_rows = []
+        found, level = suggest_stages(self._export, self._rows["tree"].get_selected()) if self._export and len(self._export.sets["tree"]) > 1 else ([], 1)
+        for number, stage in enumerate(found, 1):
+            row, box = self._level_row(stage.name), Gtk.CheckButton(active=stage.fits, valign=Gtk.Align.CENTER)
+            box.update_property([Gtk.AccessibleProperty.LABEL], [f"Include {stage.name}"])
+            box.connect("toggled", lambda _: self._changed())
+            row.set_value(stage.level)
+            row.add_prefix(box)
+            self._stage_list.insert(row, number)
+            self._stage_rows.append((stage, box, row))
+        self._final.set_value(level)
+        self._stage_list.set_visible(bool(found))
+        self._filling = False
+
+    def _earlier(self):
+        """Las etapas marcadas, por nivel."""
+        chosen = [(int(row.get_value()), stage) for stage, box, row in self._stage_rows if box.get_active()] if self._stages.get_active() else []
+        for _, _, row in self._stage_rows:
+            row.set_visible(self._stages.get_active())
+        self._final.set_visible(bool(chosen))
+        return [Stage(stage.name, level, self._export.build(**self._export.matching(stage.tree, strict=True)))
+                for level, stage in sorted(chosen, key=lambda c: c[0])]
 
     def _refresh(self):
         self._button.set_sensitive(bool(self._data and self._name.get_text().strip()))
@@ -128,6 +178,8 @@ class ImportDialog(Adw.Dialog):
                 problem = str(error)
         self._status.set_label(problem)
         self._fill(self._export.active if self._export else None)
+        self._notes.set_visible(bool(self._export and self._export.notes))
+        self._fill_stages()
         if self._export:
             self._preview()
         self._refresh()
@@ -152,6 +204,7 @@ class ImportDialog(Adw.Dialog):
                 if other != "tree" and self._export.sets[other]:
                     self._rows[other].set_selected(index)
             self._filling = False
+            self._fill_stages()
         self._preview()
         self._refresh()
 
@@ -160,11 +213,16 @@ class ImportDialog(Adw.Dialog):
         build = self._export.build(**chosen)
         title = load_tree().ascendancies.get(load_tree().find_ascendancy(build.ascendancy), ("",))[0] or build.class_name
         try:
-            self._data, notes = goal_data(build, "Imported")
+            earlier = self._earlier()
+            self._data, notes = goal_data(build, "Imported", earlier, int(self._final.get_value()), self._export.notes if self._notes.get_active() else "")
         except PobError as error:
             self._data = None
             self._status.set_label(str(error))
             return
+        notes[:0] = [f"No {what} found for “{s.name}”: they need the same name as its passive tree." for s in earlier
+                     for what, there in (("skills", s.build.groups), ("gear", any(not k.startswith("Jewel") for k in s.build.equipment))) if not there]
+        if earlier:
+            notes.insert(0, f"{len(earlier) + 1} stages, counted together.")
         counts = [(len(self._data["passives"]), "passive"), (len(self._data["skills"]), "skill"), (len(self._data["inventory_slots"]), "item")]
         counts = ", ".join(f"{number} {word if number == 1 else f'{word}s'}" for number, word in counts)
         self._status.set_label("\n".join((f"{title or 'Unknown class'} · {counts}", *notes)))

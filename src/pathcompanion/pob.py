@@ -42,6 +42,7 @@ class Build:
     skills: list[Skill] = field(default_factory=list)
     attributes: dict[int, str] = field(default_factory=dict)  # pasiva que da un atributo a elegir -> el elegido
     groups: list[list[str]] = field(default_factory=list)  # gemas engarzadas juntas; vacío en un personaje guardado
+    comments: dict[int | str, str] = field(default_factory=dict)  # pasiva, gema o hueco -> lo que anotó el autor
 
 
 def parse_build(text):
@@ -73,21 +74,25 @@ class Export:
                        "skills": _position(skill_sets, skills.get("activeSkillSet") if skills is not None else None),
                        "items": _position(self._nodes["items"], items.get("activeItemSet"))}
         self.sets = {kind: [_set_name(node) for node in nodes] for kind, nodes in self._nodes.items()}
+        self.notes = _plain(self._root.findtext("Notes"))
 
-    def matching(self, tree):
-        """Los conjuntos que acompañan a un árbol, como en los «loadouts» de Path of Building: por su nombre o por su enlace."""
+    def matching(self, tree, strict=False):
+        """Los conjuntos que acompañan a un árbol, como en los «loadouts» de Path of Building: por su nombre o por su enlace.
+
+        Si no hay ninguno, el que estaba abierto o, con «strict», None cuando hay varios y no se sabe cuál es.
+        """
         found = {"tree": tree}
         name, links = _set_name(self._nodes["tree"][tree]), _set_links(self._nodes["tree"][tree])
         for kind in ("skills", "items"):
             same = [i for i, node in enumerate(self._nodes[kind]) if links & _set_links(node)]
             same += [i for i, other in enumerate(self.sets[kind]) if other.casefold() == name.casefold()]
-            found[kind] = same[0] if same else self.active[kind]
+            found[kind] = same[0] if same else None if strict and len(self.sets[kind]) > 1 else self.active[kind]
         return found
 
     def build(self, **chosen):
-        """La build con los conjuntos elegidos («tree», «skills» e «items», por posición) o, si no se dicen, los abiertos."""
+        """La build con los conjuntos elegidos («tree», «skills» e «items», por posición; None, ninguno) o, si no se dicen, los abiertos."""
         chosen = self.active | chosen
-        spec, skills, items = (self._nodes[kind][chosen[kind]] if self._nodes[kind] else None for kind in ("tree", "skills", "items"))
+        spec, skills, items = (self._nodes[kind][chosen[kind]] if self._nodes[kind] and chosen[kind] is not None else None for kind in ("tree", "skills", "items"))
         equipment = {}
         for slot in items.findall("Slot") if items is not None else []:
             if raw := self._items.get(slot.get("itemId")):
@@ -99,7 +104,7 @@ class Export:
             ascendancy, class_name = load_tree().ascendancies.get(spec.get("ascendancyInternalId"), ("", class_name))
         groups = _groups(skills)
         return Build(class_name, "" if ascendancy == "None" else ascendancy, self.level, equipment,
-                     _passives(spec), _skills(groups), _attributes(spec), [[gem for gem, _ in group] for group in groups])
+                     _passives(spec), _skills(groups), _attributes(spec), [[gem for gem, _ in group] for group in groups], _comments(spec, skills, items))
 
 
 def _open(text):
@@ -148,6 +153,22 @@ def _attributes(spec):
     for node in spec.iterfind("Overrides/AttributeOverride") if spec is not None else ():
         for key, name in (("strNodes", "Strength"), ("dexNodes", "Dexterity"), ("intNodes", "Intelligence")):
             found.update(dict.fromkeys(_numbers(node, key), name))
+    return found
+
+
+def _plain(text):
+    return _COLOUR.sub("", text or "").replace("\r", "").strip()
+
+
+def _comments(spec, skills, items):
+    found = {}
+    for node in spec.iterfind("Notes/Note") if spec is not None else ():
+        if (owner := node.get("nodeId", "")).isdecimal() and (text := _plain(node.text or node.get("text"))):
+            found[int(owner)] = text
+    for node, key in (*((n, "gemId") for n in (skills.iter("Gem") if skills is not None else ())),
+                      *((n, "name") for n in (items.findall("Slot") if items is not None else ()))):
+        if node.get(key) and (text := _plain(node.get("note"))):
+            found[node.get(key)] = text
     return found
 
 

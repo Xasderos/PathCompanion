@@ -695,7 +695,8 @@ class _Planner:
                                      "Lineage support gem: it cannot be engraved from an Uncut Support Gem, only found or bought",
                                      [(f"Meanwhile: {g.name}", f"Same family, from an Uncut Support Gem of tier {g.tier}") for g in easier]))
             if not same:
-                steps.append((level, Step(key, f"Get {name}", detail, [(s, note) for s, note, _ in supports], item.entry)))
+                before = any(gem_name(w.entry["id"]) == name and w.start < item.start for w in wanted)
+                steps.append((level, Step(key, f"Change the support gems of {name}" if before else f"Get {name}", detail, [(s, note) for s, note, _ in supports], item.entry)))
                 continue
             missing = [(f"Add {s}", " · ".join(filter(None, (start > self.me.level and f"From level {start}", note))))
                        for s, note, start in supports if s not in gems and s not in hard]
@@ -738,6 +739,7 @@ class _Planner:
             wants = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
             stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
             owned_already = bool(unique.casefold() in names if unique else titled)
+            current_target = slot not in self.targets
             self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), owned_already))
             if owned_already:
                 continue
@@ -761,7 +763,8 @@ class _Planner:
             effort = max(level, item_level)
             change = slot, *(base or ("", "")), wants
             steps.append((effort, level, step, weapon, change))
-            if self.stand_ins and base and not slot.startswith(("Flask", "Charm")) and (unique or max(level, item_level) > self.me.level) \
+            # Si la build ya lleva otra pieza antes en ese hueco, la intermedia es esa.
+            if self.stand_ins and current_target and base and not slot.startswith(("Flask", "Charm")) and (unique or max(level, item_level) > self.me.level) \
                     and (easier := stand_in(
                         *base, wants, current, self.me.level, lambda *new: self.outfit.lack(self.outfit.worn | {slot: wear(slot, *new)}))):
                 steps.append((0, self.me.level, Step(

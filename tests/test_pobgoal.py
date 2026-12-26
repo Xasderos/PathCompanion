@@ -8,7 +8,7 @@ from pathcompanion.goalmodel import GoalGear, GoalTree
 from pathcompanion.passives import load_tree
 from pathcompanion.plan import make_plan, plan_build
 from pathcompanion.pob import Build, Export, PobError, parse_build, parse_pob_item, read_text
-from pathcompanion.pobgoal import goal_data
+from pathcompanion.pobgoal import Stage, _merge, goal_data, suggest_stages
 from test_equipment import encode
 from test_gems import COMET, CRIT, HOURGLASS, SPARK, UNLEASH
 from test_plan import grow
@@ -77,6 +77,35 @@ Implicits: 0
 <ItemSet id="1" title="Endgame"><Slot name="Ring 1" itemId="1"/><Slot name="Helmet" itemId="2"/><Slot name="Flask 1" itemId="3"/><Slot name="Ring 2" itemId="0"/></ItemSet>
 <ItemSet id="2" title="levelling"><Slot name="Helmet" itemId="2"/></ItemSet>
 </Items>
+</PathOfBuilding2>"""
+
+
+STAGED = f"""<PathOfBuilding2>
+<Build level="92" className="Ranger" ascendClassName="None"/>
+<Tree activeSpec="3">
+<Spec title="Early" nodes="{numbers([START, *FULL[:10]])}"/>
+<Spec title="Level 12-30" nodes="{numbers([START, *FULL[:25]])}"/>
+<Spec title="Final" nodes="{numbers([START, *FULL])}"><Notes><Note nodeId="{FULL[0]}">Very good</Note></Notes></Spec>
+<Spec title="Twin" nodes="{numbers([START, *FULL])}"/>
+</Tree>
+<Skills activeSkillSet="1">
+<SkillSet id="1" title="Final"><Skill><Gem gemId="{SPARK}" note="Main skill"/><Gem gemId="{UNLEASH}"/></Skill></SkillSet>
+<SkillSet id="2" title="Level 12-30">{gems(SPARK)}</SkillSet>
+<SkillSet id="3" title="Early">{gems(COMET)}</SkillSet>
+</Skills>
+<Items activeItemSet="1">
+<Item id="2">
+Rarity: UNIQUE
+Goldrim
+Felt Cap
+Implicits: 0
++30% to all Elemental Resistances
+</Item>
+<ItemSet id="1" title="Final"><Slot name="Helmet" itemId="2" note="Any helmet works"/></ItemSet>
+<ItemSet id="2" title="Level 12-30"><Slot name="Helmet" itemId="2"/></ItemSet>
+</Items>
+<Notes>^1Read this first.
+Use ^xFF00AA{{style}} wisely.</Notes>
 </PathOfBuilding2>"""
 
 
@@ -164,6 +193,53 @@ class ExportTest(unittest.TestCase):
             for path in (code, settings, link):
                 with self.assertRaises(PobError):
                     read_text(path)
+
+
+class StagesTest(unittest.TestCase):
+    def setUp(self):
+        self.export = Export(STAGED)
+        found, level = suggest_stages(self.export, 2)
+        self.found = found
+        self.earlier = [Stage(s.name, s.level, self.export.build(**self.export.matching(s.tree, strict=True))) for s in found if s.fits]
+        self.data, self.notes = goal_data(self.export.build(**self.export.matching(2)), "Guide", self.earlier, level, self.export.notes)
+
+    def test_levels_come_from_the_name_or_the_points(self):
+        self.assertEqual([(s.name, s.level, s.fits) for s in self.found], [("Early", 1, True), ("Level 12-30", 12, True), ("Twin", 31, False)])
+
+    def test_each_thing_has_its_levels(self):
+        levels = {TREE.by_id[e["id"]]: e.get("level_interval") for e in self.data["passives"]}
+        self.assertEqual({n: levels[n] for n in (FULL[0], FULL[12], FULL[-1])}, {FULL[0]: None, FULL[12]: [12, 100], FULL[-1]: [31, 100]})
+        skills = [(e["id"], len(e.get("support_skills", [])), e.get("level_interval")) for e in self.data["skills"]]
+        self.assertEqual(skills, [(COMET, 0, [1, 11]), (SPARK, 0, [12, 30]), (SPARK, 1, [31, 100])])
+        self.assertEqual([(e["unique_name"], e["level_interval"]) for e in self.data["inventory_slots"]], [("Goldrim", [12, 100])])
+        self.assertEqual(parse(_dump(self.data)), self.data)
+        self.assertEqual(GoalTree(self.data).taken.keys(), set(FULL))  # el editor muestra la build final
+
+    def test_notes(self):
+        text = self.data["description"]
+        self.assertIn("Stages: Early (1-11), Level 12-30 (12-30), final build (31-100)", text)
+        self.assertTrue(text.endswith("Read this first.\nUse style wisely."))
+        self.assertIn("Helmet: Any helmet works", text)
+        self.assertIn({"id": TREE.nodes[FULL[0]].id, "additional_text": "Very good"}, self.data["passives"])
+        self.assertEqual(self.data["skills"][-1]["additional_text"], "Main skill")
+
+    def test_the_plan_follows_the_stages(self):
+        me = Build("Ranger", "", 5, {}, {}, [])
+        plan = make_plan(me, self.data, stand_ins=True)
+        steps = [(s.title, s.level) for p in plan.phases for s in p.steps]
+        self.assertIn(("Change the support gems of Spark", 31), steps)
+        self.assertIn("Get Comet", [title for title, _ in steps])
+        self.assertEqual(parse(_dump(plan_build(plan, self.data)))["name"], "Guide · plan")
+        done = make_plan(Build("Ranger", "", 90, {}, dict.fromkeys(FULL, 0), []), self.data)
+        self.assertNotIn("Get Comet", [s.title for p in done.phases for s in p.steps])
+
+    def test_levels_must_go_up(self):
+        with self.assertRaisesRegex(PobError, "higher level"):
+            goal_data(self.export.build(), "x", self.earlier, 12)
+
+    def test_what_disappears_and_comes_back(self):
+        self.assertEqual(_merge([[{"id": "a"}], [], [{"id": "a"}, {"id": "a"}]], [(1, 9), (10, 19), (20, 100)]),
+                         [{"id": "a", "level_interval": [1, 9]}, *[{"id": "a", "level_interval": [20, 100]}] * 2])
 
 
 if __name__ == "__main__":
