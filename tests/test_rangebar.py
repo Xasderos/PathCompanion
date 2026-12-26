@@ -1,5 +1,10 @@
 import unittest
 
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
 from pathcompanion.trade import Filter
 from pathcompanion.itemview import range_text, tier_quality
 from pathcompanion.rangebar import move_limit, nearest_limit
