@@ -54,4 +54,5 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 ## Git
 
 El usuario ha pedido commits automáticos: al terminar cada cambio coherente y con `./scripts/test` en verde, haz commit sin preguntar, con mensaje en español.
-Nunca uses `--no-verify` ni hagas push sin que lo pida.
+También ha pedido push automático (2026-12-26): después de cada commit, `git push origin main`. El repositorio es **público**: antes del commit, comprueba que no incluye datos personales, nombres de sus personajes, claves ni capturas sin su permiso, y que el material ajeno nuevo está en `THIRD-PARTY.md`.
+Si el push se rechaza, no lo fuerces: mira qué ha cambiado en GitHub y explícaselo. Nunca uses `--no-verify` ni `--force`, ni reescribas el historial, sin que lo pida.

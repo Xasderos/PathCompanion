@@ -23,10 +23,18 @@
       "Edit(./scripts/check_compliance.py)",
       "Edit(./.claude/settings.json)",
       "Edit(./.githooks/**)",
-      "Bash(git push *)",
+      "Bash(git push *-f*)",
+      "Bash(git push *--force*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push * +*)",
+      "Bash(git push * :?*)",
       "Bash(pip install *)",
       "Bash(npm install *)",
       "Bash(npx *)"
+    ],
+    "allow": [
+      "Bash(git push origin main)"
     ]
   }
 }
