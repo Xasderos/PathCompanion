@@ -9,9 +9,10 @@ La interfaz está en inglés, como el cliente del juego que necesita. PoE1 llega
 ## Funciones
 
 - **Análisis de objetos sobre el juego:** DPS, vida y resistencias totales, tier y rango de cada modificador, lo difícil que es conseguirlo y los huecos libres.
-- **Comparación con tu equipo**, importado desde Path of Building.
+- **Tu personaje de un vistazo:** inventario, resistencias, árbol de pasivas y gemas, importados desde Path of Building. Cada objeto que inspeccionas se compara con lo que llevas.
 - **Precios:** los de las divisas y similares, de poe.ninja. Para el equipo, abre la web oficial de trade en tu navegador con la búsqueda preparada.
-- **Builds:** crea, edita y organiza los archivos `.build` del planificador de PoE2.
+- **Builds:** crea y organiza los archivos `.build` del planificador de PoE2.
+- **Editor visual de builds:** cambia el equipo sobre un inventario, las pasivas sobre el árbol y las gemas con sus asistencias, y mira cuánto costaría fabricar cada pieza.
 - **Plan hacia una build:** qué cambiar y en qué orden (resistencias, habilidades, ascendencia, pasivas y equipo), procurando que siempre puedas llevar tus piezas.
 - **Recetas de fabricación** para las piezas raras del plan, pensadas para SSF.
 - **¿Es una mejora?** Indica si un objeto te acerca a tu build objetivo y estima cómo cambia el daño de cada habilidad.
@@ -98,7 +99,8 @@ Desde ese momento, cada objeto se compara con lo que llevas. Cuando cambies de e
 
 1. En la pestaña «Builds», pulsa «Add file» para añadir un archivo `.build`.
 2. Pulsa su estrella para marcarla como objetivo.
-3. Pulsa «Plan» para ver los pasos, o usa el atajo «Show or hide the plan» para tenerlos sobre el juego.
+3. Si quieres adaptarla, pulsa «Customise» y cambia su equipo, pasivas o gemas.
+4. Pulsa «Plan» para ver los pasos, o usa el atajo «Show or hide the plan» para tenerlos sobre el juego.
 
 ## Si algo no funciona
 
@@ -117,7 +119,9 @@ La app está diseñada para respetar las normas de GGG, pero no hay garantía: G
 
 `./scripts/test` pasa el verificador de cumplimiento y los tests. Lee antes [docs/COMPLIANCE.md](docs/COMPLIANCE.md): no se aceptan cambios que lean la memoria, el tráfico o los archivos del juego, ni que automaticen acciones.
 
-Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py`.
+Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py`; para el arte del árbol, las de `scripts/build_art.py`.
+
+Los iconos y las texturas propios los dibuja `scripts/build_look.py`. Este último y `build_art.py` necesitan Pillow, y `build_look.py` también numpy; la app no los usa.
 
 ## Licencia
 

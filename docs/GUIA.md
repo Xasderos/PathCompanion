@@ -8,7 +8,9 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
 - [Tiers y calidad](#tiers-y-calidad)
 - [Precios](#precios) y [búsqueda en trade](#buscar-en-trade)
 - [Importar tu personaje](#importar-tu-personaje)
+  - [La pestaña «Character»](#la-pestaña-character)
 - [Builds del planificador](#builds-del-planificador)
+  - [Personalizar una build](#personalizar-una-build)
   - [Planificar el camino](#planificar-el-camino)
   - [Fabricar una pieza en vez de comprarla](#fabricar-una-pieza-en-vez-de-comprarla)
   - [Ver el plan sobre el juego](#ver-el-plan-sobre-el-juego)
@@ -28,7 +30,7 @@ De un vistazo, el panel muestra:
 
 El panel acepta clics: pulsa un modificador para marcarlo y arrastra los extremos de su barra para elegir los valores que buscas (en la ventana también con las flechas, y con Mayús para el máximo). Los iconos de la cabecera lo abren en la ventana o lo cierran. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Desde él también puedes guardar el objeto en tu equipo. Los clics fuera del panel van al juego.
 
-Los colores son propios, con un aire a Path of Exile. En «Settings» puedes usar los del sistema, y cambiar la posición del panel, su cierre y los valores de búsqueda.
+Los colores son propios, con un aire a Path of Exile. En «Settings» puedes usar los del sistema, desactivar las animaciones («Animations») y cambiar la posición del panel, su cierre y los valores de búsqueda.
 
 ## Tiers y calidad
 
@@ -76,15 +78,49 @@ Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda
 
 Las mismas acciones están disponibles en la terminal: `./pathcompanion help`.
 
+### La pestaña «Character»
+
+Muestra tu personaje activo. Si has importado varios, cámbialo pulsando su nombre.
+
+- **Equipment:** tu equipo colocado como en el inventario del juego, con los conjuntos de armas en «I» y «II». Pasa el ratón por una pieza para ver sus modificadores o púlsala para abrir sus detalles. «DPS?» indica que falta el daño de esa arma. Al lado están tus resistencias, estimadas, y la vida y las defensas que suman las piezas.
+- **Passives:** tu árbol. Arrastra para moverlo y usa la rueda para acercarlo.
+- **Gems:** tus habilidades con sus gemas de asistencia.
+
+Esta pestaña solo muestra lo que importas de Path of Building. Para probar cambios, personaliza una build.
+
 ## Builds del planificador
 
 La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de PoE2. Si el juego está instalado con Steam, la app encuentra sola la carpeta `BuildPlanner` (en `Documents/My Games/Path of Exile 2`, dentro del prefijo de Proton) y la crea si no existe. En «Settings» puedes usar otra.
 
 - **Add file** copia a esa carpeta un `.build` descargado; **New** crea una build vacía.
-- Los botones de cada build la duplican, la renombran (también el archivo) o la mueven a la papelera.
-- Al pulsar una build puedes cambiar sus datos, pasivas, habilidades, gemas de asistencia y equipo: niveles, notas y elementos. El archivo solo cambia al pulsar «Save».
+- Al pulsar una build, o su botón «Customise», se abre el [editor visual](#personalizar-una-build).
+- El menú de tres puntos la duplica, la renombra (también el archivo) o la mueve a la papelera. Con «Edit names, notes and levels» cambias los datos del archivo uno a uno, incluidos los niveles y las notas de cada elemento.
 
-Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas. La app no convierte builds de Path of Building.
+En ese último editor, las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas. La app no convierte builds de Path of Building.
+
+### Personalizar una build
+
+«Customise» sirve para adaptar una build antes de planificar el camino hacia ella. Tiene tres pestañas:
+
+- **Gear:** pulsa un hueco para elegir una base o un único, o para poner lo que llevas con «Use what you wear». En las piezas raras puedes añadir y quitar prefijos y sufijos, y mover la barra de cada uno para elegir su tier y su valor. Solo se ofrecen los que pueden salir en esa base. Debajo se resume lo que costaría fabricarla.
+- **Passives:** pulsa una pasiva para añadirla con el camino que le falte, o para quitarla con las que dependan de ella. Puedes buscarlas por nombre o efecto, cambiar la clase y la ascendencia, y elegir si las nuevas son comunes («Shared») o de un conjunto de armas. Arriba a la derecha se cuentan los puntos. Si alguna queda sin conectar, puedes quitarla o dejar que el plan busque cómo unirla.
+- **Gems:** añade, cambia o quita habilidades y sus gemas de asistencia, hasta cinco por habilidad.
+
+El archivo no cambia hasta que guardas. Ctrl+Z deshace el último cambio.
+
+- **Save** guarda los cambios en la misma build.
+- **Save as a copy** conserva la original y crea otra, con «(custom)» en el nombre.
+- **Save and plan** guarda y abre el plan.
+
+La línea de abajo avisa si te pasas de puntos o si las piezas de las dos manos no parecen compatibles. Son avisos: puedes guardar igualmente.
+
+Límites:
+
+- No ofrece los modificadores híbridos, que ocupan varias líneas.
+- No comprueba si una gema de asistencia es compatible con la habilidad.
+- No incluye metagemas, porque el formato no las admite.
+- Edita lo que la build lleva al final. Las piezas anteriores, para subir de nivel, se conservan sin cambios.
+- Las líneas en rojo de «Other lines» no pueden salir al azar en esa base, o no les queda sitio. Pueden ser implícitos o venir de esencias o de la profanación.
 
 ### Planificar el camino
 
