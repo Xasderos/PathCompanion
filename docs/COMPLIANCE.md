@@ -75,7 +75,7 @@ Fuente oficial: sección «Build Planner» de los [Developer Docs](https://www.p
 
 - Son archivos «that can be created manually or by tools», y el planificador está «designed for players to import builds from third-party sources».
 - «All *.build files should be added here», en `Documents/My Games/Path of Exile 2/BuildPlanner`. El juego detecta los cambios por sí solo.
-- El formato es JSON, versión 1 (experimental): puede cambiar. No admite metagemas.
+- El formato es JSON, versión 1 (experimental): puede cambiar. No admite metagemas: la app las apunta como texto en `description`, nunca en `skills`.
 
 Condiciones:
 

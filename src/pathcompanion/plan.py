@@ -5,10 +5,11 @@ from pathcompanion.affixes import template
 from pathcompanion.attributes import ATTRIBUTES, Outfit, State, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
+from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, Budget, Move, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
-    CAMPAIGN_END, ELEMENTS, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
+    CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
     penalty, search_for, settle, slot_base, stand_in)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
@@ -139,6 +140,7 @@ class _Planner:
         self.wanted_ascendancy = self.tree.find_ascendancy(wanted) if isinstance(wanted, str) else ""
         self.texts = {}  # pasiva -> nota del autor
         self.targets = {}
+        self.metas = read_metas(data)
         self.returned_ascendancy = set()
 
     def plan(self):
@@ -400,6 +402,7 @@ class _Planner:
         worn = {slot: self._worn(slot, item) for slot, item in self.me.equipment.items()}
         # Las gemas que la build no usa se retiran: no obligan a nada.
         wanted = {gem_name(e["id"]) for e in self.data.get("skills", [])}
+        wanted |= {gem_name(e["id"]) for meta in self.metas for e in (meta, *meta.get("support_skills", []))} if wanted else set()
         skills = [s for s in self.me.skills if not wanted or gem_name(s.gem) in wanted]
         return Outfit(self.me.class_name, self.ascendancy, states, self.me.attributes, worn, skills)
 
@@ -656,7 +659,7 @@ class _Planner:
         """([(nivel, paso)], [pasos con las gemas de linaje], [paso con lo que la build no usa])"""
         mine = [(gem_name(s.gem), [gem_name(g) for g in s.supports]) for s in self.me.skills]
         steps, rare, used, have = [], [], set(), 0
-        wanted = wanted_entries(self.data.get("skills", []), self.me.level)
+        wanted = wanted_entries([*self.data.get("skills", []), *self.metas], self.me.level)
         for item in wanted:
             gem_id = item.entry["id"]
             name, gem = gem_name(gem_id), find_gem(gem_id)
@@ -677,11 +680,15 @@ class _Planner:
                 supports[position] = title, " · ".join(filter(None, (supports[position][1], note))), supports[position][2]
             same = [(sum(g in names for g in gems), gems) for n, gems in mine if n == name]
             used.add(name)
+            # En una metagema también se engarzan habilidades, que el personaje tiene aparte.
+            inside = {gem_name(e["id"]) for e in item.entry.get("support_skills", []) if any(item.entry is meta for meta in self.metas)
+                      and (found := find_gem(e["id"])) and found.kind not in ("s", "l")}
+            used |= inside
             have += bool(same)
             level = max(item.start, gem.level if gem else 0)
             detail = " · ".join(filter(None, (item.until, plain_text(item.entry).partition("\n")[0])))
             key = f"skill:{name}:{','.join(names)}"
-            gems = max(same)[1] if same else []
+            gems = [*max(same)[1], *(n for n, _ in mine if n in inside)] if same else []
             for title, easier in hard.items():
                 if title not in gems:
                     rare.append(Step(f"lineage:{name}:{title}", f"{name}: get {title}",
@@ -708,7 +715,7 @@ class _Planner:
         if not extra:
             return steps, rare, []
         return steps, rare, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
-                            "The .build format does not support meta gems: check before removing one.", [(n, "") for n in extra])]
+                            "The .build format does not support meta gems. If the build uses one, add it under “Customise” so that the plan knows.", [(n, "") for n in extra])]
 
     # Equipo
 
@@ -731,7 +738,7 @@ class _Planner:
             wants = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
             stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
             owned_already = bool(unique.casefold() in names if unique else titled)
-            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", wants, owned_already))
+            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), owned_already))
             if owned_already:
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
@@ -746,7 +753,7 @@ class _Planner:
                 item_level = max((needed_tier(*base, row) for row in wants), default=0)
                 level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
                 usable = [settle(row) for row in wants if needed_tier(*base, row)]
-                search = search_for(*base, usable) if usable else None
+                search = search_for(*base, add_up(usable)) if usable else None
                 recipe = self._craft(*base, [settle(row) for row in wants], bool(stated))
             step = Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (
                 wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
@@ -783,12 +790,10 @@ class _Planner:
     @staticmethod
     def _compare(rows, current):
         """Lo que pide la build y, si la pieza actual ya tiene ese modificador, su valor."""
-        mine = {template(line): line for m in current.modifiers for line in m.lines} if current else {}
-        found = []
-        for row in rows:
-            line = mine.get(template(row))
-            found.append((row, f"Now: {line}" if line else ""))
-        return found
+        mine = {}  # un híbrido y uno simple pueden dar lo mismo en dos líneas
+        for line in (line for m in current.modifiers for line in m.lines) if current else ():
+            mine.setdefault(template(line), []).append(line)
+        return [(row, f"Now: {' and '.join(mine[template(row)])}" if template(row) in mine else "") for row in rows]
 
 
 def _listed(lacking):
@@ -886,7 +891,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
                     found.append({"id": easier.id, "level_interval": [max(1, support.start), lineage - 1], "additional_text": f"Until you get {gem.name}"})
         return found
 
-    result = {"name": f"{data['name']} · plan", "description": "\n".join(("Plan created by PathCompanion.", *summary)),
+    result = {"name": f"{data['name']} · plan", "description": "\n".join(("Plan created by PathCompanion.", *summary, *meta_lines(read_metas(data)))),
               "passives": sorted(passives, key=lambda p: p["id"])}
     if plan.ascendancy:
         result["ascendancy"] = plan.ascendancy

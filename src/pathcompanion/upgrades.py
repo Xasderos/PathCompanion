@@ -37,6 +37,21 @@ def settle(line):
     return _RANGE.sub(lambda m: f"{(float(m[1]) + float(m[2])) / 2:.0f}", plain_line(line))
 
 
+def add_up(lines):
+    """Une las líneas que dan lo mismo, como la vida de un modificador simple y la de uno híbrido: en trade y en el objeto cuentan juntas."""
+    groups = {}
+    for line in lines:
+        groups.setdefault(template(line), []).append(line)
+    found = []
+    for same in groups.values():
+        numbers = [values(settle(line)) for line in same]
+        if len(same) > 1 and all(len(n) == 1 for n in numbers):
+            total = sum(n[0][1] for n in numbers)
+            same = [re.sub(r"-?\d+(\.\d+)?", f"{total:g}", settle(same[0]), count=1)]
+        found += same
+    return found
+
+
 def line_resistances(lines):
     total = dict.fromkeys((*ELEMENTS, "Chaos"), 0)
     for line in lines:

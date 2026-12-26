@@ -1,4 +1,4 @@
-"""Genera assets/tree.tsv, gems.tsv, gear.tsv, runes.tsv y damage.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
+"""Genera assets/tree.tsv, gems.tsv, supports.tsv, gear.tsv, runes.tsv y damage.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
 
 Uso: python3 -I scripts/build_tree.py <carpeta>, con estos archivos en la carpeta:
   data.json              exportación oficial del árbol: https://github.com/grindinggear/poe2-skilltree-export
@@ -77,6 +77,39 @@ def build_gems(folder):
         other = key.rsplit("/", 1)[-1]
         rows.setdefault(other, (other, *details, ""))
     return sorted(rows.values())
+
+
+def build_supports(folder):
+    """Con qué habilidades sirve cada gema de asistencia. Filas:
+
+    A, gema, tipos de una de sus habilidades, tipos de sus esbirros
+    S, gema de asistencia o metagema, tipos que exige, que excluye y que añade, y 1 si no mira los de los esbirros
+    =, otro nombre de una gema, el del juego
+    Lo que se exige y se excluye son expresiones en notación polaca inversa, con AND, OR y NOT.
+    """
+    effects = {}
+    for file in sorted((folder / "Skills").glob("*.lua")):
+        effects.update(re.findall(r'\nskills\["(\w+)"\] = \{\n(.*?)\n\}', file.read_text("utf-8"), re.S))
+
+    def types(body, field):
+        found = re.search(rf"\n\t{field} = \{{(.*?)\}}", f"\n{body}")
+        return re.findall(r"SkillType\.(\w+)", found[1]) if found else []
+
+    used = {t for body in effects.values() if "\tsupport = true" in body for field in ("requireSkillTypes", "excludeSkillTypes") for t in types(body, field)}
+    rows = {}
+    for key, body in re.findall(r'\n\t\["([^"]+)"\] = \{\n(.*?)\n\t\}', (folder / "Gems.lua").read_text("utf-8"), re.S):
+        fields = dict(re.findall(r'\t(\w+) = "([^"]*)"', body))
+        game, other = fields["gameId"].rsplit("/", 1)[-1], key.rsplit("/", 1)[-1]
+        if other != game:
+            rows["=", other, game] = None
+        for name in (fields[k] for k in fields if k.startswith(("grantedEffectId", "additionalGrantedEffectId"))):
+            effect = effects.get(name, "")
+            if "\tsupport = true" in effect:
+                rows["S", game, *(",".join(types(effect, f"{kind}SkillTypes")) for kind in ("require", "exclude")),
+                     ",".join(t for t in types(effect, "addSkillTypes") if t in used), int("ignoreMinionTypes = true" in effect)] = None
+            elif effect and "cannotBeSupported = true" not in effect and "\tsupport = true" not in body:
+                rows["A", game, *(",".join(t for t in types(effect, field) if t in used) for field in ("skillTypes", "minionSkillTypes"))] = None
+    return sorted(rows)
 
 
 def build_respec(folder):
@@ -217,6 +250,7 @@ def level_rows(text):
 if __name__ == "__main__":
     source, assets = Path(sys.argv[1]), Path(__file__).resolve().parents[1] / "assets"
     for name, rows in (("tree.tsv", build_tree(json.loads((source / "data.json").read_text("utf-8"))) + build_respec(source)),
-                       ("gems.tsv", build_gems(source)), ("gear.tsv", build_gear(source)), ("runes.tsv", build_runes(source)), ("damage.tsv", build_damage(source))):
+                       ("gems.tsv", build_gems(source)), ("supports.tsv", build_supports(source)),
+                       ("gear.tsv", build_gear(source)), ("runes.tsv", build_runes(source)), ("damage.tsv", build_damage(source))):
         (assets / name).write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), "utf-8")
         print(f"{name}: {len(rows)} filas, {(assets / name).stat().st_size // 1024} KB")
