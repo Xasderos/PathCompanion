@@ -16,7 +16,7 @@ from gi.repository import GLib, Gtk
 
 from pathcompanion.affixes import Ladder, base_name, is_explicit, load_data, ranked, template, values
 from pathcompanion.equipment import ONE_HAND, TWO_HAND
-from pathcompanion.item import Modifier, plain_line
+from pathcompanion.item import Item, Modifier, plain_line
 
 SITE = "https://pathofexile2.com/trade/search/poe2/"
 STATUSES = ["securable", "available", "any"]
@@ -74,6 +74,22 @@ class Entry:
     @property
     def searchable(self):
         return any(f.ids for f in self.filters)
+
+
+@dataclass
+class Search:
+    """Lo que se va a buscar, que el usuario ajusta antes de abrir el navegador."""
+    item: Item
+    entries: list[Entry]
+    exact_base: bool = False  # solo esa base, en vez de cualquiera de su clase
+
+    @property
+    def base(self):
+        """La base que se puede exigir, o "" si no hay elección: los únicos se buscan por nombre y lo que no es equipo, ya por su base."""
+        if self.item.rarity == "Unique" or self.item.item_class not in _CATEGORIES:
+            return ""
+        name = base_name(self.item)
+        return name if name in load_data()["bases"].get(self.item.item_class, {}) else ""
 
 
 @functools.cache
@@ -175,6 +191,15 @@ def prepare(item, settings):
     return entries
 
 
+def sample(item, settings):
+    """Search de un objeto de muestra del plan: todo lo que pide la build o, si es un único, solo su nombre."""
+    entries = prepare(item, settings)
+    unique = item.rarity == "Unique"
+    for entry in entries:
+        entry.active = entry.searchable and not unique
+    return Search(item, [e for e in entries if e.searchable] if unique else entries)
+
+
 def can_search(item, entries):
     return item.rarity == "Unique" or bool(entries) and item.rarity != "Currency"
 
@@ -188,7 +213,8 @@ def _limits(found):
     return {k: int(v) if v == int(v) else round(v, 2) for k, v in (("min", low), ("max", high)) if v is not None}
 
 
-def build_query(item, entries, status="available"):
+def build_query(item, entries, status="available", base=""):
+    """«base» limita la búsqueda a esa base; sin ella, vale cualquiera de la clase del objeto."""
     together = {}
     for found in (f for e in entries if e.active for f in e.filters if f.ids):
         together.setdefault((tuple(found.ids), found.negated), []).append(found)
@@ -208,6 +234,8 @@ def build_query(item, entries, status="available"):
         query["filters"] = {"type_filters": {"filters": {"rarity": {"option": "unique"}}}}
     elif category:
         query["filters"] = {"type_filters": {"filters": {"category": {"option": category}, "rarity": {"option": "nonunique"}}}}
+        if base:
+            query["type"] = base
     elif base := base_name(item):
         query["type"] = base
     return query

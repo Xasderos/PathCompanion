@@ -9,7 +9,7 @@ from pathcompanion.item import plain_line
 from pathcompanion.market import Quote
 from pathcompanion.pictures import paint
 from pathcompanion.rangebar import RangeBar
-from pathcompanion.trade import STATUSES, Filter, build_link, build_query, open_link
+from pathcompanion.trade import STATUSES, Filter, build_link, build_query, open_link, sample
 
 KINDS = {"implicit": "Implicit", "rune": "Rune", "enchant": "Enchantment"}
 FLAGS = {"Corrupted": "Corrupted", "Mirrored": "Mirrored", "Unidentified": "Unidentified",
@@ -129,8 +129,8 @@ def roll_bar(modifier, align):
     return bar_row(bar, Gtk.Label(label=roll_ranges(modifier.lines), xalign=1, css_classes=["dim", "number"]), align)
 
 
-def modifier_row(modifier, ladder, entry, show_kind, captions, sides):
-    """Con entry, se marca para buscarlo y su barra ajusta el rango. Los dos últimos alinean las columnas entre filas."""
+def modifier_row(modifier, ladder, entry, show_kind, captions, sides, mark="This item"):
+    """Con entry, se marca para buscarlo y su barra ajusta el rango. «captions» y «sides» alinean las columnas entre filas; «mark» es de quién es el valor señalado."""
     line = Gtk.Box(spacing=8, css_classes=["modifier"])
     texts = column(0)
     texts.set_hexpand(True)
@@ -162,7 +162,7 @@ def modifier_row(modifier, ladder, entry, show_kind, captions, sides):
 
         bar = RangeBar(found, lambda: entry.active, changed)
         bar.set_tooltip_text("\n".join(filter(None, [
-            f"▼ This item: {number(found.value)}" + (" on average" if is_average(found) else "") + f". {describe_roll(modifier)}",
+            f"▼ {mark}: {number(found.value)}" + (" on average" if is_average(found) else "") + f". {describe_roll(modifier)}",
             "The marks below are the tiers." if found.steps else "",
             "Drag the ends to choose which values to search for."])))
         refreshers.append(refresh)
@@ -203,7 +203,57 @@ def modifier_row(modifier, ladder, entry, show_kind, captions, sides):
     return line
 
 
-def trade_button(market, item, entries, settings):
+def base_choice(search):
+    """Botones para buscar cualquier base de la clase del objeto o solo la suya, o None si no hay elección."""
+    if not search.base:
+        return None
+    box, group = Gtk.Box(spacing=8), Gtk.Box(css_classes=["linked"])
+    box.append(Gtk.Label(label="Base", css_classes=["dim"]))
+    whole = Gtk.ToggleButton(label=f"Any ({search.item.item_class})", active=not search.exact_base)
+    exact = Gtk.ToggleButton(label=search.base, group=whole, active=search.exact_base)
+    exact.connect("toggled", lambda button: setattr(search, "exact_base", button.get_active()))
+    group.append(whole)
+    group.append(exact)
+    box.append(group)
+    return box
+
+
+def sample_search(market, item, settings, state, resized=lambda: None):
+    """Botón de un paso del plan que despliega lo que se va a buscar, para ajustarlo antes de abrir el navegador.
+
+    «state» es un diccionario que conserva lo ajustado aunque se vuelva a dibujar el paso.
+    """
+    if state.get("item") != item:
+        state.update(item=item, search=sample(item, settings), open=False)
+    search = state["search"]
+    box, options = column(6), column(6)
+    if item.rarity == "Unique":
+        options.append(label(f"Unique: {item.name}", "rarity-unique"))
+    elif choice := base_choice(search):
+        options.append(choice)
+    if search.entries:
+        options.append(label("The name is enough. Tick a modifier to ask for a better roll." if item.rarity == "Unique" else
+                             "Tick what to search for and drag the bar. ▼ is what the plan asks for.", "dim"))
+    aligned = [Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL) for _ in range(2)]
+    for entry in search.entries:
+        options.append(modifier_row(entry.modifier, entry.ladder, entry, False, *aligned, "In the plan"))
+    options.append(trade_button(market, search, settings, "Open in browser"))
+    options.set_visible(state["open"])
+    button = Gtk.ToggleButton(label="Search on trade", active=state["open"], halign=Gtk.Align.START,
+                              tooltip_text="Choose the base, modifiers and ranges before opening the official site")
+
+    def toggled(_):
+        state["open"] = button.get_active()
+        options.set_visible(state["open"])
+        resized()
+
+    button.connect("toggled", toggled)
+    box.append(button)
+    box.append(options)
+    return box
+
+
+def trade_button(market, search, settings, text="Search on trade"):
     """Botón que abre la búsqueda en el navegador, y debajo el motivo si no se puede."""
     box = column(4)
     problem = label("", "worse")
@@ -215,10 +265,10 @@ def trade_button(market, item, entries, settings):
 
     def clicked(_):
         problem.set_visible(False)
-        query = build_query(item, entries, STATUSES[settings["trade_status"]])
+        query = build_query(search.item, search.entries, STATUSES[settings["trade_status"]], search.base if search.exact_base else "")
         market.trade_league(lambda league: open_link(build_link(query, league), None, failed), failed)
 
-    button = Gtk.Button(label="Search on trade", css_classes=["suggested-action"],
+    button = Gtk.Button(label=text, css_classes=["suggested-action"],
                         tooltip_text="Opens the official site in your browser with what you ticked")
     button.connect("clicked", clicked)
     box.append(button)
@@ -414,8 +464,8 @@ def _show_verdicts(box, found):
         box.append(line)
 
 
-def item_view(item, equipped=None, warning="", entries=None, price=None, trade=None, actions=None, verdict=None):
-    """entries son los modificadores preparados para buscar; sin ellos, solo se muestran."""
+def item_view(item, equipped=None, warning="", search=None, price=None, trade=None, actions=None, verdict=None):
+    """search es la búsqueda que se puede ajustar; sin ella, los modificadores solo se muestran."""
     panel = column(0, "panel")
     panel.append(header(item))
     box = column(6, "body")
@@ -443,7 +493,7 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
         def show_kind(modifier):  # en un único, casi todos lo son
             return item.rarity != "Unique" or not is_explicit(modifier)
 
-        if entries is None:
+        if search is None:
             pool = find_pool(item)
             for modifier in item.modifiers:
                 box.append(modifier_row(modifier, find_ladder(modifier, pool, item.level), None, show_kind(modifier), *aligned))
@@ -452,8 +502,10 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
                 box.append(label("This text has no tiers or ranges. Try copying it with Ctrl+Alt+C.", "dim"))
             else:
                 box.append(label("Tick what to search for and drag the bar. ▼ is this item.", "dim"))
-            for entry in entries:
+            for entry in search.entries:
                 box.append(modifier_row(entry.modifier, entry.ladder, entry, show_kind(entry.modifier), *aligned))
+    if trade and (choice := base_choice(search)):
+        box.append(choice)
     if trade or actions:
         footer = Gtk.Box(spacing=8, margin_top=4)
         if trade:

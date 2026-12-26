@@ -8,11 +8,12 @@ WIDTH = 44
 
 
 class PlanPanel(Gtk.Box):
-    """«load» devuelve un goal.Found o lanza ValueError con el motivo; «check» guarda la marca de un paso; «price» busca lo que cuesta una receta (goal.price_recipe); «resized» avisa de que cambia el alto."""
+    """«load» devuelve un goal.Found o lanza ValueError con el motivo; «check» guarda la marca de un paso; «price» busca lo que cuesta una receta (goal.price_recipe); «trade» crea el buscador en trade (itemview.sample_search); «resized» avisa de que cambia el alto."""
 
-    def __init__(self, load, check, price, resized):
+    def __init__(self, load, check, price, trade, resized):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["plan-panel"], width_request=380)
-        self._load, self._check, self._price, self._resized = load, check, price, resized
+        self._load, self._check, self._price, self._trade, self._resized = load, check, price, trade, resized
+        self._searches = {}  # paso -> lo ajustado en su búsqueda
         self._phase = None  # la que se ve
         self._open = {}  # paso -> si se ven sus detalles, cuando el usuario lo ha cambiado
         self._shown = None
@@ -126,6 +127,8 @@ class PlanPanel(Gtk.Box):
 
             more.connect("clicked", toggle)
             line.append(more)
+        if step.search and not done:  # a la vista aunque los detalles estén plegados
+            texts.append(self._trade(step.search, self._searches.setdefault(step.key, {})))
         return line
 
     def _recipe(self, step):

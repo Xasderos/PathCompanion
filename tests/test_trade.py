@@ -5,7 +5,8 @@ import unittest
 
 from pathcompanion.item import Modifier, parse_item
 from pathcompanion.settings import DEFAULTS
-from pathcompanion.trade import SITE, build_link, build_query, can_search, make_filter, open_link, prepare
+from pathcompanion.trade import SITE, build_link, build_query, can_search, make_filter, open_link, prepare, sample
+from pathcompanion.upgrades import sample_unique, search_for
 from test_affixes import REAL_BOW
 from test_item import BOW, RING
 
@@ -105,6 +106,21 @@ class TradeTest(unittest.TestCase):
         query = build_query(item, [])
         self.assertEqual((query.get("name"), query["type"]), (None, "Silk Robe"))
         self.assertEqual(query["filters"]["type_filters"]["filters"], {"rarity": {"option": "unique"}})
+
+    def test_can_ask_for_the_exact_base(self):
+        ring = search_for("Rings", "Iron Ring", ["+40 to maximum Life"])
+        found = sample(ring, DEFAULTS)
+        self.assertEqual((found.base, found.exact_base, [e.active for e in found.entries]), ("Iron Ring", False, [True]))
+        self.assertNotIn("type", build_query(ring, found.entries))
+        query = build_query(ring, found.entries, base=found.base)
+        self.assertEqual((query["type"], query["filters"]["type_filters"]["filters"]["category"]), ("Iron Ring", {"option": "accessory.ring"}))
+
+    def test_sample_unique_is_searched_by_name_and_its_rolls_can_be_adjusted(self):
+        item = sample_unique("Choir of the Storm", "Amulets", "Lapis Amulet", ["+(50-100)% to Lightning Resistance", "Something nobody can search"])
+        found = sample(item, DEFAULTS)
+        roll, = found.entries
+        self.assertEqual((found.base, roll.active, build_query(item, found.entries)["stats"][0]["filters"]), ("", False, []))
+        self.assertEqual((roll.filters[0].minimum, roll.filters[0].low, roll.filters[0].high, roll.filters[0].adjustable), (50, 50, 100, True))
 
     def test_link_contains_the_query(self):
         query = build_query(parse_item(REAL_BOW), prepare(parse_item(REAL_BOW), DEFAULTS))

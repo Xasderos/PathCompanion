@@ -103,7 +103,7 @@ El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar
 
 ## Enlace a la web de trade
 
-Aprobado por el usuario el 2026-12-25, **conociendo las dudas de abajo**. Al pulsar «Buscar en trade», `trade.py` abre el navegador del usuario en la web oficial con la búsqueda puesta en la dirección.
+Aprobado por el usuario el 2026-12-25, **conociendo las dudas de abajo**. Al pulsar «Search on trade» (en los pasos del plan, «Open in browser», tras ajustar la búsqueda), `trade.py` abre el navegador del usuario en la web oficial con la búsqueda puesta en la dirección.
 
 Fuente oficial: [notas del parche 3.29.3b](https://www.pathofexile.com/forum/view-thread/4001117) (Kieren_GGG, 2026-09-04): las URL de búsqueda «encode the entire search» y «you can share URLs without actually performing the search».
 

@@ -11,13 +11,13 @@ from pathcompanion.goal import price_recipe
 from pathcompanion.goalview import GoalEditor
 from pathcompanion.importview import ImportDialog, paste_box
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button, verdict_view
+from pathcompanion.itemview import item_view, price_view, sample_search, save_buttons, trade_button, verdict_view
 from pathcompanion.plan import plan_build
 from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
-from pathcompanion.trade import can_search, prepare
+from pathcompanion.trade import Search, can_search, prepare
 
 ACTION_HELP = {
     "inspect": "After you copy an item in game with Ctrl+C, compares it with your gear, shows its tiers and prepares the trade search.",
@@ -316,12 +316,12 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self._result)
         return Gtk.ScrolledWindow(child=Adw.Clamp(child=box, maximum_size=560), hscrollbar_policy=Gtk.PolicyType.NEVER)
 
-    def show_item(self, text, entries):
+    def show_item(self, text, search):
         """Continúa aquí con el objeto del panel y lo que se haya marcado y ajustado en él."""
         self._stack.set_visible_child_name("inspect")
-        self._inspect(text, entries)
+        self._inspect(text, search)
 
-    def _inspect(self, text, entries=None):
+    def _inspect(self, text, search=None):
         if not text.strip():
             return
         item = parse_item(text)
@@ -337,11 +337,11 @@ class MainWindow(Adw.ApplicationWindow):
 
         equipped, warning, active, settings = self._database(load)
         app = self.get_application()
-        entries = prepare(item, settings) if entries is None else entries
+        search = search or Search(item, prepare(item, settings))
         buttons = save_buttons(equipment.possible_slots(item.item_class) if active else (),
                                lambda slot: self.toast(app.equip(item, text, slot)))
-        trade = trade_button(app.market, item, entries, settings) if can_search(item, entries) else None
-        self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons,
+        trade = trade_button(app.market, search, settings) if can_search(item, search.entries) else None
+        self._result.set_child(item_view(item, equipped, warning, search, price_view(app.market, item), trade, buttons,
                                          verdict_view(lambda: app.judge(item)) if app.can_judge(item) else None))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
@@ -413,12 +413,8 @@ class MainWindow(Adw.ApplicationWindow):
         def export():
             return self._builds_page.add_data(self._plan_data(shown[0]))
 
-        def trade(item):
-            settings = self._database(load_settings)
-            entries = prepare(item, settings)
-            for entry in entries:
-                entry.active = entry.searchable
-            return trade_button(self.get_application().market, item, entries, settings)
+        def trade(item, state):
+            return sample_search(app.market, item, self._database(load_settings), state)
 
         def save(quests, size, direct):
             def store(db):
