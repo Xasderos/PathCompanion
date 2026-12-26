@@ -94,6 +94,15 @@ Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/It
 
 «Plan», junto a cada build, compara con ella tu personaje activo y ordena por fases lo que falta:
 
+La prioridad máxima es que **puedas llevar siempre tu equipo**. En cada fase el plan comprueba que cumples la fuerza, destreza e inteligencia de tus piezas y gemas y, si llevas dos armas a dos manos, que conservas la pasiva que lo permite. Para lograrlo:
+
+- Conserva pasivas tuyas que la build no usa mientras tu equipo las necesite, aunque eso deje fuera otras de la build. Una nota indica cuáles.
+- En las pasivas de atributo indica cuál elegir («Choose Strength: your gear needs it»), también en el `.build`.
+- No propone runas, piezas intermedias ni cambios de resistencias que te impidan llevar el resto.
+- Si aun así falta algo, el paso empieza por «First get +N Strength»: consíguelo antes de hacer el cambio.
+
+Las fases son:
+
 1. **Resistencias elementales**, si no llegan al objetivo: recompensas de misiones pendientes, runas y, si no basta, qué piezas cambiar y qué buscar en ellas.
 2. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
 3. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
@@ -125,6 +134,7 @@ Límites:
 - Los pasos para cambiar de ascendencia, los actos de las recompensas de resistencia y que una runa se pueda sustituir proceden de guías de la comunidad, no de GGG.
 - Las resistencias son aproximadas: suman equipo, joyas, pasivas y misiones con el primer conjunto de armas, y restan la penalización de la campaña según tu nivel. No cuentan auras ni efectos condicionales. Hasta el nivel 65 el objetivo es menor, con una escala propia de la app.
 - La dificultad se mide por el nivel de objeto y el tier, no por el precio: un único de nivel bajo puede ser caro.
+- Los requisitos de atributos siguen las reglas de Path of Building. No cuentan efectos condicionales ni joyas con radio. Lo que según ese cálculo ya no cumples al empezar no se exige, y el nivel que tendrán las gemas nuevas de la build tampoco se comprueba.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni otras defensas, ni sabe qué piezas son mejores.
 - El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. El plan sí cuenta el tercer conjunto si aparece en la build, pero «Save .build» lo omite. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 

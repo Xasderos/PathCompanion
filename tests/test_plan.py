@@ -2,15 +2,16 @@ import json
 import unittest
 
 from pathcompanion import equipment
+from pathcompanion.attributes import Outfit, State, gem_needs, wear
 from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
-from pathcompanion.passives import Budget, connected, find_gem, gear_level, load_tree, plan_route, points_at
+from pathcompanion.passives import Budget, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
 from pathcompanion.plan import make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.trade import can_search, prepare
-from pathcompanion.upgrades import character_resistances, goal_at, line_resistances, penalty
+from pathcompanion.upgrades import character_resistances, goal_at, item_lines, line_resistances, penalty, slot_base
 from test_equipment import XML
 
 GEMS = "Metadata/Items/Gems/"
@@ -136,6 +137,17 @@ class RouteTest(unittest.TestCase):
         route, taken = self.check("Ranger", 90, {}, target)
         self.assertEqual(len(taken), points_at(100))
         self.assertEqual(len(route.left), 200 - 123)
+
+
+class LinkTest(unittest.TestCase):
+    def test_weapon_set_passives_do_not_block_the_way(self):
+        """Si la única entrada a una zona es de un conjunto de armas, pasa a ser común."""
+        start = TREE.starts["Ranger"]
+        target = grow(start, 60, 1)
+        gate = next(n for n in target if len(connected(TREE, start, {k: 0 for k in target if k != n})) < 50)
+        target[gate] = 1
+        goal = target | link_target(TREE, start, target, {})
+        self.assertEqual(len(connected(TREE, start, goal)), len(goal))
 
 
 class PlanTest(unittest.TestCase):
@@ -367,6 +379,7 @@ class PriorityTest(unittest.TestCase):
 
     def test_stand_in_until_the_unique(self):
         self.me.level = 40
+        self.me.equipment["Amulet"] = Item("", "Rare", "Old Beads", "Jade Amulet", modifiers=[Modifier("", lines=["+90 to Intelligence"])])
         data = build(self.passives, inventory_slots=[{"inventory_id": "BodyArmour1", "unique_name": "Temporalis"}])
         plan = make_plan(self.me, data, stand_ins=True)
         easy, final = steps(plan)
@@ -386,9 +399,96 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual(ring.lines[0][0], "You would lose 12% Fire, 12% Cold, 12% Lightning Resistance")
 
 
+class WearableTest(unittest.TestCase):
+    """El personaje tiene que poder llevar siempre su equipo, con cualquier cambio del plan."""
+
+    def setUp(self):
+        self.start = TREE.starts["Duelist"]
+        self.blood = next(n for n, i in TREE.nodes.items() if "wield Two-Handed" in i.stats)
+        links = link_target(TREE, self.start, {self.blood: 0}, {})
+        self.current = links | {self.blood: 0}
+        self.current |= dict.fromkeys([n for n in grow(self.start, 90) if n not in self.current][:93 - len(self.current)], 0)
+        self.open = [n for n in self.current if "a" in TREE.nodes[n].flags]
+        self.target = grow(self.start, 93, 3)
+
+    def person(self, **equipment):
+        return Build("Duelist", "", 70, {k.replace("_", " "): v for k, v in equipment.items()}, self.current, [],
+                     dict.fromkeys(self.open, "Strength"))
+
+    def rare(self, base, *lines):
+        return Item("", "Rare", f"Old {base}", base, modifiers=[Modifier("", lines=list(lines))])
+
+    def lack(self, me, plan):
+        """Lo que falta en cada estado del árbol, con lo que el plan pide conseguir fuera."""
+        found = []
+        trees = [plan.passives, *(m.taken for p in plan.phases for m in p.moves)]
+        worn = {slot: wear(i.name, *slot_base(slot, i), item_lines(i)) for slot, i in me.equipment.items()}
+        for tree in trees:
+            outfit = Outfit("Duelist", "", [State(70, tree, frozenset())], me.attributes | plan.choices, {}, [])
+            found.append(outfit.lack(worn))
+        return found
+
+    def test_attributes_match_the_rules(self):
+        worn = {"Weapon 1": wear("a", "Two Hand Swords", "Claymore", ["+10 to all Attributes", "20% reduced Attribute Requirements"]),
+                "Weapon 1 Swap": wear("b", "Bows", "Crude Bow", ["+50 to Dexterity"]), "Amulet": wear("c", "Amulets", "Jade Amulet", ["10% increased Strength"])}
+        outfit = Outfit("Duelist", "", [State(70, {self.blood: 0, self.open[0]: 0}, frozenset())], {self.open[0]: "Strength"}, worn, [])
+        self.assertEqual((outfit.has(0, 1), outfit.has(0, 2)), ((29, 21, 17), (18, 61, 7)))  # (11 + 5 + 10) * 1.1
+        self.assertEqual(dict(outfit.needs(0, 1))["Weapon 1 (a)"], (141, 99, 0))  # 59 y 42, con 20 % menos y el triple
+        self.assertEqual(gem_needs(find_gem(GEMS + "SkillGemSlicingWinds"), 14), (57, 57, 0))  # nivel 58, comprobado con PoB
+
+    def test_keeps_what_lets_both_weapons_be_held(self):
+        me = self.person(Weapon_1=self.rare("Claymore", "+400 to all Attributes"), Weapon_2=self.rare("Claymore"))
+        plan = make_plan(me, build(self.target, ascendancy="Duelist1"))
+        self.assertTrue(all(self.blood in m.taken for p in plan.phases for m in p.moves))
+        self.assertEqual([x for x in self.lack(me, plan) if x], [])
+        self.assertIn("Giant's Blood", " ".join(plan.notes))
+        self.assertFalse([n for n in make_plan(self.person(), build(self.target, ascendancy="Duelist1")).notes if "wear" in n])
+
+    def test_new_attribute_passives_say_what_to_choose(self):
+        self.current.pop(self.blood)
+        self.current = {n: 0 for n in connected(TREE, self.start, self.current)}
+        self.open = [n for n in self.open if n in self.current]
+        give = Outfit("Duelist", "", [State(70, self.current, frozenset())], dict.fromkeys(self.open, "Strength"), {}, []).has(0, 1)[0]
+        # El arma exige justo la fuerza que tiene con el cinturón que se va a cambiar.
+        more = (give + 10) * 100 // find_gear("Claymore").needs[0] - 100
+        me = self.person(Weapon_1=self.rare("Claymore", f"{more}% increased Attribute Requirements", "+400 to Dexterity"),
+                         Belt=self.rare("Long Belt", "+10 to Strength"))
+        belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to maximum Life"}
+        chosen = 0
+        for skip in range(1, 6):
+            data = build(grow(self.start, 93, skip), ascendancy="Duelist1", inventory_slots=[belt])
+            plan = make_plan(me, data)
+            self.assertEqual([x for x in self.lack(me, plan) if x], [])
+            if "Strength" in plan.choices.values():
+                chosen += 1
+                self.assertIn("Choose Strength: your gear needs it", str(plan.phases))
+                self.assertTrue(any("Choose Strength" in p.get("additional_text", "") for p in plan_build(plan, data)["passives"]))
+        self.assertGreater(chosen, 0)
+
+    def test_runes_with_needed_attributes_stay(self):
+        def runes(extra):
+            helmet = parse_pob_item("Rarity: RARE\nOld Helm\nDecorated Helm\nArmour: 9\nSockets: S\nRune: Adept Rune\nImplicits: 1\n"
+                                    "{enchant}{rune}+12 to Dexterity\n" + extra)
+            me = Build("Duelist", "", 70, {"Helmet": helmet}, {}, [])
+            return [s for s in steps(make_plan(me, build({}, ascendancy="Duelist1"), goal=75)) if s.key.startswith("resist-runes")]
+
+        self.assertEqual(runes("+31 to Strength\n+19 to Dexterity"), [])  # justo los 42 que exige
+        self.assertEqual(len(runes("+31 to Strength\n+31 to Dexterity")), 1)
+
+    def test_replacing_a_piece_does_not_drop_another(self):
+        me = Build("Duelist", "", 70, {"Helmet": self.rare("Decorated Helm"), "Belt": self.rare("Long Belt", "+31 to Strength", "+31 to Dexterity")}, {}, [])
+        belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to maximum Life"}
+        step = next(s for s in steps(make_plan(me, build({}, ascendancy="Duelist1", inventory_slots=[belt]))) if s.key.startswith("gear:"))
+        self.assertEqual(step.lines[0][0], "First get +31 Strength and +31 Dexterity")
+        # Las resistencias que se proponen también conservan los atributos que hacen falta.
+        for found in steps(make_plan(me, build({}, ascendancy="Duelist1"), goal=75)):
+            if found.key.startswith("resist:Belt"):
+                self.assertIn("Dexterity", str(found.lines))
+
+
 class StoredTest(unittest.TestCase):
     def test_passives_gems_and_checks(self):
-        xml = XML.replace("</PathOfBuilding2>", """<Tree activeSpec="2"><Spec nodes="1"/><Spec nodes="10,20,30,x"><WeaponSet2 nodes="20"/><Sockets><Socket nodeId="30" itemId="2"/><Socket nodeId="10" itemId="0"/></Sockets></Spec></Tree>
+        xml = XML.replace("</PathOfBuilding2>", """<Tree activeSpec="2"><Spec nodes="1"/><Spec nodes="10,20,30,x"><WeaponSet2 nodes="20"/><Overrides><AttributeOverride strNodes="10" dexNodes="" intNodes="30"/></Overrides><Sockets><Socket nodeId="30" itemId="2"/><Socket nodeId="10" itemId="0"/></Sockets></Spec></Tree>
             <Skills activeSkillSet="1"><SkillSet id="1">
             <Skill enabled="true" source="Tree:1"><Gem enabled="true" gemId="Metadata/Items/Gems/SkillGemShroud"/></Skill>
             <Skill enabled="true"><Gem enabled="true" gemId="Metadata/Items/Gems/SkillGemEarthquake"/>
@@ -402,6 +502,7 @@ class StoredTest(unittest.TestCase):
         self.assertEqual((name, found.class_name, found.level, found.passives), ("Prueba", "Ranger", 90, {10: 0, 20: 2, 30: 0}))
         self.assertEqual(found.skills, [Skill("Metadata/Items/Gems/SkillGemEarthquake", ["Metadata/Items/Gem/SupportGemTwofold"])])
         self.assertEqual(found.equipment["Weapon 1"].name, "Old Song")
+        self.assertEqual(found.attributes, {10: "Strength", 30: "Intelligence"})
         self.assertEqual(found.equipment["Jewel 1"].name, "Old Grasp")
         equipment.save_check(db, character, "a.build", "paso", True)
         self.assertEqual(equipment.load_checks(db, character, "a.build"), {"paso"})

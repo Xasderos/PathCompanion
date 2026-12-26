@@ -1,0 +1,285 @@
+"""Comprueba que el personaje pueda llevar siempre su equipo: atributos que tiene y que le exigen en cada estado del plan.
+
+Sigue las reglas de Path of Building. Lo que no se interpreta (condiciones, joyas con radio) no se cuenta a favor.
+"""
+import re
+from dataclasses import dataclass, field
+
+from pathcompanion.equipment import ONE_HAND, TWO_HAND
+from pathcompanion.item import plain_line
+from pathcompanion.passives import find_gear, find_gem, load_tree
+
+ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
+WEAPONS = {1: ("Weapon 1", "Weapon 2"), 2: ("Weapon 1 Swap", "Weapon 2 Swap"), 3: ("Weapon 1 Set 3", "Weapon 2 Set 3")}
+_ALL_WEAPONS = {slot for slots in WEAPONS.values() for slot in slots}
+_CASTER = {"Wands", "Staves", "Sceptres"}
+_BIG = {"Two Hand Axes", "Two Hand Maces", "Two Hand Swords"}
+_BIG_IN_ONE_HAND = "You can wield Two-Handed Axes, Maces and Swords in one hand"
+_RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
+_parsed = {}
+
+
+@dataclass
+class Effect:
+    """Lo que un conjunto de líneas cambia en los atributos y en lo que se exige."""
+    flat: list[float] = field(default_factory=lambda: [0, 0, 0])
+    increased: list[float] = field(default_factory=lambda: [0, 0, 0])
+    more: float = 1
+    needs: dict[str, float] = field(default_factory=dict)  # "all", "weapon" y "gem": % de más en lo exigido
+    triple: bool = False
+    grip: bool = False  # permite llevar un arma a dos manos en cada mano
+    gloves: bool = False  # los guantes no exigen nada
+
+    def add(self, other):
+        self.flat = [a + b for a, b in zip(self.flat, other.flat)]
+        self.increased = [a + b for a, b in zip(self.increased, other.increased)]
+        self.more *= other.more
+        for key, value in other.needs.items():
+            self.needs[key] = self.needs.get(key, 0) + value
+        self.triple |= other.triple
+        self.grip |= other.grip
+        self.gloves |= other.gloves
+
+
+def _line(text):
+    """Effect de una línea, o None si no toca los atributos."""
+    if text not in _parsed:
+        _parsed[text] = _parse(_RANGE.sub(lambda m: m[1], plain_line(text)))  # del rango, lo peor
+    return _parsed[text]
+
+
+def _parse(line):
+    found = Effect()
+    if match := re.fullmatch(r"([+-]\d+(?:\.\d+)?) to (all Attributes|(?:Strength|Dexterity|Intelligence)(?: and (?:Strength|Dexterity|Intelligence))*)", line):
+        found.flat = [float(match[1]) * (match[2] == "all Attributes" or a in match[2]) for a in ATTRIBUTES]
+    elif match := re.fullmatch(r"(\d+)% (increased|reduced|less|more) (Attributes|Strength|Dexterity|Intelligence)", line):
+        value = int(match[1]) * (1 if match[2] in ("increased", "more") else -1)
+        if match[2] in ("less", "more"):
+            found.more = 1 + value / 100
+        else:
+            found.increased = [value * (match[3] in ("Attributes", a)) for a in ATTRIBUTES]
+    elif match := re.fullmatch(r"(Equipment and Skill Gems|Martial Weapons) have (\d+)% (reduced|increased) Attribute Requirements", line):
+        found.needs = {"all" if match[1].startswith("Equipment") else "weapon": int(match[2]) * (1 if match[3] == "increased" else -1)}
+    elif line == "Triple Attribute requirements of Martial Weapons":
+        found.triple = True
+    elif line == _BIG_IN_ONE_HAND:
+        found.grip = True
+    elif line == "Ignore Attribute Requirements to equip Gloves":
+        found.gloves = True
+    else:
+        return None
+    return found
+
+
+def effect_of(lines):
+    total = Effect()
+    for line in lines:
+        if found := _line(line):
+            total.add(found)
+    return total
+
+
+@dataclass
+class Worn:
+    """Una pieza, puesta o por conseguir, vista solo por sus atributos."""
+    name: str
+    item_class: str
+    effect: Effect
+    needs: tuple[int, ...]  # ya con los modificadores propios
+
+
+def wear(name, item_class, base, lines):
+    gear = find_gear(base) if base else None
+    needs = gear.needs if gear and gear.needs else (0, 0, 0)
+    change = 0
+    for line in map(plain_line, lines):
+        if match := re.fullmatch(r"(\d+)% (reduced|increased) Attribute Requirements", _RANGE.sub(lambda m: m[1], line)):
+            change += int(match[1]) * (1 if match[2] == "increased" else -1)
+        elif line.lower() == "has no attribute requirements":
+            change = -1000
+    return Worn(name, item_class, effect_of(lines), tuple(max(0, int(n * (100 + change) / 100)) for n in needs))
+
+
+def gem_needs(gem, level):
+    """Lo que exige una gema de habilidad al nivel dado."""
+    if not gem or not gem.levels or not level:
+        return (0, 0, 0)
+    needed = gem.levels[min(level, len(gem.levels)) - 1]
+
+    def need(weight):
+        value = int((5 + (needed - 3) * 1.7) * (weight / 100) ** 0.9 + 0.5) + 4 if weight else 0
+        return value if value >= 8 else 0
+
+    return tuple(map(need, gem.weights))
+
+
+@dataclass
+class State:
+    level: int
+    passives: dict[int, int]
+    ascendancy: frozenset
+
+
+class Outfit:
+    """El personaje a lo largo del plan. Lo que ya no cumple al empezar no se le exige: puede faltar algo por interpretar."""
+
+    def __init__(self, class_name, ascendancy, states, choices, worn, skills):
+        self._tree = load_tree()
+        self._owners = ascendancy, class_name
+        self._base = self._tree.attributes.get(class_name, (0, 0, 0))
+        self.states = states
+        self.choices = dict(choices)  # pasiva -> atributo
+        self.worn = dict(worn)
+        self._first = dict(worn)
+        self._gems = [gem_needs(find_gem(s.gem), s.level) for s in skills]
+        supports = [find_gem(g).weights for s in skills for g in s.supports if find_gem(g)]
+        self._supports = tuple(5 * sum(bool(w[i]) for w in supports) for i in range(3))
+        self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
+        self._cache, self._effects = {}, {}
+        self._slack = {}
+        self._slack = {(number, i): lack for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
+        self._loose_grip = {number for number in WEAPONS if not self._grips(0, number, self.worn)}
+
+    def _passives(self, index, number):
+        """(efecto de las pasivas, las que dan un atributo a elegir)"""
+        key = index, number
+        if key not in self._cache:
+            state, total, open_nodes = self.states[index], Effect(), []
+            for node, weapon_set in (*state.passives.items(), *((n, 0) for n in state.ascendancy)):
+                if weapon_set in (0, number):
+                    if "a" in self._tree.nodes[node].flags:
+                        open_nodes.append(node)
+                    total.add(self._node(node))
+            self._cache[key] = total, open_nodes
+        return self._cache[key]
+
+    def _node(self, node):
+        return effect_of(self._tree.text(node, *self._owners)[1].split("; "))
+
+    def _tree_effect(self, index, number):
+        """Lo que da el árbol, con los atributos elegidos y lo conseguido fuera de él."""
+        version = len(self.choices), len(self.bonus)
+        found = self._effects.get((index, number))
+        if not found or found[0] != version:
+            passives, open_nodes = self._passives(index, number)
+            total = Effect()
+            total.add(passives)
+            for node in open_nodes:
+                if node in self.choices:
+                    total.flat[ATTRIBUTES.index(self.choices[node])] += 5
+            for start, attribute, amount in self.bonus:
+                if start <= index:
+                    total.flat[ATTRIBUTES.index(attribute)] += amount
+            found = self._effects[index, number] = version, total, repr(total)
+        return found[1:]
+
+    def _total(self, index, number, worn):
+        total = Effect()
+        total.add(self._tree_effect(index, number)[0])
+        for slot, piece in worn.items():
+            if slot not in _ALL_WEAPONS or slot in WEAPONS[number]:
+                total.add(piece.effect)
+        return total
+
+    def has(self, index, number, worn=None):
+        total = self._total(index, number, self.worn if worn is None else worn)
+        return tuple(int((b + f) * (1 + i / 100) * total.more + 0.5) for b, f, i in zip(self._base, total.flat, total.increased))
+
+    def needs(self, index, number, worn=None):
+        """[(qué lo exige, los tres atributos)]"""
+        worn = self.worn if worn is None else worn
+        total = self._total(index, number, worn)
+        general = 1 + total.needs.get("all", 0) / 100
+        found = [("skill gems", tuple(int(n * general) for n in gem)) for gem in self._gems] + [("support gems", self._supports)]
+        for slot, piece in worn.items():
+            if slot in _ALL_WEAPONS and slot not in WEAPONS[number] or slot == "Gloves" and total.gloves:
+                continue
+            factor = general
+            if piece.item_class in (ONE_HAND | TWO_HAND) - _CASTER:
+                factor = (1 + (total.needs.get("all", 0) + total.needs.get("weapon", 0)) / 100) * (3 if total.triple else 1)
+            found.append((f"{slot} ({piece.name})", tuple(int(n * factor + 1e-6) for n in piece.needs)))
+        return found
+
+    def _used(self, number):
+        return number < 3 or any(slot in self.worn for slot in WEAPONS[3])
+
+    def _lack(self, index, number, worn):
+        have = self.has(index, number, worn)
+        needs = [n for _, n in self.needs(index, number, worn)]
+        return [max(0, max(n[i] for n in needs) - have[i] - self._slack.get((number, i), 0)) for i in range(3)]
+
+    def _grips(self, index, number, worn):
+        both = [worn.get(slot) for slot in WEAPONS[number]]
+        # Con un arma a dos manos no cabe nada en la otra mano, salvo que la pasiva lo permita.
+        return not all(both) or not any(w.item_class in _BIG for w in both) or self._total(index, number, worn).grip
+
+    def _numbers(self, index):
+        third = any("w" in self._tree.nodes[n].flags for n in self.states[index].ascendancy)
+        return [n for n in WEAPONS if self._used(n) and (n < 3 or third)]
+
+    def lack(self, worn=None, first=0, last=None):
+        """{atributo: lo que falta en el peor momento} entre dos estados. "grip" si no podría empuñar sus dos armas."""
+        worn = self.worn if worn is None else worn
+        worst, seen = {}, set()
+        for index in range(first, len(self.states) if last is None else last + 1):
+            for number in self._numbers(index):
+                key = number, self._tree_effect(index, number)[1]
+                if key in seen:  # el árbol ha cambiado, pero no en lo que importa aquí
+                    continue
+                seen.add(key)
+                for attribute, amount in zip(ATTRIBUTES, self._lack(index, number, worn)):
+                    if amount > worst.get(attribute, 0):
+                        worst[attribute] = amount
+                if number not in self._loose_grip and not self._grips(index, number, worn):
+                    worst["grip"] = 1
+        return worst
+
+    def settle(self, fixed):
+        """Elige los atributos de las pasivas nuevas según hagan falta. Devuelve el primer problema que quede: (estado, conjunto, atributo, cantidad)."""
+        for index in range(len(self.states)):
+            for number in self._numbers(index):
+                if number not in self._loose_grip and not self._grips(index, number, self.worn):
+                    return index, number, "grip", 1
+                for i, attribute in enumerate(ATTRIBUTES):
+                    while amount := self._lack(index, number, self.worn)[i]:
+                        free = next((n for n in self._passives(index, number)[1] if n not in fixed and n not in self.choices), None)
+                        if free is None:
+                            return index, number, attribute, amount
+                        self.choices[free] = attribute
+        return None
+
+    def choose(self, worn, first):
+        """Como «settle», para piezas que todavía no se llevan: usa las pasivas sin elegir que haya desde un estado."""
+        for index in range(first, len(self.states)):
+            for number in self._numbers(index):
+                for i, attribute in enumerate(ATTRIBUTES):
+                    while self._lack(index, number, worn)[i]:
+                        free = next((n for n in self._passives(index, number)[1] if n not in self.choices), None)
+                        if free is None:
+                            break
+                        self.choices[free] = attribute
+
+    def ignore_grip(self, number):
+        self._loose_grip.add(number)
+
+    def safe(self, passives, level):
+        """Si con ese árbol, que solo dura unos niveles, se puede llevar el equipo del principio y el del final del plan."""
+        near = next(s for s in reversed(self.states) if s.level <= level)
+        self.states.append(State(level, passives, near.ascendancy))
+        index = len(self.states) - 1
+        fine = not any(self.lack(worn, index, index) for worn in (self._first, self.worn))
+        self.states.pop()
+        for number in WEAPONS:
+            self._cache.pop((index, number), None)
+            self._effects.pop((index, number), None)
+        return fine
+
+    def gives(self, node, attribute):
+        """Cuánto aporta una pasiva a un atributo, contando lo que rebaja de lo exigido como un aporte pequeño."""
+        found, i = self._node(node), ATTRIBUTES.index(attribute)
+        if "a" in self._tree.nodes[node].flags:
+            return 5 if self.choices.get(node, attribute) == attribute else 0
+        return max(0, found.flat[i]) + max(0, found.increased[i]) + (5 if any(n < 0 for n in found.needs.values()) else 0)
+
+    def grips(self, node):
+        return self._node(node).grip

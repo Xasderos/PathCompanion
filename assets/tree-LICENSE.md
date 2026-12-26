@@ -4,7 +4,7 @@ Los genera `scripts/build_tree.py` y **no comparten licencia con el resto del re
 
 - **`tree.tsv`** (pasivas, efectos y conexiones): exportación oficial de GGG,
   [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export).
-- **`gems.tsv`** (nombre, nivel, familia y tier de cada gema), **`gear.tsv`** (nivel que exige cada base, y base y modificadores
+- **`gems.tsv`** (nombre, nivel, familia, tier y atributos de cada gema), **`gear.tsv`** (nivel y atributos que exige cada base, y base y modificadores
   de cada único), **`runes.tsv`** (runas de resistencia elemental) y, en `tree.tsv`, el oro que cuesta devolver una pasiva (fila `R`): datos de
   [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2).
 

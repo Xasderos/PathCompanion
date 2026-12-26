@@ -27,6 +27,7 @@ class PobError(ValueError):
 class Skill:
     gem: str  # identificador del juego
     supports: list[str] = field(default_factory=list)
+    level: int = 0  # 0: no se conoce
 
 
 @dataclass
@@ -37,6 +38,7 @@ class Build:
     equipment: dict[str, str]  # hueco -> texto del objeto
     passives: dict[int, int] = field(default_factory=dict)  # pasiva -> conjunto de armas (0: todos)
     skills: list[Skill] = field(default_factory=list)
+    attributes: dict[int, str] = field(default_factory=dict)  # pasiva que da un atributo a elegir -> el elegido
 
 
 def parse_build(text):
@@ -75,7 +77,7 @@ def parse_build(text):
     equipment |= {f"Jewel {number}": raw for number, raw in enumerate(filter(None, jewels), 1)}
     ascendancy = info.get("ascendClassName") or ""
     return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment,
-                 _passives(spec), _skills(root.find("Skills")))
+                 _passives(spec), _skills(root.find("Skills")), _attributes(spec))
 
 
 def _active_spec(tree):
@@ -94,8 +96,16 @@ def _passives(spec):
     return found
 
 
-def _numbers(node):
-    return [int(n) for n in node.get("nodes", "").split(",") if re.fullmatch(r"[0-9]{1,9}", n)]
+def _attributes(spec):
+    found = {}
+    for node in spec.iterfind("Overrides/AttributeOverride") if spec is not None else ():
+        for key, name in (("strNodes", "Strength"), ("dexNodes", "Dexterity"), ("intNodes", "Intelligence")):
+            found.update(dict.fromkeys(_numbers(node, key), name))
+    return found
+
+
+def _numbers(node, key="nodes"):
+    return [int(n) for n in node.get(key, "").split(",") if re.fullmatch(r"[0-9]{1,9}", n)]
 
 
 def _skills(node):
@@ -108,9 +118,9 @@ def _skills(node):
         # Con «source», la habilidad la da el arma, una pasiva o un objeto: no es una gema.
         if group.get("source") or group.get("enabled") == "false":
             continue
-        gems = [g.get("gemId", "") for g in group.findall("Gem") if g.get("gemId") and g.get("enabled") != "false"]
-        supports = [g for g in gems if is_support(g)]
-        found += [Skill(g, supports) for g in gems if not is_support(g)]
+        gems = [(g.get("gemId", ""), g.get("level", "")) for g in group.findall("Gem") if g.get("gemId") and g.get("enabled") != "false"]
+        supports = [g for g, _ in gems if is_support(g)]
+        found += [Skill(g, supports, int(level) if re.fullmatch(r"[0-9]{1,2}", level) else 0) for g, level in gems if not is_support(g)]
     return found
 
 

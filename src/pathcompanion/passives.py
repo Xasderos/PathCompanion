@@ -20,6 +20,7 @@ class Node:
     needs: list[int]  # pasivas que la desbloquean
     points: int  # puntos de pasivas que concede
     special: int  # puntos que pasan a poder especializarse por conjunto de armas
+    ordered: tuple[int, ...] = ()  # «near» en orden, para que el resultado sea siempre el mismo
 
     @property
     def is_goal(self):
@@ -32,6 +33,7 @@ class Tree:
     by_id: dict[str, int] = field(default_factory=dict)
     starts: dict[str, int] = field(default_factory=dict)  # clase o ascendencia -> pasiva inicial
     ascendancies: dict[str, tuple[str, str]] = field(default_factory=dict)  # identificador -> (nombre, clase)
+    attributes: dict[str, tuple[int, ...]] = field(default_factory=dict)  # clase -> Strength, Dexterity e Intelligence iniciales
     respec: tuple[int, ...] = ()  # oro por devolver una pasiva a cada nivel, desde el 1
     ascendancy_factor: int = 1  # veces más que cuesta una de ascendencia
     variants: dict[tuple[int, str], tuple[str, str]] = field(default_factory=dict)  # (pasiva, clase) -> (nombre, efectos)
@@ -55,6 +57,8 @@ class Gem:
     family: str = ""  # las de asistencia que hacen lo mismo
     tier: int = 0  # el de la gema sin tallar con la que se graba; 0 si no se conoce
     id: str = ""  # identificador completo, si es el propio del juego
+    weights: tuple[int, ...] = (0, 0, 0)  # cuánto pesa cada atributo en lo que exige
+    levels: tuple[int, ...] = ()  # nivel de personaje que pide cada nivel de la gema
 
 
 @dataclass
@@ -62,11 +66,16 @@ class Gear:
     level: int  # el que exige
     base: str  # vacío si es una base y no un único
     modifiers: list[str]
+    needs: tuple[int, ...] = ()  # Strength, Dexterity e Intelligence que exige una base
 
 
 def _rows(name):
     with open(ROOT / "assets" / name, encoding="utf-8") as source:
         return [line.rstrip("\n").split("\t") for line in source]
+
+
+def _integers(text):
+    return tuple(int(n) for n in text.split(",") if n)
 
 
 def load_tree():
@@ -84,6 +93,7 @@ def load_tree():
                     tree.starts[ascendancy] = int(key)
             elif kind == "C":
                 tree.starts[row[0]] = int(row[1])
+                tree.attributes[row[0]] = tuple(map(int, row[2:]))
             elif kind == "A":
                 tree.ascendancies[row[0]] = (row[1], row[2])
             elif kind == "R":
@@ -96,6 +106,8 @@ def load_tree():
         for key, node in tree.nodes.items():
             for other in node.near:
                 tree.nodes[other].near.add(key)
+        for node in tree.nodes.values():
+            node.ordered = tuple(sorted(node.near))
         _loaded["tree"] = tree
     return _loaded["tree"]
 
@@ -103,8 +115,9 @@ def load_tree():
 def find_gem(gem_id):
     """Datos de una gema por su identificador, o None. La carpeta no cuenta: el juego usa «Gem» y «Gems»."""
     if "gems" not in _loaded:
-        _loaded["gems"] = {key: Gem(name, kind, int(level), family, int(tier), f"Metadata/Items/{folder}/{key}" if folder else "")
-                           for key, name, kind, level, family, tier, folder in _rows("gems.tsv")}
+        _loaded["gems"] = {key: Gem(name, kind, int(level), family, int(tier), f"Metadata/Items/{folder}/{key}" if folder else "",
+                                    _integers(weights), _integers(levels))
+                           for key, name, kind, level, family, tier, weights, levels, folder in _rows("gems.tsv")}
     return _loaded["gems"].get(gem_id.rsplit("/", 1)[-1])
 
 
@@ -121,8 +134,8 @@ def simpler_supports(gem):
 def find_gear(name):
     """Datos de una base o de un objeto único, o None si no exige nivel o no se conoce."""
     if "gear" not in _loaded:
-        _loaded["gear"] = {key.casefold(): Gear(int(level), base, list(filter(None, modifiers.split(" | "))))
-                           for key, level, base, modifiers in _rows("gear.tsv")}
+        _loaded["gear"] = {key.casefold(): Gear(int(level), base, list(filter(None, modifiers.split(" | "))), _integers(needs))
+                           for key, level, base, modifiers, needs in _rows("gear.tsv")}
     return _loaded["gear"].get(name.strip().casefold())
 
 
@@ -219,7 +232,7 @@ def _flood(tree, start, allowed):
     """Pasivas alcanzables desde el inicio, de más cerca a más lejos."""
     seen, queue = {start}, [start]
     for node in queue:
-        for other in sorted(tree.nodes[node].near):
+        for other in tree.nodes[node].ordered:
             if other not in seen and other in allowed:
                 seen.add(other)
                 queue.append(other)
@@ -242,7 +255,7 @@ def _paths(tree, found, cost):
         for node in layers.pop(total, []):
             if found[node][0] < total:
                 continue
-            for other in sorted(tree.nodes[node].near):
+            for other in tree.nodes[node].ordered:
                 price = cost(other)
                 if price is None or other in found and found[other][0] <= total + price:
                     continue
@@ -259,6 +272,23 @@ def _trace(found, node):
         path.append(node)
         node = found[node][1]
     return path[::-1]
+
+
+def attribute_nodes(tree, reached, wanted):
+    """Las «wanted» pasivas que dan un atributo a elegir más cercanas a un árbol que no las tiene, de más cerca a más lejos."""
+    seen, queue, found = set(reached), sorted(reached), []
+    for node in queue:
+        for other in tree.nodes[node].ordered:
+            info = tree.nodes[other]
+            if other in seen or info.ascendancy or info.needs or not info.id or any(f in info.flags for f in "smf"):
+                continue
+            seen.add(other)
+            queue.append(other)
+            if "a" in info.flags:
+                found.append(other)
+        if len(found) >= wanted:
+            break
+    return found[:wanted]
 
 
 def link_target(tree, start, target, current):
@@ -283,19 +313,36 @@ def link_target(tree, start, target, current):
                 break
             path = _trace(found, min(missing, key=lambda n: (found[n][0], n)))
             links.update({n: number for n in path if n not in full and n != start})
-    return links
+
+    # Una pasiva de un conjunto de armas puede cortar el único paso hacia otras: entonces tiene que ser común.
+    def crossing(node):
+        info = tree.nodes[node]
+        if info.ascendancy or info.needs or any(f in info.flags for f in "smf") or not info.id:
+            return 0 if full.get(node) == 0 else None
+        return 0 if full.get(node) == 0 else 3 if node in full else 1 if node in current else 2
+
+    while True:
+        full = {**target, **links}
+        reached = connected(tree, start, full)
+        missing = set(full) - set(reached)
+        found = _paths(tree, {n: (0, None) for n in (start, *reached) if n == start or not full[n]}, crossing) if missing else {}
+        missing = [n for n in missing if n in found]
+        if not missing:
+            return links
+        path = _trace(found, min(missing, key=lambda n: (found[n][0], n)))
+        links.update({n: 0 for n in path if n != start and full.get(n) != 0 and (n != path[-1] or not full[n])})
 
 
 def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), budget=None):
     """Pasos para llegar de «current» a «target» sin dejar nunca pasivas desconectadas ni gastar puntos que no hay.
 
     Primero se reasignan los puntos que ya hay, cada conjunto de armas con los suyos; cuando no bastan, se espera al nivel que da
-    los siguientes. «order» es {pasiva: prioridad}, menor antes. «unlocked» son las pasivas de ascendencia con las que se contará.
+    los siguientes. «order» es {pasiva: prioridad}, menor antes; las negativas van las primeras aunque sean pequeñas. «unlocked» son las pasivas de ascendencia con las que se contará.
     """
     budget = budget or Budget()
     budget.accept(current, level)
     links = link_target(tree, start, target, current)
-    goal = {**links, **target}
+    goal = {**target, **links}
     taken = dict(current)
     # Puede haber pasivas sin conexión por efectos especiales: esas no obligan a mantener ningún camino.
     loose = set(taken) - set(connected(tree, start, taken))
@@ -338,7 +385,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             for node, (price, _) in found.items():
                 if price and goal.get(node) == number and price <= longest.get(number, price):
                     # Los objetivos son los nodos importantes; los pequeños sueltos quedan para el final.
-                    rank = (not tree.nodes[node].is_goal, order.get(node, 0) if node in target else 0, price, node)
+                    rank = (not tree.nodes[node].is_goal and order.get(node, 0) >= 0, order.get(node, 0) if node in target else 0, price, node)
                     if best is None or rank < best[0]:
                         best = rank, number, [n for n in _trace(found, node) if n != start and taken.get(n) != goal[n]]
         return best[1:] if best else None
@@ -408,5 +455,5 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
         removed = {}
     if removed:  # no cabía nada más: lo devuelto sin usar se queda como estaba
         taken.update({n: s for n, s in removed.items() if n not in taken})
-    left = {n: s for n, s in target.items() if taken.get(n) != s}
-    return Route(moves, links, left, {n: s for n, s in taken.items() if n not in goal})
+    left = {n: s for n, s in target.items() if taken.get(n) != goal[n]}
+    return Route(moves, {n: s for n, s in links.items() if n not in target}, left, {n: s for n, s in taken.items() if n not in goal})

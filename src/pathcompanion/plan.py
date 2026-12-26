@@ -2,15 +2,17 @@
 from dataclasses import dataclass, field
 
 from pathcompanion.affixes import template
+from pathcompanion.attributes import ATTRIBUTES, Outfit, State, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.item import Item
-from pathcompanion.passives import MAX_LEVEL, Budget, Move, connected, find_gear, find_gem, gear_level, load_tree, plan_route, simpler_supports
+from pathcompanion.passives import MAX_LEVEL, Budget, Move, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, plan_route, simpler_supports
 from pathcompanion.upgrades import (
-    CAMPAIGN_END, ELEMENTS, character_resistances, choose_pieces, choose_runes, find_base, goal_at, line_resistances, needed_tier, penalty, search_for,
-    settle, slot_base, stand_in)
+    CAMPAIGN_END, ELEMENTS, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
+    penalty, search_for, settle, slot_base, stand_in)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
 TRIAL_LEVELS = (22, 45, 65, 75)
+MAX_ATTRIBUTE_NODES = 8  # pasivas que se añaden a la build solo por su atributo; si no bastan, se pide en el equipo
 SLOTS = {("Weapon1", 0): "Weapon 1", ("Offhand1", 0): "Weapon 2", ("Weapon2", 0): "Weapon 1 Swap", ("Offhand2", 0): "Weapon 2 Swap",
          ("Weapon3", 0): "Weapon 1 Set 3", ("Offhand3", 0): "Weapon 2 Set 3", ("Helm1", 0): "Helmet", ("BodyArmour1", 0): "Body Armour",
          ("Gloves1", 0): "Gloves", ("Boots1", 0): "Boots", ("Amulet1", 0): "Amulet", ("Belt1", 0): "Belt",
@@ -53,6 +55,7 @@ class Plan:
     level: int = 1  # el del personaje al hacer el plan
     ascendancy: str = ""  # identificador de la que tendrá
     ascended: list[int] = field(default_factory=list)  # pasivas de ascendencia que ya tiene y conserva
+    choices: dict[int, str] = field(default_factory=dict)  # atributo que elegir en las pasivas nuevas que dan uno
 
 
 @dataclass
@@ -131,12 +134,13 @@ class _Planner:
         ascending = self._ascendancy_steps(current_ascendancy, target_ascendancy)
         # Los puntos y conjuntos de armas que da la ascendencia son los de la que se va a tener.
         keeps = not self.same_class or not target_ascendancy and self.ascendancy == self.wanted_ascendancy
-        moves, start_tree = self._route(current, target, current_ascendancy if keeps else target_ascendancy, ascending)
+        moves, start_tree = self._route(current, target, current_ascendancy, current_ascendancy if keeps else target_ascendancy, ascending)
 
         self.resists = character_resistances(self.me, self.quests) if self.goal and self.me.equipment else None
         skills, rare_gems, unused = self._skill_steps()
-        gear, owned = self._gear_steps()
-        resists, resist_detail = self._resist_steps(owned)
+        # Las resistencias van antes que el resto del equipo, también al comprobar que todo se pueda llevar.
+        resists, resist_detail = self._resist_steps()
+        gear = self._gear_steps()
         weapons = [(level, step) for level, step, weapon in gear if weapon]
         others = [(level, step) for level, step, weapon in gear if not weapon]
         now = self.me.level
@@ -175,7 +179,8 @@ class _Planner:
                               f"and each ascendancy point costs {self.tree.ascendancy_factor} times as much.")
         ascendancy = self.wanted_ascendancy if self.same_class and self.wanted_ascendancy else self.ascendancy
         kept = sorted(current_ascendancy - self.returned_ascendancy)
-        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept)
+        choices = {n: a for n, a in self.outfit.choices.items() if n not in self.me.attributes}
+        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
@@ -226,6 +231,9 @@ class _Planner:
     def _line(self, node, weapon_set=0):
         name, stats = self.tree.text(node, self.ascendancy, self.me.class_name)
         where = f"Weapon set {weapon_set}" if weapon_set else ""
+        if "a" in self.tree.nodes[node].flags and node not in self.me.passives:
+            chosen = self.outfit.choices.get(node)
+            stats = f"Choose {chosen}: your gear needs it" if chosen else f"{stats}: choose the one you like"
         return name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
 
     def _cost(self, nodes):
@@ -304,10 +312,12 @@ class _Planner:
                     [self._line(n) for n in nodes], ascending=nodes)))
         return steps
 
-    def _route(self, current, target, unlocked, ascending):
+    def _route(self, current, target, before, unlocked, ascending):
         """(pasos por el árbol, árbol de partida)"""
         start = self.tree.starts.get(self.me.class_name)
+        original = State(self.me.level, current, frozenset(before))
         if start is None or not target:
+            self.outfit = self._outfit([original])
             return [], current
         now = self.me.level
         order = {n: level if level > now else 0 for n, level in self.starts.items()}
@@ -321,7 +331,19 @@ class _Planner:
                 [self._line(n, s) for n, s in lost.items()])))
         if over := sum(s > budget.sets for s in target.values()):
             self.notes.append(f"The build has {_count(over, 'passive', 'passives')} in a third weapon set, which its ascendancy does not give.")
-        route = plan_route(self.tree, start, now, current, target, order, unlocked, budget)
+        gained = {n: level for level, step in ascending for n in step.ascending}
+
+        def states(route):
+            found = [original]
+            for level, taken in ((now, current), *((m.level, m.taken) for m in route.moves)):
+                found.append(State(level, taken, frozenset(n for n in unlocked if n in before or gained.get(n, now) <= level)))
+            return found
+
+        def make(kept):
+            return plan_route(self.tree, start, now, current, target | kept, order | dict.fromkeys(kept, -1), unlocked, budget)
+
+        route, kept = self._wearable_route(make, states, current, target)
+        self._outside_help(ascending, now)
         numbers = sorted({0, *target.values()})
         self.progress[:0] = [
             ("Passives" if len(numbers) == 1 else f"{_pool(number).capitalize()} passives",
@@ -334,12 +356,124 @@ class _Planner:
                 " This assumes quests are done: if not, change it in “Options”." if self.quests is None else ""))
         if route.links:
             self.notes.append(f"Adds {_count(len(route.links), 'connecting passive', 'connecting passives')} that the build does not include.")
+        if held := [n for n in kept if n in current]:
+            names = ", ".join(dict.fromkeys(self._line(n)[0] for n in held))
+            self.notes.append(f"You keep {_count(len(held), 'passive', 'passives')} only to be able to wear your current gear: {names}. "
+                              "Open the plan again once you change that gear.")
+        if extra := len(kept) - len(held):
+            self.notes.append(f"Adds {_count(extra, 'attribute passive', 'attribute passives')} so that you can keep wearing your gear.")
+        route.left = {n: s for n, s in route.left.items() if n in target}
         if route.left:
             self.notes.append(f"{_count(len(route.left), 'passive of the build is', 'passives of the build are')} left out: "
-                              "they do not fit in the shared or weapon set points at level 100, or cannot be reached.")
+                              "they do not fit in the shared or weapon set points at level 100, or cannot be reached."
+                              + (" Some make room for the passives your current gear needs." if kept else ""))
         if route.spare:
             self.notes.append(f"You keep {_count(len(route.spare), 'passive', 'passives')} the build does not use, because you have points to spare.")
         return route.moves, current
+
+    # Equipo que se puede llevar
+
+    def _worn(self, slot, item):
+        found = slot_base(slot, item) or ("", "")
+        return wear(item.name, *found, item_lines(item))
+
+    def _outfit(self, states):
+        worn = {slot: self._worn(slot, item) for slot, item in self.me.equipment.items()}
+        # Las gemas que la build no usa se retiran: no obligan a nada.
+        wanted = {gem_name(e["id"]) for e in self.data.get("skills", [])}
+        skills = [s for s in self.me.skills if not wanted or gem_name(s.gem) in wanted]
+        return Outfit(self.me.class_name, self.ascendancy, states, self.me.attributes, worn, skills)
+
+    def _wearable_route(self, make, states, current, target):
+        """(ruta, pasivas añadidas para no dejar de poder llevar nada). Lo que el árbol no puede resolver queda en outfit.bonus."""
+        kept, self.asked = {}, set(target)
+        for attempt in range(8):
+            route = make(kept)
+            outfit = self._outfit(states(route))
+            more, fixed = {}, set(self.me.passives)
+            self.asked |= set(route.links)
+            while problem := outfit.settle(fixed):
+                index, number, attribute, amount = problem
+                if index > 1 and attempt < 7:  # antes solo ha cambiado la ascendencia
+                    more |= self._providers(outfit, problem, current, {**route.links, **target, **kept, **more})
+                if attribute == "grip":
+                    outfit.ignore_grip(number)
+                else:
+                    outfit.bonus.append((index, attribute, amount))
+            if not more:
+                break
+            kept |= more
+        self.outfit = outfit
+        return route, kept
+
+    def _providers(self, outfit, problem, current, goal):
+        """Pasivas que conservar o añadir para tener un atributo: primero las que ya tiene y pensaba devolver."""
+        index, number, attribute, amount = problem
+        found = {}
+        options = [n for n, s in current.items() if s in (0, number) and n not in goal]
+        if attribute == "grip":
+            return {n: current[n] for n in options if outfit.grips(n)}
+        near = connected(self.tree, self.tree.starts[self.me.class_name], current)
+        place = {n: i for i, n in enumerate(near)}
+        for node in sorted(options, key=lambda n: (-outfit.gives(n, attribute), place.get(n, 0))):
+            given = outfit.gives(node, attribute)
+            if amount <= 0 or given < 5:
+                break
+            found[node] = current[node]
+            amount -= given
+        added = sum(n not in current for n in goal if n not in self.asked)
+        if amount > 0 and added < MAX_ATTRIBUTE_NODES:
+            found |= dict.fromkeys(attribute_nodes(self.tree, {**goal, **found}, min(-(-int(amount) // 5), MAX_ATTRIBUTE_NODES - added)), 0)
+        return found
+
+    def _outside_help(self, ascending, now):
+        """Pasos para conseguir fuera del árbol los atributos que un cambio va a quitar. Los de más adelante van en su fase."""
+        self.help = {}
+        for index, attribute, amount in self.outfit.bonus:
+            self.help.setdefault(index, {}).setdefault(attribute, 0)
+            self.help[index][attribute] += amount
+        if early := self.help.pop(1, None):
+            ascending.insert(0, (min((level for level, _ in ascending), default=now), self._attribute_step(early)))
+
+    def _attribute_step(self, lacking):
+        text = _listed(lacking)
+        reaches = [r for a, amount in lacking.items() if (r := easy_tier("Rings", "Iron Ring", f"+1 to {a}", self.me.level, amount))]
+        lines = [(r.text, f"On a ring or amulet. {r.detail}") for r in reaches]
+        return Step(f"attributes:{text}", f"First get {text}", "Do this before anything else in this phase, or you would not be able to wear all your gear",
+                    lines, search=search_for("Rings", "Iron Ring", [r.text for r in reaches]) if reaches else None)
+
+    def _fit_gear(self, gear):
+        """Coloca cada pieza cuando se pueda llevar sin dejar de poder llevar las demás, y dice qué falta si no se puede."""
+        now, found = self.me.level, []
+        states = self.outfit.states
+        settled = max((i for i, s in enumerate(states) if s.level <= now), default=0)
+        for _, level, step, weapon, (slot, item_class, base, lines) in sorted(gear, key=lambda g: (g[1] > now, not g[3], g[0])):
+            first = next((i for i, s in enumerate(states) if s.level >= level), len(states) - 1) if level > now else 0 if weapon else settled
+            piece = wear(step.title, item_class, base, lines)
+            trial = self.outfit.worn | {slot: piece}
+            self.outfit.choose(trial, first)
+            ready = len(states)
+            while ready > first and not self.outfit.lack(trial, ready - 1, ready - 1):
+                ready -= 1
+            lacking = self.outfit.lack(trial, first)
+            if lacking and ready < len(states):
+                step.detail = " · ".join(filter(None, (step.detail, f"Wait until your passives give you {_listed(self.outfit.lack(trial, first, ready - 1))}")))
+                level, weapon = max(level, states[ready].level), False
+            elif lacking:
+                step.lines.insert(0, self._lacking_line(lacking))
+                for attribute, amount in lacking.items():
+                    if attribute != "grip":
+                        piece.effect.flat[ATTRIBUTES.index(attribute)] += amount
+            self.outfit.worn[slot] = piece
+            found.append((level, step, weapon))
+        return found
+
+    @staticmethod
+    def _lacking_line(lacking):
+        needs = {a: n for a, n in lacking.items() if a != "grip"}
+        if not needs:
+            return "Do not equip it with your other weapon", "Your passives do not let you hold both: replace the two at once."
+        return f"First get {_listed(needs)}", "Without it you could not keep everything equipped. Try rings, an amulet, runes or attribute passives."
 
     def _chunks(self, moves):
         chunks = []
@@ -352,6 +486,10 @@ class _Planner:
     def _tree_phase(self, title, moves, detail):
         steps, loose = [], {}
         together = self._all_removed(moves)
+        position = {id(s.passives): i for i, s in enumerate(self.outfit.states)}
+        for move in moves:
+            if lacking := self.help.get(position.get(id(move.taken))):
+                steps.append(self._attribute_step(lacking))
         for index, move in enumerate(moves):
             removed = move.removed if together is None else {} if index else together
             # Cada conjunto de armas tiene sus puntos. Las comunes van las últimas, porque pueden sostener a las otras.
@@ -389,6 +527,8 @@ class _Planner:
         rest = {n: s for n, s in before.items() if n not in removed}
         start = self.tree.starts[self.me.class_name]
         lost = len(before) - len(connected(self.tree, start, before))
+        if moves[0].level != moves[-1].level and not self.outfit.safe(rest, moves[0].level):
+            return None  # pasaría varios niveles sin poder llevar algo
         valid = removed.items() <= before.items() and len(rest) - len(connected(self.tree, start, rest)) <= lost
         return removed if valid else None
 
@@ -409,8 +549,8 @@ class _Planner:
 
     # Resistencias
 
-    def _resist_steps(self, owned):
-        """([(nivel, paso)], explicación de la fase). «owned»: huecos que ya tienen la pieza de la build."""
+    def _resist_steps(self):
+        """([(nivel, paso)], explicación de la fase)"""
         if not self.resists:
             return [], ""
         now, have = self.me.level, self.resists.values
@@ -426,12 +566,32 @@ class _Planner:
                 steps.append((now, Step(f"resist-quests:{self.resists.quests}", "Collect the permanent resistance rewards", "Free, from campaign quests", lines)))
                 for element in self.resists.quests:
                     need[element] -= 10
-            if runes := choose_runes(self.me, need):
+            outfit = self.outfit
+
+            def without_runes(slot, count, total):
+                """La pieza sin los atributos que dan las runas que se sustituyen."""
+                piece, item = self._worn(slot, self.me.equipment[slot]), self.me.equipment[slot]
+                lost = wear("", "", "", [line for m in item.modifiers if "rune" in m.kind.lower() for line in m.lines]).effect.flat
+                piece.effect.flat = [a - b * count / total for a, b in zip(piece.effect.flat, lost)]
+                return piece
+
+            def allowed(slot, count, total):
+                piece = without_runes(slot, count, total)
+                if outfit.lack(outfit.worn | {slot: piece}):
+                    return False
+                outfit.worn[slot] = piece
+                return True
+
+            def chosen(piece):
+                outfit.worn[piece.slot] = wear(piece.slot, piece.search.item_class, piece.base, piece.lines)
+
+            if runes := choose_runes(self.me, need, allowed):
                 lines = [(f"{r.slot}: {r.name}", f"+{r.value}% to {r.element} Resistance"
-                          + (" · replaces a rune, which is lost: check your attributes first" if r.replaces else "")) for r in runes]
+                          + (" · replaces a rune, which is lost. You can still wear everything" if r.replaces else "")) for r in runes]
                 steps.append((now, Step(f"resist-runes:{lines}", f"Add {_count(len(runes), 'resistance rune', 'resistance runes')}",
                                         "The cheapest fix", lines)))
-            for piece in choose_pieces(self.me, need, owned):
+            for piece in choose_pieces(
+                    self.me, need, self._owned(), lambda slot, *new: outfit.lack(outfit.worn | {slot: wear(slot, *new)}), chosen):
                 change = ", ".join(f"{e} {value:+.0f}%" for e, value in piece.change.items() if round(value))
                 wearing = f"Wearing {piece.item.name}" if piece.item else "Empty slot"
                 steps.append((now, Step(f"resist:{piece.slot}:{piece.base}:{piece.wanted}", f"{piece.slot}: one with more resistances", f"{change} · {wearing}",
@@ -525,8 +685,8 @@ class _Planner:
     # Equipo
 
     def _gear_steps(self):
-        """([(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil, huecos ya resueltos)"""
-        steps, owned = [], set()
+        """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
+        steps, owned = [], self._owned()
         wanted = _wanted(self.data.get("inventory_slots", []), self.me.level)
         for item in wanted:
             entry = item.entry
@@ -539,7 +699,6 @@ class _Planner:
             # Path of Building pone el nombre de la pieza en las primeras líneas.
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
             if unique.casefold() in names if unique else titled:
-                owned.add(slot)
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
             title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
@@ -559,15 +718,31 @@ class _Planner:
             step = Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (
                 wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
                 self._lost_resistances(wants, current, level) + self._compare(wants, current), entry, search=search)
-            steps.append((max(level, item_level), level, step, weapon))
+            effort = max(level, item_level)
+            change = slot, *(base or ("", "")), wants
+            steps.append((effort, level, step, weapon, change))
             if self.stand_ins and base and not slot.startswith(("Flask", "Charm")) and (unique or max(level, item_level) > self.me.level) \
-                    and (easier := stand_in(*base, wants, current, self.me.level)):
+                    and (easier := stand_in(
+                        *base, wants, current, self.me.level, lambda *new: self.outfit.lack(self.outfit.worn | {slot: wear(slot, *new)}))):
                 steps.append((0, self.me.level, Step(
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
-                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, until=level - 1), weapon))
+                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, until=level - 1), weapon, (slot, base[0], easier.base, easier.lines)))
         if wanted:
             self.progress.append(("Gear", len(owned), len(wanted)))
-        return [step[1:] for step in sorted(steps, key=lambda s: s[0])], owned
+        return self._fit_gear(steps)
+
+    def _owned(self):
+        """Huecos que ya tienen la pieza de la build."""
+        found = set()
+        for item in _wanted(self.data.get("inventory_slots", []), self.me.level):
+            slot = SLOTS.get((item.entry["inventory_id"], item.entry.get("slot_x") or 0))
+            if current := self.me.equipment.get(slot):
+                unique = str(item.entry.get("unique_name") or "").strip()
+                rows = [line.strip().casefold() for line in plain_text(item.entry).splitlines() if line.strip()][:2]
+                if unique.casefold() in (current.name.casefold(), current.base.casefold()) if unique else \
+                        current.rarity in ("Rare", "Unique") and current.name.casefold() in rows:
+                    found.add(slot)
+        return found
 
     @staticmethod
     def _compare(rows, current):
@@ -578,6 +753,10 @@ class _Planner:
             line = mine.get(template(row))
             found.append((row, f"Now: {line}" if line else ""))
         return found
+
+
+def _listed(lacking):
+    return " and ".join(f"+{amount:.0f} {attribute}" for attribute, amount in lacking.items() if attribute != "grip")
 
 
 def _unnumbered(row):
@@ -604,7 +783,8 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
             entry["weapon_set"] = weapon_set
         if start > now or end < MAX_LEVEL:
             entry["level_interval"] = [start if start > now else 1, end]
-        if text := "\n".join(filter(None, (authored.get((node, weapon_set)), note))):
+        chosen = f"Choose {plan.choices[node]}" if node in plan.choices else ""
+        if text := "\n".join(filter(None, (authored.get((node, weapon_set)), chosen, note))):
             entry["additional_text"] = text
         passives.append(entry)
 

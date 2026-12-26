@@ -1,5 +1,5 @@
-C	Marauder	47175
-C	Witch	54447
+C	Marauder	47175	15	7	7
+C	Witch	54447	7	7	15
 V	4739	Witch	spell_and_minion_damage1	Spell and Minion Damage	10% increased Spell Damage; Minions deal 10% increased Damage
 V	18845	Witch	spell_and_minion_damage2	Spell and Minion Damage	10% increased Spell Damage; Minions deal 10% increased Damage
 V	1755	Witch	spell_and_minion_damage3	Spell and Minion Damage	8% increased Spell Damage; Minions deal 8% increased Damage
@@ -40,11 +40,11 @@ A	Witch1	Infernalist	Witch
 A	Witch2	Blood Mage	Witch
 A	Witch3	Lich	Witch
 A	Witch3b	Abyssal Lich	Witch
-C	Ranger	50459
+C	Ranger	50459	7	15	7
 A	Ranger1	Deadeye	Ranger
 A	Ranger2	None	Ranger
 A	Ranger3	Pathfinder	Ranger
-C	Duelist	50986
+C	Duelist	50986	11	11	7
 V	59915	Duelist	duelist_class_start1	Attack Damage	10% increased Attack Damage
 V	2455	Duelist	duelist_class_start2	Attack Damage	8% increased Attack Damage
 V	48588	Duelist	duelist_class_start3	Attack Damage	8% increased Attack Damage
@@ -78,7 +78,7 @@ V	43383	Duelist	duelist_class_start30_	Exposed Wounds	Hits Break 30% increased A
 A	Duelist1	Master at Arms	Duelist
 A	Duelist2	Knight	Duelist
 A	Duelist3	None	Duelist
-C	Shadow	44683
+C	Shadow	44683	7	11	11
 V	10364	Shadow	shadow_class_start1	Attack Damage	10% increased Attack Damage
 V	42857	Shadow	shadow_class_start2_	Attack Damage	10% increased Attack Damage
 V	7576	Shadow	shadow_class_start3	Attack Damage	8% increased Attack Damage
@@ -117,8 +117,8 @@ V	53149	Shadow	shadow_class_start35	Immobilisation Buildup	15% increased Immobil
 A	Shadow1	Assassin	Shadow
 A	Shadow2	Infiltrator	Shadow
 A	Shadow3	None	Shadow
-C	Templar	61525
-C	Warrior	47175
+C	Templar	61525	11	7	11
+C	Warrior	47175	15	7	7
 V	6529	Warrior	warrior_class_start1	Armour	15% increased Armour
 V	38646	Warrior	warrior_class_start2	Armour	+20 to Armour
 V	1913	Warrior	warrior_class_start3	Armour	+20 to Armour
@@ -154,11 +154,11 @@ V	7721	Warrior	warrior_class_start32	Relentless	15% increased Armour; Regenerate
 A	Warrior1	Titan	Warrior
 A	Warrior2	Warbringer	Warrior
 A	Warrior3	Smith of Kitava	Warrior
-C	Sorceress	54447
+C	Sorceress	54447	7	7	15
 A	Sorceress1	Stormweaver	Sorceress
 A	Sorceress2	Chronomancer	Sorceress
 A	Sorceress3	Disciple of Varashta	Sorceress
-C	Huntress	50459
+C	Huntress	50459	7	15	7
 V	56651	Huntress	huntress_class_start1	Attack Damage	10% increased Attack Damage
 V	35234	Huntress	huntress_class_start2	Attack Damage	10% increased Attack Damage
 V	6789	Huntress	huntress_class_start3	Attack Damage	8% increased Attack Damage
@@ -180,7 +180,7 @@ V	19808	Huntress	huntress_class_start18	Accuracy	8% increased Accuracy Rating
 A	Huntress1	Amazon	Huntress
 A	Huntress2	Spirit Walker	Huntress
 A	Huntress3	Ritualist	Huntress
-C	Mercenary	50986
+C	Mercenary	50986	11	11	7
 V	11311	Mercenary	mercenary_class_start1	Armour and Evasion	+10 to Armour; +8 to Evasion Rating
 V	59779	Mercenary	mercenary_class_start2	Armour and Evasion	+10 to Armour; +8 to Evasion Rating
 V	34061	Mercenary	mercenary_class_start3	Armour and Evasion	12% increased Armour and Evasion Rating
@@ -214,7 +214,7 @@ V	43383	Mercenary	mercenary_class_start30	Exposed Wounds	Hits Break 30% increase
 A	Mercenary1	Tactician	Mercenary
 A	Mercenary2	Witchhunter	Mercenary
 A	Mercenary3	Gemling Legionnaire	Mercenary
-C	Monk	44683
+C	Monk	44683	7	11	11
 V	52980	Monk	monk_class_start1	Evasion and Energy Shield	+8 to Evasion Rating; +5 to maximum Energy Shield
 V	17366	Monk	monk_class_start2	Evasion and Energy Shield	12% increased Evasion Rating; 12% increased maximum Energy Shield
 V	18970	Monk	monk_class_start3	Evasion and Energy Shield	+8 to Evasion Rating; +5 to maximum Energy Shield
@@ -253,7 +253,7 @@ V	48198	Monk	monk_class_start35	Step Like Mist	4% increased Movement Speed; 15% 
 A	Monk1	Martial Artist	Monk
 A	Monk2	Invoker	Monk
 A	Monk3	Acolyte of Chayula	Monk
-C	Druid	61525
+C	Druid	61525	11	7	11
 V	17584	Druid	druid_class_start1	Spell and Attack Damage	8% increased Spell Damage; 8% increased Attack Damage
 V	28446	Druid	druid_class_start2	Spell and Attack Damage	10% increased Spell Damage; 10% increased Attack Damage
 V	12430	Druid	druid_class_start3_	Spell and Attack Damage	8% increased Spell Damage; 8% increased Attack Damage

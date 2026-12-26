@@ -103,13 +103,13 @@ def slot_base(slot, item):
     return (item_class, next(iter(load_data()["bases"][item_class]))) if item_class else None
 
 
-def similar_base(item_class, base, level):
+def similar_base(item_class, base, level, wearable=lambda base: True):
     """La base más avanzada del mismo tipo que se puede usar a este nivel, o "" si no se sabe."""
     bases = load_data()["bases"][item_class]
     if item_class in ("Rings", "Amulets", "Belts"):  # se eligen por su implícito, no por su nivel
         return base if gear_level(base) <= level and find_gear(base) else ""
     options = [b for b in bases if bases[b] == bases[base] and 0 < gear_level(b) <= level and not b.startswith("Rune")]
-    return max(options, key=gear_level, default="")
+    return next(filter(wearable, sorted(options, key=gear_level, reverse=True)), "")
 
 
 @dataclass
@@ -177,14 +177,34 @@ class Piece:
     wanted: list[tuple[str, str]]  # (modificador, detalle)
     search: Item
     change: dict[str, float]
+    lines: list[str]
+
+
+def fill_attributes(item_class, base, texts, wanted, level, lack):
+    """Añade a la pieza los atributos que faltarían para seguir llevando todo. Devuelve si ha sido posible."""
+    for attribute, amount in lack().items():
+        reach = easy_tier(item_class, base, f"+1 to {attribute}", level, amount) if attribute != "grip" else None
+        # Resistencias y atributos son sufijos, y solo caben tres.
+        if not reach or reach.value < amount or sum(_ladder_is_suffix(item_class, base, t) for t in texts) >= 3:
+            return False
+        texts.append(reach.text)
+        wanted.append((reach.text, "Needed to keep everything equipped"))
+    return not lack()
+
+
+def _ladder_is_suffix(item_class, base, line):
+    return any(template(tiers[0].lines[0]) == template(line) for tiers in load_pool(load_data()["bases"][item_class][base]).suffix)
 
 
 def _worst(need):
     return max(ELEMENTS, key=lambda e: need[e])
 
 
-def choose_runes(character, need):
-    """Runas para los huecos libres y, si no bastan, en lugar de las que no dan resistencias. Descuenta de «need» lo que aportan."""
+def choose_runes(character, need, allowed):
+    """Runas para los huecos libres y, si no bastan, en lugar de las que no dan resistencias. Descuenta de «need» lo que aportan.
+
+    «allowed(hueco, cuántas, de cuántas)» dice si se pueden perder esas runas y seguir llevando todo el equipo.
+    """
     chosen = []
     worn = character.equipment
     pieces = [(slot, worn[slot]) for slot in (*_ARMOUR, "Weapon 2") if slot in worn and (slot in _ARMOUR or any(worn[slot].defences.values()))]
@@ -194,10 +214,12 @@ def choose_runes(character, need):
             if replaces:
                 given = line_resistances([line for m in item.modifiers if "rune" in m.kind.lower() for line in m.lines])
                 count = 0 if any(given.values()) else item.sockets.count("S") - count
-            for _ in range(count):
+            for position in range(1, count + 1):
                 element = _worst(need)
                 if need[element] <= 0:
                     return chosen
+                if replaces and not allowed(slot, position, count):
+                    break
                 # Las Perfect cuestan mucho más y dan poco más.
                 name, value = best_rune(element, min(character.level, 49))
                 need[element] -= value
@@ -205,7 +227,7 @@ def choose_runes(character, need):
     return chosen
 
 
-def _piece(character, slot, need):
+def _piece(character, slot, need, lack):
     """La mejora fácil de un hueco: dos resistencias que falten, sin perder la vida que ya da."""
     item, level = character.equipment.get(slot), character.level
     found = slot_base(slot, item)
@@ -229,18 +251,25 @@ def _piece(character, slot, need):
             texts.append(reach.text)
     if not texts:
         return None
+    if not fill_attributes(item_class, base, texts, wanted, level, lambda: lack(slot, item_class, base, texts)):
+        return None
     life = item.totals.get("Life", 0) if item else 0
     if life and (reach := easy_tier(item_class, base, "+1 to maximum Life", level, life)):
         text = f"+{min(reach.value, life):.0f} to maximum Life"
         wanted.append((text, f"Yours gives +{life:.0f}"))
         texts.append(text)
-    if item_class != "Rings" and (better := similar_base(item_class, base, level)):
+    if item_class != "Rings" and (
+            better := similar_base(item_class, base, level, lambda b: not lack(slot, item_class, b, texts))):
         wanted.append((better, f"Or a similar base. Requires level {gear_level(better)}"))
-    return Piece(slot, item, base, wanted, search_for(item_class, base, texts), change)
+        base = better
+    return Piece(slot, item, base, wanted, search_for(item_class, base, texts), change, texts)
 
 
-def choose_pieces(character, need, keep):
-    """Piezas que conviene cambiar, de la que más ayuda a la que menos. «keep»: huecos que ya tienen la de la build."""
+def choose_pieces(character, need, keep, lack, chosen_piece):
+    """Piezas que conviene cambiar, de la que más ayuda a la que menos. «keep»: huecos que ya tienen la de la build.
+
+    «lack(hueco, clase, base, líneas)» son los atributos que faltarían con esa pieza; «chosen_piece», a quién avisar de cada elegida.
+    """
     slots = [*_ARMOUR, "Belt", "Amulet", "Ring 1", "Ring 2"]
     off_hand = slot_base("Weapon 2", character.equipment.get("Weapon 2"))
     if off_hand and (off_hand[0] in OFF_HAND - {"Quivers"} or "Shield" in off_hand[0]):
@@ -251,11 +280,12 @@ def choose_pieces(character, need, keep):
         return sum(max(0, need[e] - (change[e] if change else 0)) for e in ELEMENTS)
 
     while missing() > 0 and len(chosen) < MAX_PIECES:
-        options = [p for slot in slots if slot not in keep and (p := _piece(character, slot, need))]
+        options = [p for slot in slots if slot not in keep and (p := _piece(character, slot, need, lack))]
         best = min(options, key=lambda p: missing(p.change), default=None)
         if not best or missing() - missing(best.change) < 8:
             break
         chosen.append(best)
+        chosen_piece(best)
         slots.remove(best.slot)
         for element in ELEMENTS:
             need[element] -= best.change[element]
@@ -269,10 +299,12 @@ class StandIn:
     base: str
     wanted: list[tuple[str, str]]
     search: Item
+    lines: list[str]
 
 
-def stand_in(item_class, base, rows, current, level):
-    """Una pieza rara con lo que se pueda conseguir ya de «rows», o None si no hay nada parecido o la actual ya sirve."""
+def stand_in(item_class, base, rows, current, level, lack):
+    """Una pieza rara con lo que se pueda conseguir ya de «rows», o None si no hay nada parecido la actual ya sirve o no se podría
+    llevar. «lack(clase, base, líneas)» son los atributos que faltarían."""
     found = []
     single = [row.replace("all Elemental Resistances", f"{e} Resistance") for row in rows if row.endswith("% to all Elemental Resistances") for e in ELEMENTS]
     whole = [row for row in rows if easy_tier(item_class, base, row, level)]
@@ -290,7 +322,13 @@ def stand_in(item_class, base, rows, current, level):
     covered = sum(mine.get(template(f.text), 0) >= 0.8 * f.value for f in found)
     if not found or covered * 2 >= len(found):
         return None
-    wanted = [(f.text, f.detail) for f in found]
-    if better := similar_base(item_class, base, level):
+    wanted, texts = [(f.text, f.detail) for f in found], [f.text for f in found]
+    usable = base if gear_level(base) <= level else ""
+    better = similar_base(item_class, base, level, lambda b: not lack(item_class, b, texts))
+    if not better:
+        better = similar_base(item_class, base, level) or usable
+        if better and not fill_attributes(item_class, better, texts, wanted, level, lambda: lack(item_class, better, texts)):
+            return None
+    if better:
         wanted.append((better, f"Or a similar base. Requires level {gear_level(better)}"))
-    return StandIn(better or base, wanted, search_for(item_class, base, [f.text for f in found]))
+    return StandIn(better or base, wanted, search_for(item_class, base, texts), texts)

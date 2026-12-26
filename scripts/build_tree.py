@@ -30,7 +30,7 @@ def build_tree(data):
     starts = {index: key for key, node in nodes.items() for index in node.get("classStartIndex", [])}
     rows = []
     for index, info in enumerate(data["classes"]):
-        rows.append(("C", info["name"], starts[index]))
+        rows.append(("C", info["name"], starts[index], *(info[f"base_{a}"] for a in ("str", "dex", "int"))))
         for owner in (info, *info["ascendancies"]):
             for base, override in dict(owner.get("overridePairs") or {}).items():
                 node = data["skillOverrides"].get(str(override)) or nodes.get(str(override))
@@ -68,7 +68,11 @@ def build_gems(folder):
         level = 0 if support else levels.get(value("grantedEffectId"), {}).get(int(value("Tier") or 0), 0)
         folder_name, game = value("gameId").rsplit("/", 1)
         # La familia agrupa las que hacen lo mismo; el tier es el de la gema sin tallar que hace falta (0: ninguna).
-        details = value("name"), kind, level, value("gemFamily") if support else "", int(value("Tier") or 0) if support else 0
+        # Peso de cada atributo en lo que exige y nivel de personaje que pide cada nivel de la gema: de ahí sale el requisito.
+        weights = ",".join(re.search(rf"req{a} = (\d+)", body)[1] if f"req{a} = " in body else "0" for a in ("Str", "Dex", "Int"))
+        needs = levels.get(value("grantedEffectId"), {}) if not support else {}
+        details = (value("name"), kind, level, value("gemFamily") if support else "", int(value("Tier") or 0) if support else 0, weights,
+                   ",".join(str(needs.get(n, 0)) for n in range(1, max(needs, default=0) + 1)))
         rows[game] = (game, *details, folder_name.rsplit("/", 1)[-1])
         other = key.rsplit("/", 1)[-1]
         rows.setdefault(other, (other, *details, ""))
@@ -83,13 +87,20 @@ def build_respec(folder):
 
 
 def build_gear(folder):
-    """(nombre, nivel que exige, base, modificadores) de cada base y objeto único. Los dos últimos, solo en los únicos."""
-    levels = {}
+    """(nombre, nivel que exige, base, modificadores, atributos que exige) de cada base y objeto único.
+
+    La base y los modificadores, solo en los únicos; los atributos, solo en las bases.
+    """
+    levels, needs = {}, {}
     for file in sorted((folder / "Bases").glob("*.lua")):
         for body in re.findall(r'itemBases\["[^"]+"\] = \{(.*?)\n\}', file.read_text("utf-8"), re.S):
             level = re.search(r"req = \{[^}]*level = (\d+)", body)
             name = re.search(r'\tname = "([^"]+)"', body)[1]
             levels[name] = min(levels.get(name, 100), int(level[1]) if level else 0)
+            values = re.search(r"req = \{([^}]*)\}", body)
+            values = dict(re.findall(r"(str|dex|int) = (\d+)", values[1])) if values else {}
+            if values:  # con el mismo nombre, el requisito más alto
+                needs[name] = tuple(map(max, needs.get(name, (0, 0, 0)), (int(values.get(a, 0)) for a in ("str", "dex", "int"))))
     uniques = {}
     for file in sorted((folder / "Uniques").rglob("*.lua")):
         for text in re.findall(r"\[\[\n(.*?)\]\]", file.read_text("utf-8"), re.S):
@@ -98,8 +109,8 @@ def build_gear(folder):
             own = [int(n) for n in re.findall(r"^(?:Requires Level|LevelReq:?) (\d+)", text, re.M)]
             found = [b for b in bases if b in levels]
             uniques[lines[0]] = max([levels[b] for b in found][-1:] + own, default=0), *found[-1:], unique_mods(lines)
-    rows = {name: (level,) for name, level in levels.items() if level} | {name: values for name, values in uniques.items() if len(values) == 3}
-    return sorted((name, *(*values, "", "")[:3]) for name, values in rows.items())
+    rows = {name: (level,) for name, level in levels.items() if level or name in needs} | {name: values for name, values in uniques.items() if len(values) == 3}
+    return sorted((name, *(*values, "", "")[:3], ",".join(map(str, needs.get(name, ()))) if len(values) == 1 else "") for name, values in rows.items())
 
 
 def unique_mods(lines):
