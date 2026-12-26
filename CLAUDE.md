@@ -49,10 +49,23 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 
 - `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú
 - `./scripts/test` pasa el verificador y los tests
+- `./scripts/integrate` lleva la rama de la sesión a `main` y la sube
 - `./pathcompanion [open]|inspect|plan|equip|link|import|hide|quit|migrate`
+
+## Sesiones simultáneas
+
+Puede haber varias sesiones a la vez. La copia principal (rama `main`) es la app que usa el usuario: no se edita en ella ni se cambia de rama.
+
+- Antes del primer cambio, si no estás ya en un worktree, crea uno con `EnterWorktree` (o `git worktree add --no-track -b <tema> .claude/worktrees/<tema> origin/main`). Trabaja y haz los commits solo ahí.
+- Al terminar cada cambio coherente, `./scripts/integrate`: por turnos, une `main` a tu rama, pasa los tests, sube y actualiza la copia principal. Si hay conflicto, conserva la intención de ambos cambios, haz commit y repítelo; si no está claro, pregunta.
+- No toques worktrees, ramas ni cambios sin guardar de otras sesiones. No uses `git stash`: es común a todos los worktrees.
+- Migraciones: si al integrar coincide el número con otra, renumera la tuya (aún sin publicar) y borra la base de datos de tu worktree.
+- Archivos generados de `assets/`: ante un conflicto, no los mezcles a mano; ejecuta de nuevo su script.
+- Cada worktree tiene su base de datos (vacía) y su propia instancia de la app, y no puede cambiar los atajos de niri ni ejecutar `./scripts/setup`.
+- Al acabar la sesión, con todo integrado, borra tu worktree y tu rama (`git branch -d`, nunca `-D`).
 
 ## Git
 
 El usuario ha pedido commits automáticos: al terminar cada cambio coherente y con `./scripts/test` en verde, haz commit sin preguntar, con mensaje en español.
-También ha pedido push automático (2026-12-26): después de cada commit, `git push origin main`. El repositorio es **público**: antes del commit, comprueba que no incluye datos personales, nombres de sus personajes, claves ni capturas sin su permiso, y que el material ajeno nuevo está en `THIRD-PARTY.md`.
-Si el push se rechaza, no lo fuerces: mira qué ha cambiado en GitHub y explícaselo. Nunca uses `--no-verify` ni `--force`, ni reescribas el historial, sin que lo pida.
+También ha pedido push automático (2026-12-26): después de cada cambio, `./scripts/integrate`. El repositorio es **público**: antes del commit, comprueba que no incluye datos personales, nombres de sus personajes, claves ni capturas sin su permiso, y que el material ajeno nuevo está en `THIRD-PARTY.md`.
+Si el push se rechaza, repite `./scripts/integrate`; si persiste, no lo fuerces: mira qué ha cambiado en GitHub y explícaselo. Nunca uses `--no-verify` ni `--force`, ni reescribas el historial, sin que lo pida.

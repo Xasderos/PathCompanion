@@ -1,2 +1,7 @@
 #!/bin/sh
+# main solo avanza con scripts/integrate, para que dos sesiones no se pisen.
+if [ "$(git symbolic-ref --quiet --short HEAD)" = main ]; then
+    echo "Do not commit on main: work in a branch or worktree and run ./scripts/integrate (see CLAUDE.md)" >&2
+    exit 1
+fi
 exec ./scripts/test

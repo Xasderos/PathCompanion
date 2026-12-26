@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pathcompanion.shortcuts import LAUNCHER, ShortcutError, Shortcuts, parse_kdl
 
@@ -16,6 +17,12 @@ BINDS = r'''binds {
 
 
 class ShortcutsTest(unittest.TestCase):
+    def test_development_copy_does_not_touch_the_user_shortcuts(self):
+        with mock.patch.dict("os.environ", NIRI_CONFIG=str(self.config)), mock.patch("pathcompanion.shortcuts.IS_WORKTREE", True):
+            with self.assertRaisesRegex(ShortcutError, "development copy"):
+                self.save({"inspect": "Mod+X"})
+        self.assertFalse((self.dir / "cfg/pathcompanion.kdl").exists())
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

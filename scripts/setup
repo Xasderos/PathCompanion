@@ -3,6 +3,10 @@
 set -e
 cd "$(dirname "$0")/.."
 root=$(pwd)
+if [ -f .git ]; then
+    echo "This is a development worktree: run setup from the main checkout." >&2
+    exit 1
+fi
 git config core.hooksPath .githooks
 ./pathcompanion migrate
 

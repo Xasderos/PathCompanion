@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pathcompanion.db import ROOT
+from pathcompanion.db import IS_WORKTREE, ROOT
 
 LAUNCHER = ROOT / "pathcompanion"
 OWN_FILE = "cfg/pathcompanion.kdl"
@@ -229,6 +229,8 @@ class Shortcuts:
 
     def save(self, changes, check=None):
         """Aplica {orden: combinación o None} en el archivo propio y valida el resultado."""
+        if IS_WORKTREE and self.config == config_path():
+            raise ShortcutError("This is a development copy: change the shortcuts from the installed app.")
         own = {b.action: b.combo for b in self.binds if b.action and self.is_own(b)} | changes
         combos = [c for c in own.values() if c]
         if len({self.normalize(c) for c in combos}) != len(combos):

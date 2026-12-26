@@ -6,6 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = ROOT / "db" / "migrations"
 DEFAULT_PATH = ROOT / "data" / "pathcompanion.db"
+# En un worktree de git, «.git» es un archivo: es una copia de desarrollo, no la app instalada del usuario.
+IS_WORKTREE = (ROOT / ".git").is_file()
 
 
 def open_database(path=DEFAULT_PATH, migrations=MIGRATIONS):

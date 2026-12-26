@@ -1,5 +1,6 @@
 """Panel independiente dibujado por el compositor; no toca la ventana del juego."""
 import ctypes
+import hashlib
 import time
 
 # Debe cargarse antes que GTK: https://github.com/wmww/gtk4-layer-shell/blob/main/linking.md
@@ -17,7 +18,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
 from pathcompanion import equipment
 from pathcompanion.builds import BuildError
 from pathcompanion.clipboard import KeyPressGate, read_once
-from pathcompanion.db import open_database
+from pathcompanion.db import IS_WORKTREE, ROOT, open_database
 from pathcompanion.goal import Plans, price_recipe
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, message_view, price_view, save_buttons, trade_button, verdict_view
@@ -30,9 +31,13 @@ from pathcompanion.theme import Theme
 from pathcompanion.trade import can_search, prepare
 from pathcompanion.tray import show_tray_icon
 
+APPLICATION_ID = "io.github.pathcompanion"
+if IS_WORKTREE:  # con el mismo nombre, las órdenes llegarían a la app abierta por el usuario
+    APPLICATION_ID += ".dev" + hashlib.sha256(str(ROOT).encode()).hexdigest()[:8]
+
 
 class Companion(Adw.Application):
-    def __init__(self, read=read_once, application_id="io.github.pathcompanion", open_db=open_database, market=None):
+    def __init__(self, read=read_once, application_id=APPLICATION_ID, open_db=open_database, market=None):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self._read = read
         self._open_db = open_db

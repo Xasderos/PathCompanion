@@ -1,0 +1,42 @@
+#!/bin/sh
+# Lleva la rama de esta sesión a main, de una sesión en una: une main, pasa los tests, sube y actualiza la copia principal.
+# Nunca reescribe commits ni fuerza el push. Ver «Sesiones simultáneas» en CLAUDE.md.
+set -e
+cd "$(dirname "$0")/.."
+
+fail() { echo "integrate: $*" >&2; exit 1; }
+
+branch=$(git symbolic-ref --quiet --short HEAD) || fail "not on a branch"
+[ "$branch" != main ] || fail "run it from a session worktree, not from main"
+
+# Un solo turno para todos los worktrees; el sistema libera el bloqueo aunque el script muera.
+exec 9> "$(git rev-parse --path-format=absolute --git-common-dir)/integrate.lock"
+flock -w 600 9 || fail "another session is still integrating; try again later"
+
+[ -z "$(git status --porcelain)" ] || fail "commit your changes first (or finish the pending merge)"
+git fetch --quiet origin main 9>&-
+
+if ! git merge-base --is-ancestor origin/main HEAD; then
+    git merge --no-edit -m "Une main con $branch" origin/main 9>&- ||
+        fail "conflicts with main: resolve them here, commit and run it again"
+fi
+
+# --no-renames: renombrar una migración publicada cuenta como borrarla.
+changed=$(git diff --no-renames --name-only --diff-filter=a origin/main HEAD -- db/migrations)
+[ -z "$changed" ] || fail "published migrations cannot change; create a new one: $changed"
+
+if git merge-base --is-ancestor HEAD origin/main; then
+    echo "Nothing to integrate"
+else
+    ./scripts/test 9>&-
+    [ -z "$(git status --porcelain)" ] || fail "the tests left changes in the worktree"
+    git push --quiet origin HEAD:refs/heads/main 9>&- || fail "push rejected; main may have moved: run it again"
+    echo "Integrated $branch into main"
+fi
+
+# La copia principal es la app que usa el usuario: solo avanza si no hay nada que pisar.
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+if [ "$(git -C "$main" symbolic-ref --quiet --short HEAD)" != main ] ||
+    ! git -C "$main" merge --quiet --ff-only origin/main 9>&-; then
+    echo "integrate: main is published, but $main was not updated; check it with git status" >&2
+fi

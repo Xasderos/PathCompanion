@@ -1,0 +1,3 @@
+# Archivos generados: si dos ramas los cambian, git avisa en vez de mezclar líneas. Se regeneran con su script.
+assets/*.json -merge
+assets/*.tsv -merge

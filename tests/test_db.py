@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pathcompanion.db import open_database
+from pathcompanion.db import MIGRATIONS, open_database
 
 
 class DatabaseTest(unittest.TestCase):
@@ -21,6 +21,11 @@ class DatabaseTest(unittest.TestCase):
         self.assertEqual(db.execute("SELECT count(*) FROM character").fetchone()[0], 1)
         db.close()
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_migration_numbers_are_unique_and_consecutive(self):
+        # Dos sesiones pueden crear a la vez la misma migración: la segunda en integrarse renumera la suya.
+        numbers = [int(file.name.split("_")[0]) for file in sorted(MIGRATIONS.glob("*.sql"))]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
 
     def test_rejects_mixed_games_and_unknown_sources(self):
         db = open_database(":memory:")
