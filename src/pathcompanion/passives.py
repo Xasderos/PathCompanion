@@ -13,12 +13,13 @@ _loaded = {}
 class Node:
     id: str
     ascendancy: str
-    flags: str  # n notable, k clave, j joya, a atributo, f gratuita, m maestría, s inicio
+    flags: str  # n notable, k clave, j joya, a atributo, f gratuita, m maestría, s inicio, w da un conjunto de armas más
     name: str
     stats: str
     near: set[int]
     needs: list[int]  # pasivas que la desbloquean
     points: int  # puntos de pasivas que concede
+    special: int  # puntos que pasan a poder especializarse por conjunto de armas
 
     @property
     def is_goal(self):
@@ -61,9 +62,9 @@ def load_tree():
         tree, variants = Tree(), []
         for kind, *row in _rows("tree.tsv"):
             if kind == "N":
-                key, name_id, ascendancy, flags, name, stats, near, needs, points = row
+                key, name_id, ascendancy, flags, name, stats, near, needs, points, special = row
                 node = Node(name_id, ascendancy, flags, name, stats, {int(n) for n in near.split(",") if n},
-                            [int(n) for n in needs.split(",") if n], int(points))
+                            [int(n) for n in needs.split(",") if n], int(points), int(special))
                 tree.nodes[int(key)] = node
                 if name_id:
                     tree.by_id[name_id] = int(key)
@@ -104,10 +105,50 @@ def points_at(level, quests=None):
     return level - 1 + quests
 
 
-def used_points(taken):
-    """Un punto de conjunto de armas vale para una pasiva en cada conjunto: solo cuenta el más usado."""
-    sets = list(taken.values())
-    return sets.count(0) + max((sets.count(n) for n in set(sets) if n), default=0)
+@dataclass
+class Budget:
+    """Puntos disponibles. Cada conjunto de armas tiene su propio cupo.
+
+    Con cada conjunto cuentan las pasivas comunes y las suyas: juntas no pueden pasar del total de puntos. Además, solo se pueden
+    especializar los puntos de misiones y los que convierta la ascendencia. Lo gastado en un conjunto no resta a los otros.
+    """
+    quests: int | None = None  # None: todos los que corresponden al nivel
+    extra: int = 0  # puntos que da la ascendencia
+    special: int = 0  # los que convierte en especializables
+    sets: int = 2
+    slack: dict[int, int] = field(default_factory=dict)  # 0: total; los demás, por conjunto
+
+    def total(self, level):
+        return points_at(level, self.quests) + self.extra + self.slack.get(0, 0)
+
+    def limit(self, level, number):
+        own = points_at(level, self.quests) - (level - 1) + self.special if number <= self.sets else 0
+        return own + self.slack.get(number, 0)
+
+    def _numbers(self, taken):
+        return range(1, max(self.sets, *taken.values(), 1) + 1)
+
+    def accept(self, taken, level):
+        """El personaje ya tiene estos puntos gastados: el cálculo nunca puede dar menos."""
+        sets = list(taken.values())
+        self.slack = {}
+        slack = {n: max(0, sets.count(n) - self.limit(level, n)) for n in self._numbers(taken)}
+        slack[0] = max(0, sets.count(0) + max(sets.count(n) for n in self._numbers(taken)) - self.total(level))
+        self.slack = slack
+
+    def over(self, taken, level):
+        """(conjuntos que pasan de su cupo, conjuntos que con las comunes pasan del total)"""
+        sets = list(taken.values())
+        count = {n: sets.count(n) for n in self._numbers(taken)}
+        return ({n for n, used in count.items() if used > self.limit(level, n)},
+                {n for n, used in count.items() if used + sets.count(0) > self.total(level)})
+
+    def free(self, taken, level):
+        """{0: puntos libres para cualquier pasiva, conjunto: los que además le quedan solo a él}"""
+        sets = list(taken.values())
+        room = {n: self.total(level) - sets.count(0) - sets.count(n) for n in self._numbers(taken)}
+        common = max(0, min(room.values()))
+        return {0: common, **{n: max(0, min(left, self.limit(level, n) - sets.count(n)) - common) for n, left in room.items()}}
 
 
 @dataclass
@@ -199,19 +240,22 @@ def link_target(tree, start, target, current):
     return links
 
 
-def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), extra=0, quests=None):
-    """Pasos para llegar de «current» a «target» sin dejar nunca pasivas desconectadas.
+def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), budget=None):
+    """Pasos para llegar de «current» a «target» sin dejar nunca pasivas desconectadas ni gastar puntos que no hay.
 
-    Primero se reasignan los puntos que ya hay; cuando no bastan, se espera al nivel que da los siguientes.
-    «order» es {pasiva: prioridad}, menor antes. «unlocked» son las pasivas de ascendencia con las que se contará.
+    Primero se reasignan los puntos que ya hay, cada conjunto de armas con los suyos; cuando no bastan, se espera al nivel que da
+    los siguientes. «order» es {pasiva: prioridad}, menor antes. «unlocked» son las pasivas de ascendencia con las que se contará.
     """
+    budget = budget or Budget()
+    budget.accept(current, level)
     links = link_target(tree, start, target, current)
     goal = {**links, **target}
     taken = dict(current)
     # Puede haber pasivas sin conexión por efectos especiales: esas no obligan a mantener ningún camino.
     loose = set(taken) - set(connected(tree, start, taken))
-    extra += max(0, used_points(taken) - points_at(level, quests) - extra)  # nunca menos puntos que los ya usados
     returned, moves, removed, last = set(), [], {}, None
+    waiting = set()  # conjuntos (0: comunes) que no pueden avanzar hasta el siguiente nivel
+    longest = {}  # en el último nivel, cuántos puntos seguidos caben en cada uno
 
     def take_out(node):
         nonlocal last
@@ -220,12 +264,11 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
         removed[node] = taken.pop(node)
         last = node
 
-    def safe(node):
-        """Si se puede cambiar una pasiva de conjunto de armas sin dejar otras sin conexión."""
-        after = {**taken, node: goal[node]}
-        return len(set(connected(tree, start, after)) - loose) == len(set(after) - loose)
+    def cut_off(taken):
+        return set(taken) - loose - set(connected(tree, start, taken))
 
     def next_path():
+        """(conjunto, camino) hacia lo siguiente que se puede asignar, o None."""
         anchored = {n: s for n, s in goal.items() if taken.get(n) == s}
         ready = connected(tree, start, anchored)
         best, common = None, {start: (0, None)}
@@ -235,7 +278,8 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
                     return None
                 if taken.get(node) == goal[node]:
                     return 0
-                if node in taken and not safe(node):
+                # Cambiar una pasiva de conjunto de armas puede dejar sin conexión a otras.
+                if node in taken and cut_off({**taken, node: number}):
                     return None
                 needs = tree.nodes[node].needs
                 return 1 if all(n in taken or n in unlocked for n in needs) else None
@@ -243,56 +287,80 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             found = _paths(tree, {**common, **{n: (0, None) for n in ready if goal[n] == number}}, cost)
             if not number:
                 common = found
+            if number in waiting:
+                continue
             for node, (price, _) in found.items():
-                if price and goal.get(node) == number:
+                if price and goal.get(node) == number and price <= longest.get(number, price):
                     # Los objetivos son los nodos importantes; los pequeños sueltos quedan para el final.
                     rank = (not tree.nodes[node].is_goal, order.get(node, 0) if node in target else 0, price, node)
                     if best is None or rank < best[0]:
-                        best = rank, [n for n in _trace(found, node) if n != start and taken.get(n) != goal[n]]
-        return best[1] if best else None
+                        best = rank, number, [n for n in _trace(found, node) if n != start and taken.get(n) != goal[n]]
+        return best[1:] if best else None
 
-    def pick_removal():
-        flood = connected(tree, start, taken)
-        extras = [n for n in taken if taken[n] != goal.get(n)]
-        if not extras:
-            return None
-        order_out = [n for n in extras if n in loose]
-        beside = [n for n in reversed(flood) if last is not None and n in tree.nodes[last].near]
-        wanted = [n for n in (*beside, *reversed(flood)) if n in extras]
-        # Si las que sobran sostienen otras que se quedan, estas se devuelven un momento, una sola vez.
-        wanted += [n for n in reversed(flood) if n in current and n not in extras and n not in returned]
-        # Antes las que liberan un punto: quitar una del conjunto de armas menos usado no libera nada.
-        sets = [s for s in taken.values() if s]
-        most = max(map(sets.count, sets), default=0)
-        for node in sorted((*order_out, *wanted), key=lambda n: taken[n] and sets.count(taken[n]) < most):
-            rest = {n: s for n, s in taken.items() if n != node}
-            if node in loose or len(connected(tree, start, rest)) == len(flood) - 1:
+    def removable(nodes):
+        """La primera que se puede quitar sin desconectar otras."""
+        for node in nodes:
+            if node in loose or not cut_off({n: s for n, s in taken.items() if n != node}):
                 return node
         return None
 
+    def pick_removal(own, total):
+        """La siguiente pasiva que conviene devolver para que quepan los puntos, o None si devolver no sirve."""
+        flood = connected(tree, start, taken)[::-1]  # de fuera hacia dentro
+        near = tree.nodes[last].near if last is not None else ()
+        flood = [n for n in taken if n in loose] + [n for n in flood if n in near] + [n for n in flood if n not in near]
+        extras = [n for n in flood if taken[n] != goal.get(n)]
+        # Si las que sobran sostienen otras que se quedan, estas se devuelven un momento, una sola vez.
+        held = cut_off({n: s for n, s in taken.items() if goal.get(n) == s})
+        held = [n for n in flood if n in held and goal.get(n) == taken[n] and n not in returned]
+        sets = {taken[n] for n in extras}
+        if own:  # solo se libera devolviendo pasivas de ese mismo conjunto
+            return removable(n for n in extras + held if taken[n] in own) if own <= sets else None
+        if 0 not in sets and not total <= sets:
+            return None
+        first = total if len(total) == 1 else {0}
+        rank = [first, total | {0}, set(goal.values()) | sets]
+        ordered = sorted(extras, key=lambda n: next(i for i, group in enumerate(rank) if taken[n] in group))
+        return removable(ordered + held)
+
+    def pick_conversion():
+        """La siguiente que devolver para que otra pueda cambiar de conjunto de armas."""
+        for node, number in taken.items():
+            if node in goal and goal[node] != number and (hanging := cut_off({**taken, node: goal[node]})):
+                hanging |= cut_off({n: s for n, s in taken.items() if n not in hanging})  # y lo que a su vez sostienen
+                found = removable(n for n in connected(tree, start, taken)[::-1] if n in hanging and n not in returned)
+                if found is not None:
+                    return found
+        return None
+
     while True:
-        path = next_path()
-        if not path:
-            # Quizá solo falte retirar lo que depende de una pasiva que cambia de conjunto de armas.
-            node = pick_removal() if any(n in goal and goal[n] != s for n, s in taken.items()) else None
-            if node is None:
-                break
-            take_out(node)
-            continue
-        if used_points({**taken, **{n: goal[n] for n in path}}) > points_at(level, quests) + extra:
-            node = pick_removal()
+        step = next_path()
+        if not step:
+            node = pick_conversion()
             if node is not None:
                 take_out(node)
-                continue
-            if level == MAX_LEVEL:
+            elif waiting and level < MAX_LEVEL:
+                level += 1
+                waiting.clear()
+            else:
                 break
-            level += 1
             continue
+        number, path = step
         added = {n: goal[n] for n in path}
+        own, total = budget.over({**taken, **added}, level)
+        if own or total:
+            node = pick_removal(own, total)
+            if node is not None:
+                take_out(node)
+            elif level < MAX_LEVEL:
+                waiting.add(number)
+            else:
+                longest[number] = len(path) - 1
+            continue
         taken.update(added)
         moves.append(Move(level, removed, added, path[-1], dict(taken)))
         removed = {}
     if removed:  # no cabía nada más: lo devuelto sin usar se queda como estaba
-        taken.update(removed)
+        taken.update({n: s for n, s in removed.items() if n not in taken})
     left = {n: s for n, s in target.items() if taken.get(n) != s}
     return Route(moves, links, left, {n: s for n, s in taken.items() if n not in goal})

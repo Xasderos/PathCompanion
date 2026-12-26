@@ -50,7 +50,7 @@ class PlanDialog(Adw.Dialog):
                              active=quests is None)
         points = Adw.SpinRow.new_with_range(0, MAX_QUEST_POINTS, 1)
         points.set_title("Puntos de misiones que tienes")
-        points.set_subtitle("El plan no contará con más.")
+        points.set_subtitle("Son los que se pueden especializar en cada conjunto de armas. El plan no contará con más.")
         points.set_value(quests or 0)
         phase = Adw.SpinRow.new_with_range(*limits, 1)
         phase.set_title("Pasivas por fase")

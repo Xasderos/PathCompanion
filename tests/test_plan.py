@@ -5,7 +5,7 @@ from pathcompanion import equipment
 from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
-from pathcompanion.passives import connected, find_gem, load_tree, plan_route, points_at, used_points
+from pathcompanion.passives import Budget, connected, find_gem, load_tree, plan_route, points_at
 from pathcompanion.plan import make_plan, phase_build
 from pathcompanion.pob import Build, Skill, parse_build
 from test_equipment import XML
@@ -38,9 +38,10 @@ def steps(plan):
 
 
 class RouteTest(unittest.TestCase):
-    def check(self, class_name, level, current, target):
+    def check(self, class_name, level, current, target, budget=None):
         start = TREE.starts[class_name]
-        route = plan_route(TREE, start, level, current, target, {})
+        budget = budget or Budget()
+        route = plan_route(TREE, start, level, current, target, {}, budget=budget)
         taken = dict(current)
         for move in route.moves:
             for node, weapon_set in move.removed.items():
@@ -48,7 +49,7 @@ class RouteTest(unittest.TestCase):
             taken.update(move.added)
             self.assertEqual(taken, move.taken)
             self.assertEqual(len(connected(TREE, start, taken)), len(taken))
-            self.assertLessEqual(used_points(taken), max(points_at(move.level), used_points(current)))
+            self.assertEqual(budget.over(taken, move.level), (set(), set()))
             self.assertGreaterEqual(move.level, level)
             level = move.level
         return route, taken
@@ -68,9 +69,54 @@ class RouteTest(unittest.TestCase):
         ends = [n for n in list(target)[::-1] if len(connected(TREE, start, {k: v for k, v in target.items() if k != n})) == 59][:6]
         current = dict(target)
         target |= dict.fromkeys(ends[:3], 1) | dict.fromkeys(ends[3:], 2)
-        self.assertEqual(used_points(target), 57)
         route, taken = self.check("Ranger", 50, current, target)
         self.assertEqual((route.left, taken), ({}, target))
+
+    def specialised(self, start, common, *sizes):
+        """Árbol con tantas pasivas comunes y, colgando de ellas, tantas de cada conjunto de armas."""
+        taken = grow(start, common)
+        spare = [n for n in grow(start, common + 150) if n not in taken]
+        for number, size in enumerate(sizes, 1):
+            for _ in range(size):
+                node = next(n for n in spare if n not in taken and len(connected(TREE, start, taken | {n: number})) == len(taken) + 1)
+                taken[node] = number
+        return taken
+
+    def test_each_weapon_set_has_its_own_points(self):
+        budget = Budget()
+        # A nivel 40: 39 puntos de nivel y 8 de misiones, que valen a la vez en los dos conjuntos.
+        self.assertEqual(budget.over({**dict.fromkeys(range(39), 0), **dict.fromkeys(range(100, 108), 1), **dict.fromkeys(range(200, 208), 2)}, 40),
+                         (set(), set()))
+        self.assertEqual(budget.over({**dict.fromkeys(range(30), 0), **dict.fromkeys(range(100, 109), 1)}, 40), ({1}, set()))
+        self.assertEqual(budget.over({**dict.fromkeys(range(40), 0), **dict.fromkeys(range(100, 108), 2)}, 40), (set(), {2}))
+        self.assertEqual(budget.over({1: 3}, 40), ({3}, set()))
+        self.assertEqual(budget.free({**dict.fromkeys(range(39), 0), **dict.fromkeys(range(100, 108), 1), 200: 2}, 40), {0: 0, 1: 0, 2: 7})
+        self.assertEqual(Budget(quests=4, special=6, sets=3).limit(40, 3), 10)
+
+    def test_free_points_of_one_set_do_not_touch_the_other(self):
+        start = TREE.starts["Ranger"]
+        full = self.specialised(start, 39, 8, 8)
+        second = [n for n, s in full.items() if s == 2]
+        current = {n: s for n, s in full.items() if n not in second[-3:]}
+        route, taken = self.check("Ranger", 40, current, full)
+        self.assertEqual((taken, [m.level for m in route.moves]), (full, [40] * len(route.moves)))
+        self.assertFalse(any(m.removed for m in route.moves))
+
+    def test_swaps_inside_the_same_set(self):
+        start = TREE.starts["Ranger"]
+        full = self.specialised(start, 39, 8, 8)
+        first = [n for n, s in full.items() if s == 1]
+        target = {n: s for n, s in full.items() if n != first[-1]}
+        extra = next(n for n in grow(start, 190) if n not in full and len(connected(TREE, start, target | {n: 1})) == len(full))
+        route, taken = self.check("Ranger", 40, full, target | {extra: 1})
+        self.assertEqual([(m.level, m.removed, m.added) for m in route.moves], [(40, {first[-1]: 1}, {extra: 1})])
+
+    def test_set_limit(self):
+        start = TREE.starts["Ranger"]
+        target = self.specialised(start, 30, 30)
+        for budget, left in ((Budget(), 6), (Budget(special=6), 0)):
+            route, taken = self.check("Ranger", 90, {}, target, budget)
+            self.assertEqual(len(route.left), left)
 
     def test_fills_gaps_and_other_classes(self):
         target = grow(TREE.starts["Witch"], 40)
@@ -84,7 +130,7 @@ class RouteTest(unittest.TestCase):
     def test_stops_at_the_last_level(self):
         target = grow(TREE.starts["Ranger"], 200)
         route, taken = self.check("Ranger", 90, {}, target)
-        self.assertEqual(used_points(taken), points_at(100))
+        self.assertEqual(len(taken), points_at(100))
         self.assertEqual(len(route.left), 200 - 123)
 
 
@@ -154,6 +200,21 @@ class PlanTest(unittest.TestCase):
         del data["ascendancy"]
         self.assertIn("no indica su clase", make_plan(self.me, data).warning)
         self.assertIn("No se reconoce la clase", make_plan(Build("Nada", "", 30, {}, {}), data).warning)
+
+    def test_weapon_sets_are_shown_apart(self):
+        start = TREE.starts["Duelist"]
+        third = next(n for n, i in TREE.nodes.items() if "w" in i.flags)
+        common = grow(start, 30)
+        ends = [n for n in grow(start, 120) if n not in common and len(connected(TREE, start, common | {n: 1})) == 31][:3]
+        me = Build("Duelist", "Master at Arms", 40, {}, common | {third: 0} | {n: 3 for n in ends[:2]})
+        data = build(common | {ends[2]: 2} | {third: 0}, ascendancy="Duelist1")
+        plan = make_plan(me, data)
+        self.assertEqual(plan.progress[:2], [("Pasivas comunes", 30, 30), ("Pasivas del conjunto de armas 2", 0, 1)])
+        self.assertIn("1 del conjunto de armas 2" if not TREE.nodes[ends[2]].is_goal else "punto", steps(plan)[0].detail)
+        # Knight no tiene tercer conjunto: sus pasivas se devuelven en la fase de ascendencia.
+        plan = make_plan(me, build(common, ascendancy="Duelist2"))
+        self.assertEqual(plan.phases[0].steps[1].title, "Devuelve 2 pasivas del conjunto de armas 3")
+        self.assertEqual(plan.passives, common)
 
     def test_quest_points(self):
         self.assertEqual([points_at(70), points_at(70, 10), points_at(1, 0)], [93, 79, 0])

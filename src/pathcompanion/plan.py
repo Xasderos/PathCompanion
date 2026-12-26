@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 from pathcompanion.affixes import template
 from pathcompanion.builds import entry_title, plain_text
-from pathcompanion.passives import MAX_LEVEL, connected, find_gem, load_tree, plan_route, points_at, used_points
+from pathcompanion.passives import MAX_LEVEL, Budget, connected, find_gem, load_tree, plan_route
 
 SLOTS = {("Weapon1", 0): "Weapon 1", ("Offhand1", 0): "Weapon 2", ("Weapon2", 0): "Weapon 1 Swap", ("Offhand2", 0): "Weapon 2 Swap",
          ("Weapon3", 0): "Weapon 1 Set 3", ("Offhand3", 0): "Weapon 2 Set 3", ("Helm1", 0): "Helmet", ("BodyArmour1", 0): "Body Armour",
@@ -66,6 +66,10 @@ def _count(number, one, many):
     return f"{number} {one if number == 1 else many}"
 
 
+def _pool(weapon_set):
+    return f"del conjunto de armas {weapon_set}" if weapon_set else "comunes"
+
+
 def gem_name(gem_id):
     gem = find_gem(gem_id)
     return gem.name if gem else entry_title({"id": gem_id})
@@ -99,7 +103,9 @@ class _Planner:
             self.notes.append("No se conocen las pasivas del personaje, y el plan parte de cero. Vuelve a importarlo desde Path of Building.")
         self._check_class(target_ascendancy)
         ascending = self._ascendancy_steps(current_ascendancy, target_ascendancy)
-        moves, start_tree = self._route(current, target, target_ascendancy if self.same_class else current_ascendancy)
+        # Los puntos y conjuntos de armas que da la ascendencia son los de la que se va a tener.
+        keeps = not self.same_class or not target_ascendancy and self.ascendancy == self.wanted_ascendancy
+        moves, start_tree = self._route(current, target, current_ascendancy if keeps else target_ascendancy, ascending)
 
         skills, unused = self._skill_steps()
         gear = self._gear_steps()
@@ -141,7 +147,7 @@ class _Planner:
                 unknown.append(item.entry["id"])
                 continue
             weapon_set = item.entry.get("weapon_set")
-            weapon_set = weapon_set if weapon_set in (1, 2) else 0
+            weapon_set = weapon_set if weapon_set in (1, 2, 3) else 0  # PoB también escribe el tercero
             found[node] = weapon_set if found.get(node, weapon_set) == weapon_set else 0
             self.starts[node] = item.start
             self.texts[node] = plain_text(item.entry)
@@ -169,10 +175,10 @@ class _Planner:
                     self.notes.append(f"«{self.tree.nodes[node].name}» no está en el árbol: se consigue ungiendo el amuleto.")
         return main, ascendancy
 
-    def _line(self, node, weapon_set=0, prefix=""):
+    def _line(self, node, weapon_set=0):
         name, stats = self.tree.text(node, self.ascendancy, self.me.class_name)
         where = f"Conjunto de armas {weapon_set}" if weapon_set else ""
-        return prefix + name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
+        return name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
 
     def _cost(self, nodes):
         return sum("f" not in self.tree.nodes[n].flags for n in nodes)
@@ -237,25 +243,39 @@ class _Planner:
                               [self._line(n) for n in ordered]))
         return steps
 
-    def _route(self, current, target, unlocked):
+    def _route(self, current, target, unlocked, ascending):
         """(pasos por el árbol, árbol de partida)"""
         start = self.tree.starts.get(self.me.class_name)
         if start is None or not target:
             return [], current
         now = self.me.level
         order = {n: level if level > now else 0 for n, level in self.starts.items()}
-        extra = sum(self.tree.nodes[n].points for n in unlocked)
-        route = plan_route(self.tree, start, now, current, target, order, unlocked, extra, self.quests)
-        self.progress.insert(0, ("Pasivas", sum(current.get(n) == s for n, s in target.items()), len(target)))
-        free = points_at(now, self.quests) + extra - used_points(current)
-        if free > 0 and current:
-            self.notes.append(f"El plan cuenta con {_count(free, 'punto', 'puntos')} de pasivas sin gastar" + (
-                f", que deberías tener a nivel {now} con las misiones hechas. Si no, cámbialo en «Opciones»." if self.quests is None else "."))
+        nodes = [self.tree.nodes[n] for n in unlocked]
+        budget = Budget(self.quests, sum(n.points for n in nodes), sum(n.special for n in nodes), 3 if any("w" in n.flags for n in nodes) else 2)
+        if lost := {n: s for n, s in current.items() if s > budget.sets}:
+            # Al dejar la ascendencia que da el tercer conjunto, sus pasivas también se pierden.
+            current = {n: s for n, s in current.items() if n not in lost}
+            ascending.insert(min(1, len(ascending)), Step(
+                f"out:{sorted(lost)}", f"Devuelve {_count(len(lost), 'pasiva', 'pasivas')} {_pool(3)}", "Ese conjunto solo existe con los puntos de ascendencia que vas a cambiar.",
+                [self._line(n, s) for n, s in lost.items()]))
+        if over := sum(s > budget.sets for s in target.values()):
+            self.notes.append(f"La build tiene {_count(over, 'pasiva', 'pasivas')} de un tercer conjunto de armas, que su ascendencia no da.")
+        route = plan_route(self.tree, start, now, current, target, order, unlocked, budget)
+        numbers = sorted({0, *target.values()})
+        self.progress[:0] = [
+            ("Pasivas" if len(numbers) == 1 else f"Pasivas {_pool(number)}",
+             sum(current.get(n) == s for n, s in target.items() if s == number), sum(s == number for s in target.values()))
+            for number in numbers if number in target.values()]
+        free = {n: points for n, points in budget.free(current, now).items() if points}
+        if free and current:
+            parts = [f"{points} {_pool(n)}" if n else f"{points} para cualquier pasiva" for n, points in free.items()]
+            self.notes.append(f"Puntos de pasivas sin gastar con los que cuenta el plan: {', '.join(parts)}." + (
+                " Suponen las misiones hechas: si no, cámbialo en «Opciones»." if self.quests is None else ""))
         if route.links:
             self.notes.append(f"Se añaden {_count(len(route.links), 'pasiva', 'pasivas')} de enlace que la build no incluye.")
         if route.left:
             self.notes.append(f"{_count(len(route.left), 'pasiva de la build se queda', 'pasivas de la build se quedan')} fuera: "
-                              "no hay puntos suficientes a nivel 100 o no se pueden alcanzar.")
+                              "no caben en los puntos comunes o en los de su conjunto de armas a nivel 100, o no se pueden alcanzar.")
         if route.spare:
             self.notes.append(f"Conservas {_count(len(route.spare), 'pasiva', 'pasivas')} que la build no usa, porque te sobran puntos.")
         return route.moves, current
@@ -273,22 +293,32 @@ class _Planner:
         together = self._all_removed(moves)
         for index, move in enumerate(moves):
             removed = move.removed if together is None else {} if index else together
-            if removed:
-                names = ", ".join(dict.fromkeys(self._line(n)[0] for n in removed))
-                steps.append(Step(f"out:{sorted(removed)}", f"Devuelve {_count(len(removed), 'pasiva', 'pasivas')}", names,
-                                  [self._line(n, s) for n, s in removed.items()]))
+            # Cada conjunto de armas tiene sus puntos. Las comunes van las últimas, porque pueden sostener a las otras.
+            for number in sorted(set(removed.values()), key=lambda s: (not s, s)):
+                pool = [n for n, s in removed.items() if s == number]
+                one, many = ("pasiva común", "pasivas comunes") if not number else (f"pasiva {_pool(number)}", f"pasivas {_pool(number)}")
+                steps.append(Step(f"out:{number}:{sorted(pool)}", f"Devuelve {_count(len(pool), one, many)}",
+                                  ", ".join(dict.fromkeys(self._line(n)[0] for n in pool)), [self._line(n) for n in pool]))
             if self.tree.nodes[move.goal].is_goal:
                 name = self._line(move.goal)[0]
-                steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Llega a {name}", _count(len(move.added), "punto", "puntos"),
+                steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Llega a {name}", self._price(move.added),
                                   [self._line(n, s) for n, s in move.added.items()]))
             else:  # las pequeñas sueltas van juntas al final de la fase
                 loose.update(move.added)
         if loose:
             names = ", ".join(dict.fromkeys(self._line(n)[0] for n in loose))
-            steps.append(Step(f"in:{sorted(loose)}", f"Completa {_count(len(loose), 'pasiva pequeña', 'pasivas pequeñas')}", names,
+            steps.append(Step(f"in:{sorted(loose)}", f"Completa {_count(len(loose), 'pasiva pequeña', 'pasivas pequeñas')}", f"{self._price(loose)} · {names}",
                               [self._line(n, s) for n, s in loose.items()]))
         first, last = moves[0].level, moves[-1].level
         return Phase(title or self._levels(first, last), detail, steps, last, moves[-1].taken)
+
+    @staticmethod
+    def _price(added):
+        """Puntos que cuesta, por conjunto de armas si no son todos comunes."""
+        sets = list(added.values())
+        if not any(sets):
+            return _count(len(sets), "punto común", "puntos comunes")
+        return " y ".join(f"{sets.count(n)} {_pool(n) if n else 'común' if sets.count(n) == 1 else 'comunes'}" for n in sorted(set(sets)))
 
     def _all_removed(self, moves):
         """Todo lo que se devuelve en la fase, si se puede hacer de una vez al empezarla; si no, None."""

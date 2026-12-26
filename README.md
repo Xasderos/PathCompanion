@@ -106,12 +106,14 @@ En «Opciones», dentro del plan:
 - **Misiones hechas** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.
 - **Pasivas por fase**, también en «Ajustes».
 
+Los puntos se cuentan por conjunto de armas, como en el juego: con cada uno valen las pasivas comunes y las suyas, y lo que gastas en un conjunto no resta a los otros. En cada conjunto se pueden especializar los puntos de misiones (hasta 24) y los que convierta tu ascendencia.
+
 Límites:
 
 - La clase no se puede cambiar: si la build es de otra, un aviso lo indica y el plan solo se acerca a su árbol, sin la ascendencia.
 - Los pasos para cambiar de ascendencia proceden de guías de la comunidad, no de GGG.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni defensas, ni sabe qué piezas son mejores.
-- El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
+- El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. El plan sí cuenta el tercer conjunto si aparece en la build, pero «Guardar .build» lo omite. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 
 Los datos del árbol son la exportación oficial de GGG, y los de las gemas, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
 

@@ -39,11 +39,13 @@ def build_tree(data):
     for key, node in nodes.items():
         flags = "".join(sorted({letter for flag, letter in FLAGS.items() if node.get(flag)}))
         flags += "s" * ("classStartIndex" in node or bool(node.get("isAscendancyStart")))
+        flags += "w" * any("Gain an additional" in text and "Weapon Set]" in text for text in node["stats"])
         near = {n for n in (*node["out"], *node["in"]) if n in nodes and int(n) > int(key)}
         near |= {n for n in nodes[key]["out"] if n in nodes and key not in nodes[n]["in"]}
         needs = node.get("unlockConstraint", {}).get("nodes", [])
         rows.append(("N", key, node["id"] or "", node.get("ascendancyId") or "", flags, plain(node["name"]), stats(node),
-                     ",".join(sorted(near, key=int)), ",".join(map(str, needs)), node.get("grantedPassivePoints") or 0))
+                     ",".join(sorted(near, key=int)), ",".join(map(str, needs)), node.get("grantedPassivePoints") or 0,
+                     node.get("weaponPassivePointsGranted") or 0))
     return rows
 
 
