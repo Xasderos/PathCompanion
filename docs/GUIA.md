@@ -31,6 +31,8 @@ De un vistazo, el panel muestra:
 
 El panel acepta clics: pulsa un modificador para marcarlo y arrastra los extremos de su barra para elegir los valores que buscas (en la ventana también con las flechas, y con Mayús para el máximo). Los iconos de la cabecera lo abren en la ventana o lo cierran. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Desde él también puedes guardar el objeto en tu equipo. Los clics fuera del panel van al juego.
 
+A veces el juego retiene el ratón y el borde del panel hace de barrera. Por eso, al abrir un panel (también el del plan), el ratón queda libre 3 segundos para que puedas entrar en él. Mientras tanto el juego no recibe el ratón; termina en cuanto entras en el panel o haces clic fuera, y ese primer clic no llega al juego. Si sales del panel y no puedes volver a entrar, ciérralo y ábrelo con su atajo. El tiempo se cambia en «Settings», «Seconds to reach the panel»; con 0 se desactiva.
+
 Los colores son propios, con un aire a Path of Exile. En «Settings» puedes usar los del sistema, desactivar las animaciones («Animations») y cambiar la posición del panel, su cierre y los valores de búsqueda.
 
 ## Tiers y calidad

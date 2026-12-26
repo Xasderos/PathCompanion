@@ -51,6 +51,8 @@ class Companion(Adw.Application):
         self._plan = None  # (ventana, panel) del plan, independiente del panel de un objeto
         self._main = None
         self._timer = 0
+        self._bridge = None  # ver _free_mouse
+        self._bridge_timer = 0
         self._shown = None  # texto del objeto visible en el panel
         self._hide_after = None  # segundos, o None si el panel no se oculta solo
 
@@ -167,6 +169,7 @@ class Companion(Adw.Application):
         view = self._with_controls(panel, settings["margin"], self._open_plan, self.hide_plan)
         window = self._layer_window(view, settings["plan_horizontal"], settings["plan_vertical"], settings["margin"])
         self._plan = window, panel
+        self._free_mouse(window, settings["free_mouse"])
         window.present()
         # Rehacer el plan puede tardar un par de segundos: el panel ya está a la vista.
         GLib.timeout_add(60, self.refresh_plan)
@@ -178,6 +181,7 @@ class Companion(Adw.Application):
         return GLib.SOURCE_REMOVE
 
     def hide_plan(self):
+        self._release_mouse()
         if self._plan:
             (window, _), self._plan = self._plan, None
             window.destroy()
@@ -239,6 +243,7 @@ class Companion(Adw.Application):
         window = self._layer_window(content, settings["horizontal"], settings["vertical"], settings["margin"])
         if interactive:
             self._keep_while_used(window)
+            self._free_mouse(window, settings["free_mouse"])
         else:
             window.connect("map", self._let_clicks_through)
         self._window = window
@@ -271,6 +276,46 @@ class Companion(Adw.Application):
             button.connect("clicked", lambda _, action=action: action())
             view.add_overlay(button)
         return view
+
+    def _free_mouse(self, panel, seconds):
+        """Deja que el ratón llegue al panel aunque el juego lo retenga.
+
+        Si el juego confina el cursor, el compositor no lo deja pasar a otra superficie y el borde del panel hace de barrera.
+        El confinamiento se suspende cuando el cursor está sobre otra superficie: se pone una transparente a pantalla completa,
+        que se quita al entrar en el panel, al hacer clic fuera de él o al pasar el tiempo."""
+        self._release_mouse()
+        if not seconds:
+            return
+        bridge = Gtk.Window(application=self, decorated=False, css_classes=["companion"])
+        Layer.init_for_window(bridge)
+        Layer.set_namespace(bridge, "pathcompanion-mouse")
+        Layer.set_layer(bridge, Layer.Layer.OVERLAY)
+        Layer.set_keyboard_mode(bridge, Layer.KeyboardMode.NONE)
+        Layer.set_exclusive_zone(bridge, -1)  # cubre también las barras del escritorio
+        for edge in (Layer.Edge.LEFT, Layer.Edge.RIGHT, Layer.Edge.TOP, Layer.Edge.BOTTOM):
+            Layer.set_anchor(bridge, edge, True)
+        click = Gtk.GestureClick(button=0)
+        click.connect("pressed", lambda *_: self._release_mouse())
+        bridge.add_controller(click)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", lambda *_: self._release_mouse())
+        panel.add_controller(motion)
+        self._bridge = bridge
+        self._bridge_timer = GLib.timeout_add_seconds(seconds, self._bridge_expired)
+        bridge.present()  # antes que el panel, para quedar debajo
+
+    def _bridge_expired(self):
+        self._bridge_timer = 0
+        self._release_mouse()
+        return GLib.SOURCE_REMOVE
+
+    def _release_mouse(self):
+        if self._bridge_timer:
+            GLib.source_remove(self._bridge_timer)
+            self._bridge_timer = 0
+        if self._bridge:
+            bridge, self._bridge = self._bridge, None
+            bridge.destroy()
 
     def _keep_while_used(self, window):
         """No se oculta con el ratón encima; tras un clic, se queda hasta que se cierre."""
@@ -311,6 +356,7 @@ class Companion(Adw.Application):
 
     def hide(self):
         self._stop_timer()
+        self._release_mouse()
         self._shown = None
         if self._window:
             window, self._window = self._window, None

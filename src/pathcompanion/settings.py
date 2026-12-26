@@ -7,6 +7,7 @@ DEFAULTS = {
     "margin": 24,        # píxeles hasta el borde
     "auto_hide": 1,
     "hide_after": 15,    # segundos
+    "free_mouse": 3,     # segundos en los que el ratón puede ir al panel aunque el juego lo retenga; 0 para no hacerlo
     "toggle": 1,         # repetir el atajo con el mismo objeto cierra el panel
     "online": 1,         # consultar precios al inspeccionar
     "pictures": 1,       # imágenes reales de divisas, materiales y gemas de linaje, de poe.ninja
@@ -30,7 +31,7 @@ DEFAULTS = {
     "import_plan": 1,    # y guardar también el plan hacia ella como .build
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
-LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
+LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
           "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100)}
 
 
