@@ -11,7 +11,7 @@ La interfaz está en inglés, como el cliente del juego que necesita. PoE1 llega
 - **Análisis de objetos sobre el juego:** DPS, vida y resistencias totales, tier y rango de cada modificador, lo difícil que es conseguirlo y los huecos libres.
 - **Tu personaje de un vistazo:** inventario, resistencias, árbol de pasivas y gemas, importados desde Path of Building. Cada objeto que inspeccionas se compara con lo que llevas.
 - **Precios:** los de las divisas y similares, de poe.ninja. Para el equipo, abre la web oficial de trade en tu navegador con la búsqueda preparada.
-- **Builds:** crea y organiza los archivos `.build` del planificador de PoE2.
+- **Builds:** crea y organiza los archivos `.build` del planificador de PoE2, también a partir de un código o archivo de Path of Building.
 - **Editor visual de builds:** cambia el equipo sobre un inventario, las pasivas sobre el árbol y las gemas con sus asistencias, y mira cuánto costaría fabricar cada pieza.
 - **Plan hacia una build:** qué cambiar y en qué orden (resistencias, habilidades, ascendencia, pasivas y equipo), procurando que siempre puedas llevar tus piezas.
 - **Recetas de fabricación** para las piezas raras del plan, pensadas para SSF.
@@ -97,7 +97,7 @@ Desde ese momento, cada objeto se compara con lo que llevas. Cuando cambies de e
 
 ### 3. Sigue una build
 
-1. En la pestaña «Builds», pulsa «Add file» para añadir un archivo `.build`.
+1. En la pestaña «Builds», pulsa «Add file» para añadir un archivo `.build`, o «Import from PoB» para crearlo desde un código o archivo de Path of Building. En ese caso se marca como objetivo y se abre su plan.
 2. Pulsa su estrella para marcarla como objetivo.
 3. Si quieres adaptarla, pulsa «Customise» y cambia su equipo, pasivas o gemas.
 4. Pulsa «Plan» para ver los pasos, o usa el atajo «Show or hide the plan» para tenerlos sobre el juego.
@@ -111,7 +111,7 @@ Desde ese momento, cada objeto se compara con lo que llevas. Cuando cambies de e
 
 ## Privacidad y normas del juego
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), la build objetivo y los pasos del plan que marcas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Search on trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), la build objetivo y los pasos del plan que marcas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada y los que elijas para importar, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Search on trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
 
 La app está diseñada para respetar las normas de GGG, pero no hay garantía: GGG decide. Los criterios, las fuentes y las dudas conocidas están en [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
 

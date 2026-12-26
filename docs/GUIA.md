@@ -10,6 +10,7 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
 - [Importar tu personaje](#importar-tu-personaje)
   - [La pestaña «Character»](#la-pestaña-character)
 - [Builds del planificador](#builds-del-planificador)
+  - [Importar una build de Path of Building](#importar-una-build-de-path-of-building)
   - [Personalizar una build](#personalizar-una-build)
   - [Planificar el camino](#planificar-el-camino)
   - [Fabricar una pieza en vez de comprarla](#fabricar-una-pieza-en-vez-de-comprarla)
@@ -92,11 +93,35 @@ Esta pestaña solo muestra lo que importas de Path of Building. Para probar camb
 
 La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de PoE2. Si el juego está instalado con Steam, la app encuentra sola la carpeta `BuildPlanner` (en `Documents/My Games/Path of Exile 2`, dentro del prefijo de Proton) y la crea si no existe. En «Settings» puedes usar otra.
 
+- **Import from PoB** crea la build a partir de un código o archivo de Path of Building, y [su plan](#importar-una-build-de-path-of-building).
 - **Add file** copia a esa carpeta un `.build` descargado; **New** crea una build vacía.
 - Al pulsar una build, o su botón «Customise», se abre el [editor visual](#personalizar-una-build).
 - El menú de tres puntos la duplica, la renombra (también el archivo) o la mueve a la papelera. Con «Edit names, notes and levels» cambias los datos del archivo uno a uno, incluidos los niveles y las notas de cada elemento.
 
-En ese último editor, las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas. La app no convierte builds de Path of Building.
+En ese último editor, las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas.
+
+### Importar una build de Path of Building
+
+Sirve para seguir la build de una guía o de otra persona. Para añadir tu propio personaje usa la pestaña «Character».
+
+1. En «Builds», pulsa «Import from PoB».
+2. Pega el código con Ctrl+V, o pulsa «Choose a file» y elige el `.xml` de una build guardada o un `.txt` con el código. Los enlaces no sirven: ábrelos en el navegador y copia el código.
+3. Si trae varios árboles, conjuntos de gemas o de equipo, elige cuáles. De entrada salen los que estaban abiertos en Path of Building; al cambiar de árbol se eligen los que lo acompañan, por su nombre.
+4. Pulsa «Import».
+
+Se crea el `.build` de la build y se abre su plan, calculado desde tu personaje activo. Además, según lo que marques:
+
+- **Set as your goal** la pone como objetivo, en lugar del que tuvieras.
+- **Save the plan as .build too** guarda también el plan en otro `.build`, como el botón [«Save .build»](#planificar-el-camino).
+
+Lo que sale marcado se elige en «Settings». Sin personaje solo se crea la build.
+
+Límites:
+
+- Se importa una sola versión de la build, la que elijas. Las etapas para subir de nivel no se juntan en un mismo archivo.
+- El formato `.build` no admite joyas ni metagemas: se apuntan en la descripción. El plan cuenta las metagemas, pero no las joyas.
+- No se importan las notas, la configuración, ni el nivel y la calidad de las gemas.
+- Las pasivas que la app no conoce, por ejemplo de otra versión del árbol, se quedan fuera y se avisa de cuántas son.
 
 ### Personalizar una build
 

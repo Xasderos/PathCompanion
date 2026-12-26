@@ -9,6 +9,7 @@ from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.characterview import CharacterView
 from pathcompanion.goal import price_recipe
 from pathcompanion.goalview import GoalEditor
+from pathcompanion.importview import ImportDialog, paste_box
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button, verdict_view
 from pathcompanion.plan import plan_build
@@ -48,24 +49,6 @@ def combo_from_key(display, keyval, keycode, state, group):
     return "+".join([m for m in MODIFIERS if m in masks and state & masks[m]] + [name.upper() if len(name) == 1 else name])
 
 
-def paste_box(hint, on_text):
-    view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False,
-                        top_margin=12, bottom_margin=12, left_margin=12, right_margin=12)
-    view.update_property([Gtk.AccessibleProperty.LABEL], [hint])
-    placeholder = Gtk.Label(label=hint, css_classes=["dimmed"], can_target=False, wrap=True,
-                            halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-    overlay = Gtk.Overlay(child=Gtk.ScrolledWindow(child=view, height_request=112, css_classes=["card", "paste"]))
-    overlay.add_overlay(placeholder)
-
-    def changed(buffer):
-        text = buffer.get_text(*buffer.get_bounds(), False)
-        placeholder.set_visible(not text)
-        on_text(text)
-
-    view.get_buffer().connect("changed", changed)
-    return overlay, view
-
-
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app, open_db):
         super().__init__(application=app, title="PathCompanion", default_width=1180, default_height=880)
@@ -79,7 +62,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack.add_titled_with_icon(self._character_page, "character", "Character", "pc-character")
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspect", "pc-inspect")
         self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan, self._customise,
-                                       app.plans.goal, self._set_goal, self._build_renamed)
+                                       app.plans.goal, self._set_goal, self._build_renamed, self._import_goal)
         self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "pc-tome")
         self._shortcuts_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Shortcuts", "pc-keys")
@@ -373,7 +356,36 @@ class MainWindow(Adw.ApplicationWindow):
         page = self._builds_page
         GoalEditor(build, page.save, page.add_copy, lambda: self._show_plan(build.path), self._database(worn)).present(self)
 
+    # Importar una build de Path of Building como objetivo
+
+    def _import_goal(self):
+        character, settings = self._database(lambda db: (equipment.active_character(db), load_settings(db)))
+        ImportDialog(self._create_goal, bool(character), settings).present(self)
+
+    def _create_goal(self, data, as_goal, with_plan):
+        """Crea la build y, si se pide, la marca como objetivo y guarda su plan. Devuelve el motivo si no se ha creado nada."""
+        page, plans = self._builds_page, self.get_application().plans
+        try:
+            path = page.create(data)
+        except BuildError as error:
+            return str(error)
+        done, problem = [path.name], self._set_goal(path.name) if as_goal else ""
+        if with_plan:
+            try:
+                done.append(page.create(self._plan_data(plans.load(path.name))).name)
+            except BuildError as error:
+                problem = problem or f"The plan could not be saved: {error}"
+        page.reload()
+        if self._database(equipment.active_character):
+            self._show_plan(path)
+        (self._plan or self).toast(" · ".join(filter(None, (f"{' and '.join(done)} created", problem))))
+        return ""
+
     # Plan
+
+    @staticmethod
+    def _plan_data(found):
+        return plan_build(found.plan, found.data, found.settings["lineage_level"])
 
     def _show_plan(self, path):
         if self._plan:
@@ -399,7 +411,7 @@ class MainWindow(Adw.ApplicationWindow):
             app.refresh_plan()
 
         def export():
-            return self._builds_page.add_data(plan_build(shown[0].plan, shown[0].data, shown[0].settings["lineage_level"]))
+            return self._builds_page.add_data(self._plan_data(shown[0]))
 
         def trade(item):
             settings = self._database(load_settings)
@@ -537,6 +549,9 @@ class MainWindow(Adw.ApplicationWindow):
                        "Repeating the inspect shortcut without copying another item closes the panel."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
              (self._build_folder_row(),)),
+            ("Import from Path of Building", "What is ticked by default when you import a build under “Builds”.", (
+                switch("import_goal", "Set as your goal", "The plan panel and the item verdicts will use it."),
+                switch("import_plan", "Save the plan as .build too", "Adds a second build with the steps from your character to the imported one."))),
             ("Plan panel", "Shows the steps towards your goal build over the game. Set its shortcut under “Shortcuts”.", (
                 choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]))),

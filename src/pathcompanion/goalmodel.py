@@ -177,8 +177,8 @@ class Piece:
         """Cambia la base. Los modificadores que no salen en ella pasan a «others», para que se vean y se puedan quitar."""
         lines = [line for a in self.affixes for line in a.lines] + self.others if not self.unique else []
         # Si la pieza no tenía nombre propio, el de antes describía la base antigua.
-        if self.unique or self.title in ("", self.base, _rare_name(self.item_class)):
-            self.title = _rare_name(item_class)
+        if self.unique or self.title in ("", self.base, rare_name(self.item_class)):
+            self.title = rare_name(item_class)
         self.unique, self.item_class, self.base = "", item_class, base
         self._sort(lines)
 
@@ -220,14 +220,14 @@ class Piece:
         else:
             self.entry.pop("unique_name", None)
             self._part()
-            rows = [self.title or _rare_name(self.item_class), self.base, *(a.text for a in self.affixes), *self.others]
+            rows = [self.title or rare_name(self.item_class), self.base, *(a.text for a in self.affixes), *self.others]
         if text := "\n".join(filter(None, rows)):
             self.entry["additional_text"] = text
         else:
             self.entry.pop("additional_text", None)
 
 
-def _rare_name(item_class):
+def rare_name(item_class):
     name = {"Foci": "Focus", "Staves": "Staff", "Quarterstaves": "Quarterstaff"}.get(item_class, item_class.removesuffix("s"))
     return f"Rare {name if item_class not in ('Boots', 'Gloves') else item_class}" if item_class else ""
 
@@ -278,7 +278,7 @@ class GoalGear:
             self.copy(piece, item)
         elif classes := slot_classes(slot):
             piece.item_class, piece.base = next(p for p in slot_bases(slot) if p[0] == classes[0])
-            piece.title = _rare_name(piece.item_class)
+            piece.title = rare_name(piece.item_class)
         self._data["inventory_slots"] = [*self._data.get("inventory_slots", []), entry]
         self.pieces[slot] = piece
         self.earlier.setdefault(slot, 0)

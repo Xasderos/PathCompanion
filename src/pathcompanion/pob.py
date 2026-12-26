@@ -9,13 +9,15 @@ from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
 from pathcompanion.item import Item, Modifier
-from pathcompanion.passives import is_support
+from pathcompanion.passives import is_support, load_tree
 
 MAX_CODE = 2_000_000
 MAX_XML = 20_000_000
 _TAG = re.compile(r"\{([A-Za-z]+)(?::([^}]*))?\}")
 _RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 _PROPERTIES = {"Armour", "Evasion", "Energy Shield", "Quality"}
+_COLOUR = re.compile(r"\^(?:x[0-9A-Fa-f]{6}|\d)")
+_LINK = re.compile(r"\{([\w,]+)\}")  # «{1}» en el nombre de un conjunto lo une con los que llevan lo mismo
 _FLAGS = {"Corrupted": "Corrupted", "Twice Corrupted": "Corrupted", "Mirrored": "Mirrored", "Sanctified": "Sanctified"}
 
 
@@ -39,9 +41,68 @@ class Build:
     passives: dict[int, int] = field(default_factory=dict)  # pasiva -> conjunto de armas (0: todos)
     skills: list[Skill] = field(default_factory=list)
     attributes: dict[int, str] = field(default_factory=dict)  # pasiva que da un atributo a elegir -> el elegido
+    groups: list[list[str]] = field(default_factory=list)  # gemas engarzadas juntas; vacío en un personaje guardado
 
 
 def parse_build(text):
+    return Export(text).build()
+
+
+class Export:
+    """Una exportación, que puede traer varios árboles, conjuntos de gemas y conjuntos de objetos.
+
+    «sets» tiene sus nombres y «active», la posición del que estaba abierto en Path of Building.
+    """
+
+    def __init__(self, text):
+        self._root = _open(text)
+        info, tree, skills, items = map(self._root.find, ("Build", "Tree", "Skills", "Items"))
+        try:
+            self.level = int(info.get("level", ""))
+        except ValueError:
+            self.level = 0
+        if not 1 <= self.level <= 100:
+            raise PobError("The export has no valid level.")
+        self._info = info
+        self._items = {node.get("id"): (node.text or "").strip() for node in items.findall("Item")}
+        specs = tree.findall("Spec") if tree is not None else []
+        skill_sets = skills.findall("SkillSet") if skills is not None else []
+        self._nodes = {"tree": specs, "skills": skill_sets or ([skills] if skills is not None else []), "items": items.findall("ItemSet")}
+        number = tree.get("activeSpec", "") if specs else ""
+        self.active = {"tree": int(number) - 1 if number.isdecimal() and 1 <= int(number) <= len(specs) else 0,
+                       "skills": _position(skill_sets, skills.get("activeSkillSet") if skills is not None else None),
+                       "items": _position(self._nodes["items"], items.get("activeItemSet"))}
+        self.sets = {kind: [_set_name(node) for node in nodes] for kind, nodes in self._nodes.items()}
+
+    def matching(self, tree):
+        """Los conjuntos que acompañan a un árbol, como en los «loadouts» de Path of Building: por su nombre o por su enlace."""
+        found = {"tree": tree}
+        name, links = _set_name(self._nodes["tree"][tree]), _set_links(self._nodes["tree"][tree])
+        for kind in ("skills", "items"):
+            same = [i for i, node in enumerate(self._nodes[kind]) if links & _set_links(node)]
+            same += [i for i, other in enumerate(self.sets[kind]) if other.casefold() == name.casefold()]
+            found[kind] = same[0] if same else self.active[kind]
+        return found
+
+    def build(self, **chosen):
+        """La build con los conjuntos elegidos («tree», «skills» e «items», por posición) o, si no se dicen, los abiertos."""
+        chosen = self.active | chosen
+        spec, skills, items = (self._nodes[kind][chosen[kind]] if self._nodes[kind] else None for kind in ("tree", "skills", "items"))
+        equipment = {}
+        for slot in items.findall("Slot") if items is not None else []:
+            if raw := self._items.get(slot.get("itemId")):
+                equipment[slot.get("name", "")] = raw
+        jewels = [self._items.get(s.get("itemId")) for s in spec.iterfind("Sockets/*")] if spec is not None else []
+        equipment |= {f"Jewel {number}": raw for number, raw in enumerate(filter(None, jewels), 1)}
+        class_name, ascendancy = self._info.get("className") or "", self._info.get("ascendClassName") or ""
+        if chosen["tree"] != self.active["tree"]:  # la clase que dice la build es la del árbol abierto
+            ascendancy, class_name = load_tree().ascendancies.get(spec.get("ascendancyInternalId"), ("", class_name))
+        groups = _groups(skills)
+        return Build(class_name, "" if ascendancy == "None" else ascendancy, self.level, equipment,
+                     _passives(spec), _skills(groups), _attributes(spec), [[gem for gem, _ in group] for group in groups])
+
+
+def _open(text):
     text = text.strip()
     if text.startswith("<"):
         xml = text
@@ -55,35 +116,21 @@ def parse_build(text):
         raise PobError("The content is not a valid Path of Building export.") from None
     if root.tag == "PathOfBuilding":
         raise PobError("This is a PoE1 build. Only PoE2 is supported for now.")
-    info, items = root.find("Build"), root.find("Items")
-    if root.tag != "PathOfBuilding2" or info is None or items is None:
+    if root.tag != "PathOfBuilding2" or root.find("Build") is None or root.find("Items") is None:
         raise PobError("The content is not a Path of Building export for PoE2.")
-    try:
-        level = int(info.get("level", ""))
-    except ValueError:
-        level = 0
-    if not 1 <= level <= 100:
-        raise PobError("The export has no valid level.")
-
-    by_id = {node.get("id"): (node.text or "").strip() for node in items.findall("Item")}
-    sets = items.findall("ItemSet")
-    active = next((s for s in sets if s.get("id") == items.get("activeItemSet")), sets[0] if sets else None)
-    equipment = {}
-    for slot in active.findall("Slot") if active is not None else []:
-        if raw := by_id.get(slot.get("itemId")):
-            equipment[slot.get("name", "")] = raw
-    spec = _active_spec(root.find("Tree"))
-    jewels = [by_id.get(s.get("itemId")) for s in spec.iterfind("Sockets/*")] if spec is not None else []
-    equipment |= {f"Jewel {number}": raw for number, raw in enumerate(filter(None, jewels), 1)}
-    ascendancy = info.get("ascendClassName") or ""
-    return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment,
-                 _passives(spec), _skills(root.find("Skills")), _attributes(spec))
+    return root
 
 
-def _active_spec(tree):
-    specs = tree.findall("Spec") if tree is not None else []
-    active = tree.get("activeSpec", "") if specs else ""
-    return specs[int(active) - 1] if active.isdecimal() and 1 <= int(active) <= len(specs) else specs[0] if specs else None
+def _position(nodes, identifier):
+    return next((i for i, node in enumerate(nodes) if node.get("id") == identifier), 0)
+
+
+def _set_name(node):
+    return _LINK.sub("", _COLOUR.sub("", node.get("title") or "")).strip() or "Default"
+
+
+def _set_links(node):
+    return {link for found in _LINK.findall(node.get("title") or "") for link in found.split(",") if link}
 
 
 def _passives(spec):
@@ -108,35 +155,46 @@ def _numbers(node, key="nodes"):
     return [int(n) for n in node.get(key, "").split(",") if re.fullmatch(r"[0-9]{1,9}", n)]
 
 
-def _skills(node):
-    if node is None:
-        return []
-    sets = node.findall("SkillSet")
-    active = next((s for s in sets if s.get("id") == node.get("activeSkillSet")), sets[0] if sets else node)
+def _groups(node):
+    """[[(gema, nivel)]] de las gemas activadas que van engarzadas juntas."""
     found = []
-    for group in active.findall("Skill"):
+    for group in node.findall("Skill") if node is not None else []:
         # Con «source», la habilidad la da el arma, una pasiva o un objeto: no es una gema.
         if group.get("source") or group.get("enabled") == "false":
             continue
         gems = [(g.get("gemId", ""), g.get("level", "")) for g in group.findall("Gem") if g.get("gemId") and g.get("enabled") != "false"]
+        if gems:
+            found.append(gems)
+    return found
+
+
+def _skills(groups):
+    found = []
+    for gems in groups:
         supports = [g for g, _ in gems if is_support(g)]
         found += [Skill(g, supports, int(level) if re.fullmatch(r"[0-9]{1,2}", level) else 0) for g, level in gems if not is_support(g)]
     return found
 
 
 def read_build_file(path):
+    return parse_build(read_text(path))
+
+
+def read_text(path, kinds=(".xml",)):
+    """El contenido de una build guardada o, con «kinds», de un archivo que lleve un código."""
     # Settings.xml contiene la sesión de PoB: no se abre nunca.
-    if path.suffix.lower() != ".xml" or path.name.lower() == "settings.xml":
-        raise PobError("Specify the .xml file of a build saved in Path of Building.")
+    if path.suffix.lower() not in kinds or "settings.xml" in (path.name.lower(), path.resolve().name.lower()):
+        raise PobError(f"Specify the {' or '.join(kinds)} file of a build saved in Path of Building.")
     try:
         with open(path, encoding="utf-8") as source:
-            text = source.read(MAX_XML + 1)
+            return source.read(MAX_XML + 1)
     except (OSError, UnicodeDecodeError):
         raise PobError(f"Cannot read {path}") from None
-    return parse_build(text)
 
 
 def _decode(code):
+    if "://" in code:
+        raise PobError("That is a link. Open it in your browser, copy the Path of Building code and paste it here.")
     code = "".join(code.split())
     if not code or len(code) > MAX_CODE or not re.fullmatch(r"[A-Za-z0-9_+/=-]+", code):
         raise PobError("That does not look like a Path of Building code.")
@@ -181,7 +239,9 @@ def parse_pob_item(raw):
         elif key == "CatalystQuality":
             item.approximate = True  # PoB guarda los valores sin el catalizador
 
-    for line in lines[start + 1:]:
+    count = lines[start].removeprefix("Implicits: ") if start < len(lines) else ""
+    implicits = int(count) if re.fullmatch(r"[0-9]{1,3}", count) else 0  # con runas y encantamientos
+    for number, line in enumerate(lines[start + 1:]):
         if line in _FLAGS:
             item.flags.append(_FLAGS[line])
             continue
@@ -192,7 +252,7 @@ def parse_pob_item(raw):
         if _RANGE.search(text) or tags.keys() & {"version", "group", "base", "corruptedRange"}:
             item.approximate = True
             text = _apply_range(text, tags.get("range"))
-        item.modifiers.append(Modifier("rune" if "rune" in tags else "", lines=[text]))
+        item.modifiers.append(Modifier("rune" if "rune" in tags else "implicit" if number < implicits else "", lines=[text]))
     return item
 
 

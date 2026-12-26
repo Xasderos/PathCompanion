@@ -65,7 +65,7 @@ def folder_dialog(window, on_path):
 
 
 class BuildsPage(Adw.Bin):
-    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed):
+    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed, import_goal):
         super().__init__()
         self._window = window
         self._folder = folder
@@ -75,6 +75,7 @@ class BuildsPage(Adw.Bin):
         self._goal = goal
         self._set_goal = set_goal
         self._renamed = renamed
+        self._import_goal = import_goal
         self._library = None
         self._shown = None
 
@@ -101,19 +102,22 @@ class BuildsPage(Adw.Bin):
 
     def _list(self, builds):
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title="Build Planner builds", description=(
+        head = Adw.PreferencesGroup(title="Build Planner builds", description=(
             "Click one to customise its gear, passives and gems, or “Plan” to bring your character closer to it. The star marks your goal: "
             "the one shown in the plan panel and used to judge items." if builds else
-            "The folder is empty. Add a downloaded .build file or create a new build."))
-        buttons = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
-        for label, action in (("Add file", self._add), ("New", self._create)):
+            "The folder is empty. Import a build from Path of Building, add a downloaded .build file or create a new one."))
+        buttons = Gtk.Box(spacing=6)
+        for label, action in (("Import from PoB", self._import_goal), ("Add file", self._add), ("New", self._create)):
             button = Gtk.Button(label=label)
             button.connect("clicked", lambda _, action=action: action())
             buttons.append(button)
-        group.set_header_suffix(buttons)
-        for build in builds:
-            group.add(self._build_row(build))
-        page.add(group)
+        head.add(buttons)
+        page.add(head)
+        if builds:
+            group = Adw.PreferencesGroup()
+            for build in builds:
+                group.add(self._build_row(build))
+            page.add(group)
         return page
 
     def _build_row(self, build):
@@ -168,13 +172,17 @@ class BuildsPage(Adw.Bin):
     def add_data(self, data):
         """Crea una build con ese contenido. Devuelve el resultado para mostrarlo."""
         try:
-            if not self._library:
-                raise BuildError("Choose the builds folder first.")
-            path = self._library.add_data(data)
+            path = self.create(data)
         except BuildError as error:
             return str(error)
         self.reload()
         return f"{path.name} created"
+
+    def create(self, data):
+        """Como «add_data», pero devuelve el archivo creado y lanza BuildError si no se puede."""
+        if not self._library:
+            raise BuildError("Choose the builds folder first.")
+        return self._library.add_data(data)
 
     def _add(self):
         builds = Gtk.FileFilter(name="Path of Exile 2 builds")

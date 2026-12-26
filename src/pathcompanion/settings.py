@@ -23,6 +23,8 @@ DEFAULTS = {
     "plan_vertical": 0,
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
     "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade
+    "import_goal": 1,    # al importar una build de Path of Building, marcarla como objetivo
+    "import_plan": 1,    # y guardar también el plan hacia ella como .build
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
 LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
