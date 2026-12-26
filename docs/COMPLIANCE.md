@@ -86,7 +86,7 @@ El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar
 
 - Solo para divisas y similares, para los materiales de las recetas (aprobado el 2026-12-26) y para la lista de ligas. Solo los endpoints de economía. Una descarga por lista y hora como máximo; se respeta `Retry-After`.
 - No se envía el objeto. La app se identifica; el usuario puede añadir un contacto.
-- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona, de desplegar una receta del plan, de buscar en trade sin liga elegida o de abrir los ajustes. Se puede desactivar en «Ajustes».
+- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona, de desplegar una receta del plan (solo si se elige por precio, que viene desactivado), de buscar en trade sin liga elegida o de abrir los ajustes. Se puede desactivar en «Ajustes».
 
 ## Enlace a la web de trade
 

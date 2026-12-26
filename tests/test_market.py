@@ -77,6 +77,9 @@ class MarketTest(unittest.TestCase):
         self.assertEqual(self.client.calls, [])
 
     def test_materials(self):
+        self.assertIs(self.market.materials(self.fail), False)  # por defecto manda la rareza, sin conexión
+        self.assertEqual(self.client.calls, [])
+        save_setting(self.db, "craft_by_price", 1)
         found = []
         with patch("pathcompanion.market.GLib.timeout_add", lambda _, work: work()):
             self.assertTrue(self.market.materials(found.append))
@@ -85,7 +88,7 @@ class MarketTest(unittest.TestCase):
         self.assertEqual(len(self.client.calls), 5)
         self.assertEqual((found[0].text(found[0].of("Exalted Orb")), found[0].of("Exalted Orb", "Unknown")), ("0.99 ex", None))
         self.assertEqual(found[1].text(found[1].base), "1 ex")
-        for option in ("craft_cost", "online"):
+        for option in ("craft_by_price", "online"):
             save_setting(self.db, option, 0)
             self.assertIs(self.market.materials(found.append), False)
             save_setting(self.db, option, 1)
@@ -94,6 +97,7 @@ class MarketTest(unittest.TestCase):
     def test_materials_without_connection(self):
         found = []
         save_text(self.db, "league", "Standard")
+        save_setting(self.db, "craft_by_price", 1)
         self.client.status = 0
         self.market.materials(found.append)
         self.assertEqual(found, ["Could not get prices from poe.ninja."])

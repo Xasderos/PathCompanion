@@ -129,11 +129,12 @@ En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no m
 
 Las piezas raras del plan llevan, además del botón de trade, «How to craft it»: la receta para fabricarla, también en el panel sobre el juego. Dice qué base y nivel de objeto buscar, qué esencia usar, con qué orbes y presagios («omens») completar cada lado, cómo corregir los fallos en la Reforging Bench y cuándo profanar. Si un modificador solo sale de una esencia Perfect, la profanación, un Bloodmark o una aleación, lo indica.
 
-- «All of it at the first try» es la probabilidad de conseguir todo lo que depende del azar en una sola pasada, sin contar reforja, profanación ni Bloodmark. Por debajo de 1 entre 200 avisa de que comprar suele ser más fácil.
-- Al desplegar la receta se consultan en poe.ninja los precios de orbes, esencias, omens y huesos. Con ellos la app compara las formas de fabricarla (qué esencia, orbes normales, Greater o Perfect, con o sin omens de exaltación, y cuánto exigir al objeto mágico) y muestra **la más barata de media**, que puede no ser la más probable.
-- El coste medio supone empezar con otra base en cada fallo. Cuenta 1 Exalted Orb por base, porque su precio real no está en poe.ninja. No incluye reforjar, y avisa de lo demás que deja fuera (profanación, Bloodmark, aleaciones). Tómalo como una orientación para compararlo con lo que veas en trade, que la app no lee.
-- Se desactiva con «Look for the cheapest way to craft». Sin precios elige la receta más probable y no propone orbes Perfect.
-- Los pesos son estimaciones de la comunidad. Si faltan para esa base, como en varias armas, la receta sale sin probabilidades ni coste medio.
+- **Pensada para conseguirlo jugando (SSF)**: entre las formas de fabricar la pieza elige la que gasta materiales más fáciles de encontrar, no la más barata. Compara qué esencia usar, orbes normales, Greater o Perfect, con o sin omens de exaltación y cuánto exigir al objeto mágico. No necesita conexión.
+- «Effort» resume el esfuerzo (low, moderate, high o very high) y «Gather, on average» dice cuántos materiales hacen falta de media, con la rareza de cada uno. Supone empezar con otra base en cada fallo. Desde «high» recomienda mirar antes el botón de trade.
+- **La escala de rareza es nuestra**, porque GGG no publica con qué frecuencia aparece cada material: common 1, uncommon 4, rare 15, very rare 60 y extremely rare 250. El esfuerzo es bajo hasta 100, moderado hasta 500 y alto hasta 2000. Está al principio de `craft.py`.
+- La profanación cuenta como un solo intento. No se cuentan reforjar, los Bloodmarks ni las aleaciones; el resumen lo avisa.
+- Con «Choose recipes by price» (desactivado) elige la más barata según poe.ninja y añade el coste medio. Cuenta 1 Exalted Orb por base, porque su precio no está allí.
+- Los pesos son estimaciones de la comunidad. Si faltan para esa base, como en varias armas, la receta sale sin probabilidades ni esfuerzo.
 - No aprovecha la pieza que ya llevas: siempre parte de una base nueva. No fabrica únicos, joyas, frascos ni «charms».
 - La Reforging Bench y los Bloodmarks llegaron con la versión 1.0. Los datos son de la 1.0.1.
 

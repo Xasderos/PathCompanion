@@ -22,7 +22,7 @@ DEFAULTS = {
     "plan_vertical": 0,
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
     "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade
-    "craft_cost": 1,     # con los precios de poe.ninja, elegir la receta más barata en vez de la más probable
+    "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
 LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
           "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100)}

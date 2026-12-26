@@ -122,7 +122,7 @@ class Market:
     def materials(self, done):
         """Llama a done(Prices o mensaje). Devuelve False, sin llamar, si está desactivado."""
         settings = self._with_db(load_settings)
-        if not settings["online"] or not settings["craft_cost"]:
+        if not settings["online"] or not settings["craft_by_price"]:
             return False
         self._league(lambda league: self._gather(_MATERIALS, league, {}, 0, done), done)
         return True

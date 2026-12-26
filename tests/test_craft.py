@@ -1,7 +1,8 @@
+import re
 import unittest
 
 from pathcompanion.affixes import load_craft, load_data
-from pathcompanion.craft import _find_goal, _Odds, craft, percent
+from pathcompanion.craft import _find_goal, _Odds, _rarity, craft, percent
 from pathcompanion.market import Prices
 from pathcompanion.plan import make_plan
 from pathcompanion.pob import Build
@@ -30,7 +31,7 @@ class CraftTest(unittest.TestCase):
         self.assertIn("Regal Orb", text)
         self.assertEqual(text.count("Necromancy"), 1)
         self.assertIn(lines[3], dict(recipe.steps)["Not included"])
-        self.assertIn("not counting the desecration", recipe.summary)
+        self.assertIn("further tries at the desecration", recipe.summary)
 
     def test_abyss_omen_only_on_weapons_and_jewellery(self):
         line = ["+15% to Lightning and Chaos Resistances"]
@@ -76,7 +77,7 @@ class CraftTest(unittest.TestCase):
 
     def test_unknown_weights_give_no_odds(self):
         recipe = craft("Claws", next(iter(load_data()["bases"]["Claws"])), ["20% increased Attack Speed", "100% increased Physical Damage"])
-        self.assertIn("No odds", recipe.summary)
+        self.assertIn("not been measured", recipe.summary)
         self.assertNotIn("Odds per", "".join(d for _, d in recipe.steps))
 
     def test_percent(self):
@@ -85,6 +86,32 @@ class CraftTest(unittest.TestCase):
     def test_every_base_has_data(self):
         for item_class, bases in load_craft()["bases"].items():
             self.assertEqual(set(bases), set(load_data()["bases"][item_class]))
+
+
+class RarityTest(unittest.TestCase):
+    def test_easy_pieces_are_worth_crafting_and_hard_ones_point_to_trade(self):
+        easy = craft("Helmets", "Rusted Greathelm", ["+125 to maximum Life"])
+        self.assertEqual(easy.summary, "Effort: low. Worth crafting yourself")
+        hard = craft(*RING, ["+30% to Fire Resistance", "+30% to Cold Resistance", "+92 to maximum Life", "+100 to maximum Mana"])
+        self.assertIn("Effort: very high", hard.summary)
+        self.assertIn("Buying it on trade", hard.summary)
+
+    def test_gathers_everything_the_steps_use(self):
+        for lines in (["+20% to Fire Resistance", "+60 to maximum Life"], CostTest.LINES, ["+92 to maximum Life", "+15% to Lightning and Chaos Resistances"]):
+            recipe = craft(*RING, lines)
+            materials = recipe.steps[0][1]
+            for title, _ in recipe.steps[1:]:
+                if not title.startswith(("Mark", "If a", "Divine", "Get")):
+                    for name in re.findall(r"(?:Greater |Perfect )?Orb of \w+|(?:Greater |Lesser )?Essence of [\w ]+|Omen of \w+ Necromancy", title):
+                        self.assertIn(name, materials)
+
+    def test_avoids_perfect_orbs_and_greater_ones_for_low_items(self):
+        self.assertNotIn("Perfect", titles(craft(*RING, CostTest.LINES)))
+        self.assertNotIn("Greater", titles(craft(*RING, ["+10% to Fire Resistance", "+25 to maximum Life"])))
+
+    def test_rarity(self):
+        names = "Orb of Transmutation", "Exalted Orb", "Essence of the Body", "Greater Essence of the Body", "Perfect Essence of the Body", "Essence of Horror", "Perfect Exalted Orb"
+        self.assertEqual([_rarity(n) for n in names], ["common", "uncommon", "uncommon", "rare", "very rare", "very rare", "extremely rare"])
 
 
 class CostTest(unittest.TestCase):
@@ -100,7 +127,7 @@ class CostTest(unittest.TestCase):
 
     def test_guaranteed_piece_costs_its_materials(self):
         recipe = craft("Helmets", "Rusted Greathelm", ["+125 to maximum Life"], prices=self.prices())
-        self.assertIn("about 2.2 ex on average, materials included. Uses one base", recipe.summary)
+        self.assertIn("Costs about 2.2 ex on average", recipe.summary)
 
     def test_prices_change_the_recipe(self):
         dear, cheap = (craft(*RING, self.LINES, prices=self.prices(Omen_of_Sinistral_Exaltation=p, Omen_of_Dextral_Exaltation=p)) for p in (1000, 0))
@@ -117,14 +144,15 @@ class CostTest(unittest.TestCase):
     def test_desecration_always_leaves_a_slot(self):
         recipe = craft(*RING, ["+92 to maximum Life", "+15% to Lightning and Chaos Resistances"], prices=self.prices())
         self.assertNotIn("until the item is full", titles(recipe))
-        self.assertIn("Not counting the desecration", recipe.summary)
+        self.assertIn("further tries at the desecration", recipe.summary)
 
     def test_missing_prices_and_weights(self):
         recipe = craft(*RING, self.LINES, prices=Prices({}, "exalted", {"exalted": 1.0}, "test"))
         self.assertIn("No cost estimate", recipe.summary)
         self.assertEqual(recipe.steps, craft(*RING, self.LINES).steps)
+        self.assertNotIn("cost", craft(*RING, self.LINES).summary.lower())
         claw = next(iter(load_data()["bases"]["Claws"]))
-        self.assertIn("cannot be estimated", craft("Claws", claw, ["20% increased Attack Speed"], prices=self.prices()).summary)
+        self.assertIn("effort is unknown", craft("Claws", claw, ["20% increased Attack Speed"], prices=self.prices()).summary)
 
     def test_request_rebuilds_the_recipe(self):
         recipe = craft(*RING, self.LINES, False)

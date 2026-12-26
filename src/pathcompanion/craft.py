@@ -2,7 +2,7 @@
 
 Las reglas son las del glosario del propio juego (1.0.1): un modificador Crafted y uno Desecrated por objeto, y qué deja salir el nivel
 mínimo de las monedas Greater y Perfect. Las probabilidades usan los pesos de assets/mods.json, que son estimaciones de la comunidad.
-Sin precios elige la forma con más probabilidades; con ellos (market.Prices), la de menor coste medio.
+Elige la forma que gasta materiales más fáciles de conseguir jugando; si recibe precios (market.Prices), la de menor coste medio.
 """
 import re
 from dataclasses import dataclass, field
@@ -14,11 +14,24 @@ SIDES = ("prefix", "suffix")
 _SIDE_OMEN = {"prefix": "Sinistral", "suffix": "Dextral"}
 _LORD_OMEN = {"Ulaman": "Omen of the Sovereign", "Amanamu": "Omen of the Liege", "Kurgal": "Omen of the Blackblooded"}
 _JEWELLERY = {"Rings", "Amulets"}
-# Nivel mínimo de los modificadores que añaden: (Transmutation y Augmentation, Regal y Exalted). Sin precios no se proponen las Perfect.
+# Nivel mínimo de los modificadores que añaden: (Transmutation y Augmentation, Regal y Exalted).
 _FLOORS = {"": (0, 0), "Greater ": (44, 35), "Perfect ": (70, 50)}
 _GNAWED_LEVEL = 64  # nivel de objeto máximo de los huesos Gnawed
-_ANCIENT_FLOOR = 40
-_HARD = 1 / 200  # con menos probabilidad de completarla a la primera, se avisa de que comprarla suele ser más fácil
+# Lo que cuenta gastar uno de cada rareza. Escala propia: GGG no publica con qué frecuencia aparece cada material ni hay muestras fiables.
+_RARITIES = {"common": 1, "uncommon": 4, "rare": 15, "very rare": 60, "extremely rare": 250}
+_BASE = "base"
+# La primera que encaja. Los precios no sirven de guía: dependen también de cuánto se usa cada cosa.
+_RARITY = [(re.compile(pattern), rarity) for pattern, rarity in (
+    (r"^Orb of (Transmutation|Augmentation)$", "common"), (r"^base$", "uncommon"),
+    (r"^Greater Orb of ", "uncommon"), (r"^Perfect Orb of ", "very rare"),
+    (r"^(Regal|Exalted) Orb$", "uncommon"), (r"^Greater (Regal|Exalted) ", "rare"), (r"^Perfect (Regal|Exalted) ", "extremely rare"),
+    (r"^(Lesser Essence|Essence of (the (Body|Mind|Infinite)|Enhancement|Abrasion|Flames|Ice|Electricity|Ruin|Battle|Sorcery|Haste|Alacrity|Seeking|"
+     r"Insulation|Thawing|Grounding|Opulence|Command)$)", "uncommon"),
+    (r"^Greater Essence", "rare"), (r"Essence", "very rare"),  # Perfect y las corruptas
+    (r"^Omen of .* Exaltation$", "rare"), (r"^Omen of .* (Crystallisation|Necromancy)$", "very rare"), (r"^Omen ", "rare"),
+    (r"^(Gnawed|Preserved) ", "uncommon"), (r"^Ancient ", "extremely rare"), (r"^Divine Orb$", "very rare"))]
+_EFFORTS = [(100, "low"), (500, "moderate"), (2000, "high")]  # por encima, "very high"
+_WORTH = 500  # con más esfuerzo se recomienda mirar antes en trade
 _ENHANCEMENT = re.compile(r"#% increased (armour|evasion rating|energy shield)(( and |, )(armour|evasion rating|energy shield))*")
 
 
@@ -43,7 +56,9 @@ class _Way:
     total: float | None = None  # de conseguirlo todo en un intento, sin descartar bases
     keep: float = 0  # de que la base merezca seguir
     success: float = 0  # de seguir y completarla
-    cost: float | None = None  # medio hasta completarla
+    uses: dict = field(default_factory=dict)  # material -> cuántos hacen falta de media hasta completarla
+    effort: float | None = None  # los anteriores según su rareza
+    cost: float | None = None  # y según su precio
 
 
 @dataclass(eq=False)
@@ -62,6 +77,14 @@ def percent(chance):
     if chance >= 0.1:
         return f"about {chance:.0%}"
     return f"about 1 in {float(f'{1 / chance:.2g}'):,.0f}" if chance > 1e-6 else "less than 1 in a million"
+
+
+def _rarity(name):
+    return next((rarity for pattern, rarity in _RARITY if pattern.search(name)), "very rare")
+
+
+def _amount(count):
+    return "1" if count < 1.05 else f"{count:.1f}".removesuffix(".0") if count < 10 else f"{float(f'{count:.2g}'):,.0f}"
 
 
 def _reaches(line, form, wanted):
@@ -199,7 +222,7 @@ def _materials(item_class, great):
 
 
 def _measure(way, goals, crafted, prices):
-    """Rellena las probabilidades de «way» y, con precios, su coste medio si se empieza de nuevo en cada fallo."""
+    """Rellena las probabilidades de «way» y lo que se gasta de media si se empieza de nuevo en cada fallo."""
     magic_floor, rare_floor = _FLOORS[way.magic][0], _FLOORS[way.rare][1]
     sides, room = [], 0
     for side in SIDES:
@@ -223,31 +246,34 @@ def _measure(way, goals, crafted, prices):
             way.success += p * q * success * success2
             draws[0] += p * q * more
             draws[1] += p * q * success * more2
-    if not prices or not way.success:
+    if not way.success:
         return
-    of = prices.of
-    start = of("Orb of Transmutation") if not way.gate else of(f"{way.magic}Orb of Transmutation", f"{way.magic}Orb of Augmentation")
-    follow = of(way.essence) if way.essence else of(f"{way.rare}Regal Orb")
+    # Lo que se gasta de media por cada base que se empieza.
+    uses = {_BASE: 1.0, f"{way.magic}Orb of Transmutation": 1.0}
+    if way.gate:
+        uses[f"{way.magic}Orb of Augmentation"] = 1.0
+    uses[way.essence or f"{way.rare}Regal Orb"] = way.keep
     if crafted and crafted.detail:
-        extra = of(crafted.detail, f"Omen of {_SIDE_OMEN[crafted.side]} Crystallisation")
-        follow = None if None in (follow, extra) else follow + extra
-    exalt = of(f"{way.rare}Exalted Orb")
-    if None in (start, follow, exalt):
-        return
+        uses |= {crafted.detail: way.keep, f"Omen of {_SIDE_OMEN[crafted.side]} Crystallisation": way.keep}
+    exalt = f"{way.rare}Exalted Orb"
     if way.omens:
-        targeted = [of(f"Omen of {_SIDE_OMEN[side]} Exaltation") if count else 0 for side, count in zip(SIDES, draws)]
-        if None in targeted:
-            return
-        orbs = sum(count * (exalt + omen) for count, omen in zip(draws, targeted))
         if not way.chosen and sum(draws):  # el Regal ya es una de las tiradas
-            orbs *= max(0.0, 1 - way.keep / sum(draws))
-    else:
-        orbs = way.keep * max(0, room - (not way.chosen)) * exalt if way.gate else 0
-    way.cost = (prices.base + start + way.keep * follow + orbs) / way.success
+            spare = max(0.0, 1 - way.keep / sum(draws))
+            draws = [count * spare for count in draws]
+        uses[exalt] = sum(draws)
+        uses |= {f"Omen of {_SIDE_OMEN[side]} Exaltation": count for side, count in zip(SIDES, draws)}
+    elif way.gate:
+        uses[exalt] = way.keep * max(0, room - (not way.chosen))
+    way.uses = {name: count / way.success for name, count in uses.items() if count}
+    way.effort = sum(count * _RARITIES[_rarity(name)] for name, count in way.uses.items())
+    if prices:
+        each = {name: prices.base if name == _BASE else prices.of(name) for name in way.uses}
+        if None not in each.values():
+            way.cost = sum(count * each[name] for name, count in way.uses.items())
 
 
 def _choose(item_class, base, goals, needed, crafted, prices):
-    """La mejor forma: la más barata si se puede calcular; si no, la más probable."""
+    """La mejor forma: la más barata si hay precios; si no, la de menos esfuerzo; sin pesos, la de la esencia más útil."""
     everything = goals["prefix"] + goals["suffix"]
     # La esencia ocupa el único modificador Crafted: solo si no lo necesita otro.
     options = [] if crafted else [(g, name) for g in everything if not g.source for name in _essences_for(g, item_class)]
@@ -258,19 +284,21 @@ def _choose(item_class, base, goals, needed, crafted, prices):
         level = max(needed, _FLOORS[magic][0], _FLOORS[rare][1])
         odds = known[level] = known.get(level) or _Odds(item_class, base, level)
         loose = {g.side for g in everything if g is not chosen and not g.source}
-        if gate > len(loose) or not loose and (magic or rare or omens):
+        if gate > len(loose) or loose and not gate or not loose and (magic or rare or omens):
             return None
-        result = _Way(chosen, essence, magic, rare, omens, gate if loose else 0, level, odds)
+        result = _Way(chosen, essence, magic, rare, omens, 0 if not loose else gate, level, odds)
         _measure(result, goals, crafted, prices)
         return result
 
-    if prices:
-        # Para profanar hace falta dejar un hueco en su lado, y eso exige dirigir los Exalted.
-        ways = [way(*option, magic, rare, omens, gate) for option in [*options, (None, "")] for magic in _FLOORS for rare in _FLOORS
-                for omens in ((True,) if reserved else (False, True)) for gate in (1, 2)]
-        ways += [way(*option, "", "", False, 0) for option in [*options, (None, "")]]
-        if priced := [w for w in ways if w and w.cost is not None]:
-            return min(priced, key=lambda w: w.cost)
+    # Las Greater solo aparecen en zonas altas: una pieza de campaña no debe pedirlas.
+    tiers = _FLOORS if prices or needed >= _FLOORS["Greater "][1] else [""]
+    # Para profanar hace falta dejar un hueco en su lado, y eso exige dirigir los Exalted.
+    ways = [way(*option, magic, rare, omens, gate) for option in [*options, (None, "")] for magic in tiers for rare in tiers
+            for omens in ((True,) if reserved else (False, True)) for gate in (1, 2)]
+    ways += [way(*option, "", "", False, 0) for option in [*options, (None, "")]]
+    for value in ("cost", "effort"):
+        if found := [w for w in ways if w and getattr(w, value) is not None]:
+            return min(found, key=lambda w: getattr(w, value))
     usual = "Greater " if needed >= _FLOORS["Greater "][1] else ""
     first = {}
     for goal, name in options:
@@ -310,8 +338,14 @@ def craft(item_class, base, lines, exact=True, prices=None):
     recipe = Recipe("", request=(item_class, base, lines, exact))
 
     def add(title, detail="", *materials):
-        if prices and materials and (each := prices.of(*materials)) is not None:
-            detail = f"{detail}{'. ' if detail else ''}Costs {prices.text(each)} each time"
+        if materials:
+            known = [name for name in materials if "Orb" in name or "Essence" in name or name.startswith("Omen") or name.split()[0] in ("Gnawed", "Preserved", "Ancient")]
+            rarest = max((_rarity(name) for name in known), key=_RARITIES.get, default="")
+            notes = [f"{'Rarity' if len({_rarity(name) for name in known}) == 1 else 'Rarest material'}: {rarest}"] if known else []
+            if prices and (each := prices.of(*materials)) is not None:
+                notes.append(f"Costs {prices.text(each)} each time")
+            if notes:
+                detail = f"{detail}{'. ' if detail else ''}{'. '.join(notes)}"
         recipe.steps.append((title, detail))
 
     add(f"Get a Normal {base}{'' if exact else ' or similar'}, item level {level} or higher",
@@ -359,39 +393,44 @@ def craft(item_class, base, lines, exact=True, prices=None):
     cursed = special.get("desecrated")
     if cursed or loose:
         side = cursed.side if cursed else max(SIDES, key=lambda s: len(random[s]))
-        age = "Ancient" if level > _GNAWED_LEVEL and (cursed or all(g.level >= _ANCIENT_FLOOR for g in random[side])) else \
-            "Preserved" if level > _GNAWED_LEVEL else "Gnawed"
+        age = "Preserved" if level > _GNAWED_LEVEL else "Gnawed"
         lord = f" and an {_LORD_OMEN[cursed.detail]}" if cursed and cursed.detail and bone != "Rib" else ""
         omens = [f"Omen of {_SIDE_OMEN[side]} Necromancy", *([_LORD_OMEN[cursed.detail]] if lord else [])]
+        if cursed and way.effort is not None:  # un intento, aunque puede no salir
+            for name in (f"{age} {bone}", *omens):
+                way.uses[name] = 1.0
+                way.effort += _RARITIES[_rarity(name)]
+                price = prices and prices.of(name)
+                way.cost = None if way.cost is None or price is None else way.cost + price
         add(f"{'Finish' if cursed else 'If a ' + side + ' is still missing, finish'} with an open {side}: {age} {bone} with an Omen of {_SIDE_OMEN[side]} Necromancy{lord}",
             f"Choose one of three modifiers at the Well of Souls{', looking for ' + cursed.text if cursed else ''}. Only one per item. "
-            "If the item is full, a random modifier is lost", f"{age} {bone}", *omens)
+            "If the item is full, a random modifier is lost. Ancient bones give better modifiers, but are much rarer", f"{age} {bone}", *omens)
     add("Divine Orb if the values are low", "Rerolls the numbers, not the modifiers. Never touches fractured ones", "Divine Orb")
     if extra:
         add("Not included", f"They do not fit with the rest on one item, or come from implicits or runes: {_names(extra)}")
 
-    apart = [name for source, name in (("bloodforged", "the Bloodmark"), ("desecrated", "the desecration")) if source in special]
-    if way.total is None:
-        recipe.summary = "No odds: the weights for this base have not been measured" + (", so its cost cannot be estimated" if prices else "")
-    elif way.cost is not None:
-        if special.get("alloy"):
-            apart.append("the Alloy")
-        if crafted and random[crafted.side]:
-            apart.append(f"the {crafted.side}es you may lose to it" if crafted.source == "alloy" else f"the {crafted.side}es you may lose to {crafted.detail}")
-        count = 1 / way.success
-        bases = "one base" if count < 1.5 else f"about {float(f'{count:.2g}'):,.0f} bases"
-        recipe.summary = f"Costs about {prices.text(way.cost)} on average, materials included. Uses {bases}, counted at {prices.text(prices.base)} each"
-        if loose:
-            recipe.summary += ", starting over when it fails"
-            apart.append("reforging")
-        if apart:
-            recipe.summary += f". Not counting {' or '.join(apart)}"
-    elif not loose:
-        recipe.summary = "Little is left to chance: the steps below say what is guaranteed"
-    else:
-        recipe.summary = f"All of it at the first try{', not counting ' + ' and '.join(apart) if apart else ''}: {percent(way.total)}"
-        if way.total < _HARD:
-            recipe.summary += ". Buying is usually easier, unless you settle for less"
-        if prices and way.success:
-            recipe.summary += ". No cost estimate: poe.ninja has no price for some of the materials"
+    apart = [name for source, name in (("bloodforged", "the Bloodmark"), ("desecrated", "further tries at the desecration")) if source in special]
+    if way.effort is None:
+        recipe.summary = "The weights for this base have not been measured, so the effort is unknown. Compare it with buying it on trade" \
+            if way.total is None else "These modifiers cannot be completed by chance on one item. Look for it on trade"
+        return recipe
+    if special.get("alloy"):
+        apart.append("the Alloy")
+    if crafted and random[crafted.side]:
+        apart.append(f"the {crafted.side}es you may lose to {crafted.detail or 'it'}")
+    if loose:
+        apart.append("reforging")
+    left = f". Not counting {', '.join(apart[:-1])}{' or ' if len(apart) > 1 else ''}{apart[-1]}" if apart else ""
+    recipe.summary = f"Effort: {next((name for limit, name in _EFFORTS if way.effort < limit), 'very high')}"
+    if way.cost is not None:
+        recipe.summary += f". Costs about {prices.text(way.cost)} on average, counting each base as {prices.text(prices.base)}"
+    elif prices:
+        recipe.summary += ". No cost estimate: poe.ninja has no price for some of the materials"
+    recipe.summary += left
+    if way.effort >= _WORTH:
+        recipe.summary += ". Buying it on trade is probably less work"
+    elif not apart:
+        recipe.summary += ". Worth crafting yourself"
+    recipe.steps.insert(0, ("Gather, on average" + (", starting over with another base when it fails" if loose else ""),
+                            " · ".join(f"{_amount(count)} × {name if name != _BASE else base} ({_rarity(name)})" for name, count in way.uses.items())))
     return recipe
