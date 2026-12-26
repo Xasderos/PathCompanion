@@ -9,7 +9,7 @@ La interfaz está en inglés, como el cliente del juego que necesita. PoE1 llega
 ## Funciones
 
 - **Análisis de objetos sobre el juego:** DPS, vida y resistencias totales, tier y rango de cada modificador, lo difícil que es conseguirlo y los huecos libres.
-- **Tu personaje de un vistazo:** inventario, resistencias, árbol de pasivas y gemas, importados desde Path of Building. Cada objeto que inspeccionas se compara con lo que llevas.
+- **Tu personaje de un vistazo:** inventario, resistencias, árbol de pasivas y gemas, importados desde Path of Building. Al inspeccionar un objeto, compáralo con tu plan o con lo que llevas.
 - **Precios:** los de las divisas y similares, de poe.ninja. Para el equipo, abre la web oficial de trade en tu navegador con la búsqueda preparada.
 - **Builds:** crea y organiza los archivos `.build` del planificador de PoE2, también a partir de un código o archivo de Path of Building.
 - **Editor visual de builds:** cambia el equipo sobre un inventario, las pasivas sobre el árbol y las gemas con sus asistencias, y mira cuánto costaría fabricar cada pieza.
@@ -85,7 +85,7 @@ Cierra la app con «Quit» y ejecuta en su carpeta:
 1. En el juego, pon el cursor sobre un objeto y pulsa Ctrl+C.
 2. Pulsa tu atajo de «Inspect item».
 
-El panel se oculta solo a los 15 segundos. También puedes pegar el objeto con Ctrl+V en la pestaña «Inspect».
+El panel se oculta solo a los 15 segundos, o al repetir el atajo. También puedes pegar el objeto con Ctrl+V en la pestaña «Inspect».
 
 ### 2. Añade tu personaje
 
@@ -93,7 +93,7 @@ El panel se oculta solo a los 15 segundos. También puedes pegar el objeto con C
 2. Guarda la build.
 3. En PathCompanion, pulsa «Link saved build» y elígela.
 
-Desde ese momento, cada objeto se compara con lo que llevas. Cuando cambies de equipo, vuelve a importar y guardar en Path of Building.
+Desde ese momento, puedes comparar cada objeto con lo que llevas: pulsa «Compare with equipped». Cuando cambies de equipo, vuelve a importar y guardar en Path of Building.
 
 ### 3. Sigue una build
 

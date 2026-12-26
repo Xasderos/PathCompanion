@@ -8,7 +8,7 @@ DEFAULTS = {
     "auto_hide": 1,
     "hide_after": 15,    # segundos
     "free_mouse": 3,     # segundos en los que el ratón puede ir al panel aunque el juego lo retenga; 0 para no hacerlo
-    "toggle": 1,         # repetir el atajo con el mismo objeto cierra el panel
+    "toggle": 1,         # repetir el atajo cierra el panel: 0 no, 1 siempre, 2 solo si no se ha copiado otro objeto
     "online": 1,         # consultar precios al inspeccionar
     "pictures": 1,       # imágenes reales de divisas, materiales y gemas de linaje, de poe.ninja
     "min_from_value": 0, # buscar desde el valor del objeto en vez de desde el mínimo de su tier
@@ -20,7 +20,8 @@ DEFAULTS = {
     "phase_points": 10,  # pasivas nuevas por fase del plan
     "resist_goal": 75,   # resistencias elementales que el plan intenta alcanzar antes que nada; 0 para no mirarlas
     "lineage_level": 65, # nivel desde el que el plan propone las gemas de linaje, que no se graban
-    "judge": 1,          # al inspeccionar, decir si el objeto mejora el plan hacia la build objetivo
+    "judge": 1,          # al inspeccionar, ofrecer la comparación con el plan hacia la build objetivo
+    "compare_first": 0,  # comparación que se ve de entrada: 0 ninguna, 1 con el plan, 2 con lo equipado
     "plan_horizontal": 0, # posición del panel del plan, como la del otro
     "plan_vertical": 0,
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
@@ -31,7 +32,7 @@ DEFAULTS = {
     "import_plan": 1,    # y guardar también el plan hacia ella como .build
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
-LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
+LIMITS = {"toggle": (0, 2), "compare_first": (0, 2), "horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
           "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100)}
 
 

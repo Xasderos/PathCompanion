@@ -39,7 +39,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 ## Overlay: condiciones que debe mantener
 
 - El usuario copia el objeto con el Ctrl+C del propio juego. La app **nunca** envía esa tecla ni ninguna otra.
-- Un segundo atajo manual, definido en el compositor, provoca una única lectura. Se descarta la autorrepetición de la tecla mantenida.
+- Un segundo atajo manual, definido en el compositor, provoca una única lectura. Se descarta la autorrepetición de la tecla mantenida. Repetir el atajo con el panel abierto lo cierra, por defecto sin leer nada.
 - Los atajos los gestiona niri. La app solo escribe su propio archivo de atajos, siempre con `repeat=false`, y no acepta los que taparían Ctrl+C o Ctrl+V. Para elegir uno, lee el teclado únicamente en su diálogo y con él enfocado.
 - La ventana principal nunca lee el portapapeles: GGG lo limita a pulsaciones de tecla, así que no hay botones de lectura y el usuario pega con Ctrl+V.
 - Sin vigilancia del portapapeles, temporizadores de lectura ni hooks globales de teclado. El único temporizador oculta nuestro panel.

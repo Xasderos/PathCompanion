@@ -21,7 +21,7 @@ from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import IS_WORKTREE, ROOT, open_database
 from pathcompanion.goal import Plans, price_recipe
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, message_view, price_view, save_buttons, trade_button, verdict_view
+from pathcompanion.itemview import comparison_view, item_view, message_view, price_view, trade_button
 from pathcompanion.market import Market
 from pathcompanion.net import Client
 from pathcompanion.planpanel import PlanPanel
@@ -53,7 +53,8 @@ class Companion(Adw.Application):
         self._timer = 0
         self._bridge = None  # ver _free_mouse
         self._bridge_timer = 0
-        self._shown = None  # texto del objeto visible en el panel
+        self._shown = None  # (orden, argumentos, texto del objeto) que ha abierto lo que está a la vista
+        self._is_panel = False  # si lo que está a la vista es el panel de un objeto y no un aviso
         self._hide_after = None  # segundos, o None si el panel no se oculta solo
 
     def do_startup(self):
@@ -88,7 +89,16 @@ class Companion(Adw.Application):
             if command == "plan":  # no lee el portapapeles
                 self.toggle_plan()
                 return 0
+            toggle = self._settings()["toggle"]
+            if command == "inspect" and self._is_panel and toggle == 1:  # cerrar no lee el portapapeles
+                self.hide()
+                return 0
             item, raw = self._read_item()
+            # Tras un aviso puede haberse copiado otro objeto: solo se cierra si no ha cambiado nada.
+            source = command, rest, raw if item else ""
+            if toggle and self._shown == source:
+                self.hide()
+                return 0
             if not item:
                 # El texto que no es un objeto se descarta sin mostrarlo ni guardarlo.
                 self.show(message_view("No item copied. Hover over one in game and press Ctrl+C."))
@@ -96,6 +106,7 @@ class Companion(Adw.Application):
                 self.inspect(item, raw)
             else:
                 self.show(message_view(self.equip(item, raw, *rest)))
+            self._shown = source
         return 0
 
     def do_activate(self):
@@ -118,22 +129,22 @@ class Companion(Adw.Application):
         db = self._open_db()
         try:
             settings = load_settings(db)
-            if settings["toggle"] and self._shown == raw:
-                self.hide()
-                return
             character = equipment.active_character(db)
             warning = refresh(db, character) if character else ""
-            equipped = equipment.load_equipment(db, character) if character else {}
+            equipped = equipment.load_equipment(db, character) if character else None
         finally:
             db.close()
         entries = prepare(item, settings)
-        view = item_view(item, equipped, warning, entries, price_view(self.market, item, self._fit_window),
+
+        def save(slot):
+            self.show(message_view(self.equip(item, raw, slot)))
+            self._shown = "inspect", [], raw  # el mismo atajo cierra también este aviso
+
+        view = item_view(item, warning, entries, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, item, entries, settings) if can_search(item, entries) else None,
-                         save_buttons(equipment.possible_slots(item.item_class) if character else (),
-                                      lambda slot: self.show(message_view(self.equip(item, raw, slot)))),
-                         verdict_view(lambda: self.judge(item), self._fit_window) if self.can_judge(item) else None)
+                         comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, save,
+                                         settings["compare_first"], self._fit_window))
         self.show(view, lambda: self._open_in_window(raw, entries))
-        self._shown = raw
 
     def _fit_window(self):
         # GTK no agranda sola una ventana ya visible cuando crece su contenido.
@@ -148,9 +159,6 @@ class Companion(Adw.Application):
             db.close()
 
     # Plan
-
-    def can_judge(self, item):
-        return bool(self._settings()["judge"] and equipment.possible_slots(item.item_class) and self.plans.goal())
 
     def judge(self, item):
         """[Verdict] del objeto para la build objetivo, o el motivo si no se puede."""
@@ -221,7 +229,7 @@ class Companion(Adw.Application):
             refresh(db, character)
             slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
             if not slot:
-                return f"It can go in {' or '.join(options)}. Inspect it and choose the slot in the panel."
+                return f"It can go in {' or '.join(options)}. Inspect it and press “Compare with equipped” to choose the slot."
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
@@ -245,7 +253,7 @@ class Companion(Adw.Application):
             self._free_mouse(window, settings["free_mouse"])
         else:
             window.connect("map", self._let_clicks_through)
-        self._window = window
+        self._window, self._is_panel = window, interactive
         window.present()
         self._start_timer()
 
@@ -356,7 +364,7 @@ class Companion(Adw.Application):
     def hide(self):
         self._stop_timer()
         self._release_mouse()
-        self._shown = None
+        self._shown, self._is_panel = None, False
         if self._window:
             window, self._window = self._window, None
             window.destroy()

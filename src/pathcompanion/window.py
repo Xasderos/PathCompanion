@@ -11,7 +11,7 @@ from pathcompanion.goal import price_recipe
 from pathcompanion.goalview import GoalEditor
 from pathcompanion.importview import ImportDialog, paste_box
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button, verdict_view
+from pathcompanion.itemview import comparison_view, item_view, price_view, trade_button
 from pathcompanion.plan import plan_build
 from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
@@ -20,7 +20,7 @@ from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 from pathcompanion.trade import can_search, prepare
 
 ACTION_HELP = {
-    "inspect": "After you copy an item in game with Ctrl+C, compares it with your gear, shows its tiers and prepares the trade search.",
+    "inspect": "After you copy an item in game with Ctrl+C, shows its tiers, compares it with your plan or gear and prepares the trade search. Press it again to close it.",
     "equip": "After you copy an item in game with Ctrl+C, saves it as equipped.",
     "plan": "Shows the steps towards your goal build over the game. Press it again to hide them. Choose the goal under “Builds”.",
     "open": "Shows this window.",
@@ -333,16 +333,19 @@ class MainWindow(Adw.ApplicationWindow):
         def load(db):
             active = equipment.active_character(db)
             warning = sync.refresh(db, active) if active else ""
-            return equipment.load_equipment(db, active) if active else {}, warning, active, load_settings(db)
+            return equipment.load_equipment(db, active) if active else None, warning, load_settings(db)
 
-        equipped, warning, active, settings = self._database(load)
+        equipped, warning, settings = self._database(load)
         app = self.get_application()
         entries = prepare(item, settings) if entries is None else entries
-        buttons = save_buttons(equipment.possible_slots(item.item_class) if active else (),
-                               lambda slot: self.toast(app.equip(item, text, slot)))
+
+        def save(slot):
+            self.toast(app.equip(item, text, slot))
+            self._inspect(text, entries)  # ya se compara con el equipo nuevo
+
         trade = trade_button(app.market, item, entries, settings) if can_search(item, entries) else None
-        self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons,
-                                         verdict_view(lambda: app.judge(item)) if app.can_judge(item) else None))
+        self._result.set_child(item_view(item, warning, entries, price_view(app.market, item), trade, comparison_view(
+            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, save, settings["compare_first"])))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
@@ -553,8 +556,10 @@ class MainWindow(Adw.ApplicationWindow):
                        "When off, the panel stays until you close it. Messages always hide."),
                 number("hide_after", "Seconds until hidden",
                        "Also applies to messages. The countdown pauses while the mouse is over the panel."),
-                switch("toggle", "Close with the same shortcut",
-                       "Repeating the inspect shortcut without copying another item closes the panel."))),
+                choice("toggle", "Repeat the shortcut to close", ["Off", "Always", "Unless you copied another item"]))),
+            ("Comparing items", "What you see when you inspect an item. The buttons on it switch between them.", (
+                choice("compare_first", "Compare at once", ["Nothing", "With the plan", "With your gear"]),
+                switch("judge", "Compare with the plan", "Adds a button that says whether the item is an upgrade towards your goal build."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
              (self._build_folder_row(),)),
             ("Import from Path of Building", "What is ticked by default when you import a build under “Builds”.", (
@@ -566,7 +571,6 @@ class MainWindow(Adw.ApplicationWindow):
                 choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]))),
             ("Plan", "How the steps towards a build are ordered. Applies when you open a plan.", (
-                switch("judge", "Judge items against your goal", "When inspecting an item, says whether it is an upgrade for your plan."),
                 self._phase_row,
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),

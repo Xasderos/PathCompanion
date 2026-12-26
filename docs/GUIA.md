@@ -21,15 +21,22 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
 ## Usar
 
 1. Con el juego en inglés, pon el cursor sobre un objeto y pulsa Ctrl+C.
-2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar. Repetir Mod+X con el mismo objeto también lo cierra.
+2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar. Volver a pulsar Mod+X también lo cierra, aunque hayas copiado otro objeto: púlsalo otra vez para verlo. En «Settings», «Repeat the shortcut to close» permite que en ese caso muestre directamente el nuevo, o que nunca cierre.
 
 De un vistazo, el panel muestra:
 
-- **Tabla:** los datos del objeto y su diferencia con lo que llevas (▲ mejor, ▼ peor).
+- **Tabla:** los datos del objeto.
 - **Puntos:** prefijos y sufijos ocupados (●) y libres (○).
 - **Barra de cada modificador:** el triángulo es el valor de este objeto y las marcas de abajo, los tiers. Pon el ratón encima, o sobre el tier, para ver los detalles.
 
-El panel acepta clics: pulsa un modificador para marcarlo y arrastra los extremos de su barra para elegir los valores que buscas (en la ventana también con las flechas, y con Mayús para el máximo). Los iconos de la cabecera lo abren en la ventana o lo cierran. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Desde él también puedes guardar el objeto en tu equipo. Los clics fuera del panel van al juego.
+Dos botones lo comparan:
+
+- **«Compare with plan»** dice si es una mejora para tu build objetivo (ver «[Saber si un objeto mejora el plan](#saber-si-un-objeto-mejora-el-plan)»).
+- **«Compare with equipped»** añade a la tabla la diferencia con lo que llevas (▲ mejor, ▼ peor). Después puedes guardarlo como equipado con «Equip», eligiendo el hueco en anillos y armas, o volver atrás con «Cancel». Solo cambia tu equipo en la app, no en el juego.
+
+Si prefieres ver una de las dos comparaciones de entrada, elígela en «Settings», «Compare at once».
+
+El panel acepta clics: pulsa un modificador para marcarlo y arrastra los extremos de su barra para elegir los valores que buscas (en la ventana también con las flechas, y con Mayús para el máximo). Los iconos de la cabecera lo abren en la ventana o lo cierran. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Los clics fuera del panel van al juego.
 
 A veces el juego retiene el ratón y el borde del panel hace de barrera. Por eso, al abrir un panel (también el del plan), el ratón queda libre 3 segundos para que puedas entrar en él. Mientras tanto el juego no recibe el ratón; termina en cuanto entras en el panel o haces clic fuera, y ese primer clic no llega al juego. Si sales del panel y no puedes volver a entrar, ciérralo y ábrelo con su atajo. El tiempo se cambia en «Settings», «Seconds to reach the panel»; con 0 se desactiva.
 
@@ -229,7 +236,7 @@ El panel enseña una fase cada vez, empezando por la primera que tenga algo pend
 
 ### Saber si un objeto mejora el plan
 
-Con una build marcada como objetivo, el panel que sale al inspeccionar un objeto dice si es una mejora para el plan. Sirve igual en la pestaña «Inspect». Tiene en cuenta, por orden:
+Con una build marcada como objetivo, el botón «Compare with plan» del panel de un objeto dice si es una mejora para el plan. Sirve igual en la pestaña «Inspect». Tiene en cuenta, por orden:
 
 1. **Si puedes llevarlo** ahora con el resto de tu equipo: nivel, atributos y manos libres. También avisa si dejarías de poder llevarlo todo al seguir el plan.
 2. **Las resistencias elementales** que te faltan para el objetivo.
@@ -243,7 +250,7 @@ Debajo, «Estimated damage by skill» muestra cuánto cambia cada habilidad: pri
 
 El daño y la vida son **estimaciones para comparar**, hechas con tu equipo, joyas y pasivas y las reglas de Path of Building. No cuentan gemas de asistencia, efectos condicionales («while on Low Life», «Recently»), precisión, penetración ni daño continuo, y no estiman esbirros ni ataques con escudo. Si el objeto tiene alguna línea de daño que no se cuenta, el panel lo avisa. Tampoco juzga armadura, evasión ni bloqueo. Para una cifra exacta, usa Path of Building.
 
-Tampoco valora joyas, frascos ni «charms». Se desactiva en «Settings».
+Tampoco valora joyas, frascos ni «charms». El botón se quita en «Settings», «Compare with the plan».
 
 ### Cómo se cuentan los puntos
 

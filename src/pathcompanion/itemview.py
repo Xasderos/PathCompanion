@@ -249,20 +249,78 @@ def price_view(market, item, resized=lambda: None):
     return box if market.price(item, arrived) else None
 
 
-def save_buttons(slots, save):
-    """Botones que guardan el objeto como equipado, uno por hueco, o None si no va en ninguno."""
+def comparison_view(item, equipped, judge, save, first=0, resized=lambda: None):
+    """Los botones para comparar el objeto y lo que se elija ver, o None si no es equipo.
+
+    «equipped» es None si no hay personaje, y «judge» (ver verdict_view), si no se compara con el plan. «save» guarda el objeto
+    en un hueco. «first» es la comparación que se ve de entrada: 0 ninguna, 1 la del plan, 2 la del equipo.
+    """
+    slots = equipment.possible_slots(item.item_class)
     if not slots:
         return None
-    box = Gtk.Box(spacing=8, valign=Gtk.Align.START)
+    box, area = column(6), Adw.Bin()
+    buttons = Gtk.Box(css_classes=["linked"], homogeneous=True)
+    plan = Gtk.ToggleButton(label="Compare with plan", tooltip_text="Says whether it is an upgrade for your plan")
+    gear = Gtk.ToggleButton(label="Compare with equipped", tooltip_text="Shows the difference with what you wear, and lets you equip it")
+    if judge:
+        buttons.append(plan)
+    buttons.append(gear)
+    box.append(buttons)
+    box.append(area)
+
+    def draw():
+        if gear.get_active():
+            content = _gear_view(item, slots, equipped, save, lambda: gear.set_active(False))
+        else:
+            content = column(6)
+            if plan.get_active():
+                content.append(verdict_view(judge, resized))
+            if table := stats_box(item, {}):
+                content.append(table)
+        area.set_child(content)
+        area.set_visible(content.get_first_child() is not None)
+        resized()
+
+    def toggled(button, other):
+        if button.get_active() and other.get_active():
+            other.set_active(False)  # solo una a la vez; este cambio ya vuelve a dibujar
+        else:
+            draw()
+
+    if first == 1 and judge:
+        plan.set_active(True)
+    elif first == 2:
+        gear.set_active(True)
+    plan.connect("toggled", toggled, gear)
+    gear.connect("toggled", toggled, plan)
+    draw()
+    return box
+
+
+def _gear_view(item, slots, equipped, save, cancel):
+    """El objeto frente a lo equipado, y los botones para equiparlo, uno por hueco, o dejarlo."""
+    box = column(6)
+    if equipped is None:
+        box.append(label("Add your character in the PathCompanion window first.", "dim"))
+        return box
+    if table := stats_box(item, equipped):
+        box.append(table)
+    if empty := [slot for slot in slots if slot not in equipped]:
+        box.append(label(f"Nothing equipped in {' or '.join(empty)}.", "dim"))
+    line = Gtk.Box(spacing=8)
     if len(slots) > 1:
-        box.append(Gtk.Label(label="Save to", css_classes=["dim"]))
-    group = Gtk.Box(css_classes=["linked"])
+        line.append(Gtk.Label(label="Equip in", css_classes=["dim"]))
+    group = Gtk.Box(css_classes=["linked"], hexpand=True)
     for slot in slots:
-        button = Gtk.Button(label=slot if len(slots) > 1 else f"Save to {slot}",
+        button = Gtk.Button(label=slot if len(slots) > 1 else "Equip",
                             tooltip_text=f"Saves this item as your gear in {slot}. Nothing changes in the game.")
         button.connect("clicked", lambda _, slot=slot: save(slot))
         group.append(button)
-    box.append(group)
+    line.append(group)
+    button = Gtk.Button(label="Cancel", tooltip_text="Keeps your gear as it is")
+    button.connect("clicked", lambda _: cancel())
+    line.append(button)
+    box.append(line)
     return box
 
 
@@ -354,7 +412,7 @@ def header(item):
 def verdict_view(load, resized=lambda: None):
     """Caja que dice si el objeto mejora el plan. «load» devuelve [Verdict] y puede tardar: se llama con el panel ya a la vista.
 
-    None si no hay veredictos que dar; un texto, si no se ha podido calcular.
+    [] si el plan no trata esa clase de objeto; un texto, si no se ha podido calcular.
     """
     box = column(2, "verdict")
     box.append(label("Checking your plan…", "dim"))
@@ -368,7 +426,7 @@ def verdict_view(load, resized=lambda: None):
         elif found:
             _show_verdicts(box, found)
         else:
-            box.set_visible(False)
+            box.append(label("Your plan does not cover this kind of item.", "dim"))
         resized()
         return GLib.SOURCE_REMOVE
 
@@ -414,8 +472,22 @@ def _show_verdicts(box, found):
         box.append(line)
 
 
-def item_view(item, equipped=None, warning="", entries=None, price=None, trade=None, actions=None, verdict=None):
-    """entries son los modificadores preparados para buscar; sin ellos, solo se muestran."""
+def stats_box(item, equipped):
+    """La tabla de datos con sus aclaraciones, o None si no hay datos."""
+    table = stats_table(item, equipped)
+    if not table:
+        return None
+    box = column(6)
+    box.append(table)
+    if item.dps and item.dps[0] and item.dps[1]:
+        box.append(label(f"DPS: {item.dps[0]:.0f} physical, {item.dps[1]:.0f} elemental or chaos", "dim"))
+    if any(equipped[slot].approximate for slot in equipment.slots_to_compare(item, equipped)):
+        box.append(label("≈ Approximate values. Update that piece by copying it in game.", "dim"))
+    return box
+
+
+def item_view(item, warning="", entries=None, price=None, trade=None, comparison=None):
+    """entries son los modificadores preparados para buscar; sin ellos, solo se muestran. Con comparison (comparison_view), los datos van en ella."""
     panel = column(0, "panel")
     panel.append(header(item))
     box = column(6, "body")
@@ -426,15 +498,8 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
         box.append(label(warning, "worse"))
     if price:
         box.append(price)
-    if verdict:
-        box.append(verdict)
-
-    if table := stats_table(item, equipped or {}):
-        box.append(table)
-        if item.dps and item.dps[0] and item.dps[1]:
-            box.append(label(f"DPS: {item.dps[0]:.0f} physical, {item.dps[1]:.0f} elemental or chaos", "dim"))
-        if any(equipped[slot].approximate for slot in equipment.slots_to_compare(item, equipped or {})):
-            box.append(label("≈ Approximate values. Update that piece by copying it in game.", "dim"))
+    if stats := comparison or stats_box(item, {}):
+        box.append(stats)
 
     if item.modifiers and item.rarity != "Currency":
         box.append(Gtk.Separator())
@@ -454,14 +519,9 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
                 box.append(label("Tick what to search for and drag the bar. ▼ is this item.", "dim"))
             for entry in entries:
                 box.append(modifier_row(entry.modifier, entry.ladder, entry, show_kind(entry.modifier), *aligned))
-    if trade or actions:
-        footer = Gtk.Box(spacing=8, margin_top=4)
-        if trade:
-            trade.set_hexpand(True)
-            footer.append(trade)
-        if actions:
-            footer.append(actions)
-        box.append(footer)
+    if trade:
+        trade.set_margin_top(4)
+        box.append(trade)
     return panel
 
 
