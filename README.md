@@ -100,7 +100,11 @@ Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/It
 4. **Resto del equipo**, con los modificadores que pide la build y los que ya tiene tu pieza.
 5. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
 
-El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos. «Guardar .build» crea una build con el objetivo de una fase, para verla en el planificador del juego. 
+Todo parte del nivel de tu personaje: lo que aún no puedes usar pasa a la fase del nivel que lo permite, y los puntos de ascendencia que te faltan, al nivel en que se suele superar cada prueba (22, 45, 65 y 75, orientativos). Si una fase devuelve pasivas, indica el oro aproximado al nivel que tendrás entonces.
+
+El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos.
+
+«Guardar .build» crea una sola build con todas las fases, para seguirlas en el planificador del juego. El formato separa por nivel, así que las pasivas, gemas y piezas aparecen al llegar al suyo. Lo que se hace a tu nivel actual aparece todo a la vez, y cada elemento lleva la nota de su fase. Las pasivas que hay que devolver ahora no salen; la descripción resume cuántas son y su coste, y la lista está en la app. Si el plan cambia, vuelve a guardarlo: se crea otro archivo. 
 En «Opciones», dentro del plan:
 
 - **Misiones hechas** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.
@@ -111,11 +115,12 @@ Los puntos se cuentan por conjunto de armas, como en el juego: con cada uno vale
 Límites:
 
 - La clase no se puede cambiar: si la build es de otra, un aviso lo indica y el plan solo se acerca a su árbol, sin la ascendencia.
+- El coste en oro sale de los datos de Path of Building y es aproximado: cuenta todas las pasivas al mismo precio, también las de cada conjunto de armas.
 - Los pasos para cambiar de ascendencia proceden de guías de la comunidad, no de GGG.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni defensas, ni sabe qué piezas son mejores.
 - El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. El plan sí cuenta el tercer conjunto si aparece en la build, pero «Guardar .build» lo omite. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 
-Los datos del árbol son la exportación oficial de GGG, y los de las gemas, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
+Los datos del árbol son la exportación oficial de GGG, y los de gemas, niveles del equipo y oro, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
 
 ## Privacidad
 

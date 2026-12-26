@@ -8,7 +8,7 @@ from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button
-from pathcompanion.plan import make_plan, phase_build
+from pathcompanion.plan import make_plan, plan_build
 from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
@@ -417,8 +417,8 @@ class MainWindow(Adw.ApplicationWindow):
         def check(step, done):
             self._database(lambda db: equipment.save_check(db, character, path.name, step, done))
 
-        def export(number):
-            return self._builds_page.add_data(phase_build(state["plan"], number, state["data"]))
+        def export():
+            return self._builds_page.add_data(plan_build(state["plan"], state["data"]))
 
         def save(quests, size):
             def store(db):

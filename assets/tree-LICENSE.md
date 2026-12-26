@@ -1,10 +1,11 @@
-# Origen y licencia de tree.tsv y gems.tsv
+# Origen y licencia de tree.tsv, gems.tsv y gear.tsv
 
 Los genera `scripts/build_tree.py` y **no comparten licencia con el resto del repositorio**. Versión de los datos: PoE2 1.0.1.
 
 - **`tree.tsv`** (pasivas, efectos y conexiones): exportación oficial de GGG,
   [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export).
-- **`gems.tsv`** (nombre y nivel al que se puede usar cada gema): datos de
+- **`gems.tsv`** (nombre y nivel al que se puede usar cada gema), **`gear.tsv`** (nivel que exige cada base y cada único)
+  y, en `tree.tsv`, el oro que cuesta devolver una pasiva (fila `R`): datos de
   [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2).
 
 Los datos del juego son propiedad de Grinding Gear Games. Este proyecto no está afiliado a GGG ni cuenta con su aprobación.

@@ -13,7 +13,7 @@ def _plain(row, title, detail):
 
 
 class PlanDialog(Adw.Dialog):
-    """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», una fase como .build.
+    """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
 
     «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas) y «save» guarda las dos primeras.
     """
@@ -28,6 +28,9 @@ class PlanDialog(Adw.Dialog):
         self._toasts = Adw.ToastOverlay(child=self._scroll)
         view = Adw.ToolbarView(content=self._toasts)
         header = Adw.HeaderBar()
+        whole = Gtk.Button(label="Guardar .build", tooltip_text="Crea una sola build con todas las fases, para seguirlas en el planificador del juego")
+        whole.connect("clicked", lambda _: self.toast(self._export()))
+        header.pack_end(whole)
         header.pack_start(Gtk.MenuButton(label="Opciones", popover=self._options(*options, save)))
         self._banner = Adw.Banner(use_markup=False)
         view.add_top_bar(header)
@@ -108,10 +111,6 @@ class PlanDialog(Adw.Dialog):
 
     def _phase(self, number, phase, checks):
         group = Adw.PreferencesGroup(title=f"{number + 1}. {phase.title}", description=phase.detail)
-        save = Gtk.Button(label="Guardar .build", valign=Gtk.Align.CENTER, css_classes=["flat"],
-                          tooltip_text="Crea una build con el objetivo de esta fase, para verla en el planificador del juego")
-        save.connect("clicked", lambda _: self.toast(self._export(number)))
-        group.set_header_suffix(save)
         for step in phase.steps:
             group.add(self._step(step, step.key in checks))
         return group

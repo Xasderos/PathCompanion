@@ -29,13 +29,13 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Ajustes».
-- `assets/mods.json` se genera con `scripts/build_mods.py` a partir de archivos descargados a mano; no se edita. Tiene su propia licencia. Lo mismo `assets/tree.tsv` y `assets/gems.tsv`, con `scripts/build_tree.py`.
+- `assets/mods.json` se genera con `scripts/build_mods.py` a partir de archivos descargados a mano; no se edita. Tiene su propia licencia. Lo mismo `assets/tree.tsv`, `assets/gems.tsv` y `assets/gear.tsv`, con `scripts/build_tree.py`.
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
 ## Pendiente
 
-- Metagemas y tercer conjunto de armas en el plan y en los `.build` de fase: esperar a que GGG los admita en el formato.
+- Metagemas y tercer conjunto de armas en el plan y en el `.build` del plan: esperar a que GGG los admita en el formato.
 - Daño y defensas en el plan: el usuario lo retomará más adelante. No añadirlo sin que lo pida.
 
 ## Comandos

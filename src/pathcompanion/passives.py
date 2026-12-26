@@ -32,6 +32,8 @@ class Tree:
     by_id: dict[str, int] = field(default_factory=dict)
     starts: dict[str, int] = field(default_factory=dict)  # clase o ascendencia -> pasiva inicial
     ascendancies: dict[str, tuple[str, str]] = field(default_factory=dict)  # identificador -> (nombre, clase)
+    respec: tuple[int, ...] = ()  # oro por devolver una pasiva a cada nivel, desde el 1
+    ascendancy_factor: int = 1  # veces más que cuesta una de ascendencia
     variants: dict[tuple[int, str], tuple[str, str]] = field(default_factory=dict)  # (pasiva, clase) -> (nombre, efectos)
 
     def text(self, node, *owners):
@@ -74,6 +76,8 @@ def load_tree():
                 tree.starts[row[0]] = int(row[1])
             elif kind == "A":
                 tree.ascendancies[row[0]] = (row[1], row[2])
+            elif kind == "R":
+                tree.respec, tree.ascendancy_factor = tuple(int(n) for n in row[0].split(",")), int(row[1])
             else:
                 variants.append(row)
         for base, owner, name_id, name, stats in variants:
@@ -91,6 +95,13 @@ def find_gem(gem_id):
     if "gems" not in _loaded:
         _loaded["gems"] = {key: Gem(name, kind, int(level)) for key, name, kind, level in _rows("gems.tsv")}
     return _loaded["gems"].get(gem_id.rsplit("/", 1)[-1])
+
+
+def gear_level(name):
+    """Nivel que exige una base o un objeto único; 0 si no se conoce."""
+    if "gear" not in _loaded:
+        _loaded["gear"] = {key.casefold(): int(level) for key, level in _rows("gear.tsv")}
+    return _loaded["gear"].get(name.strip().casefold(), 0)
 
 
 def is_support(gem_id):

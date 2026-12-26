@@ -5,8 +5,8 @@ from pathcompanion import equipment
 from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
-from pathcompanion.passives import Budget, connected, find_gem, load_tree, plan_route, points_at
-from pathcompanion.plan import make_plan, phase_build
+from pathcompanion.passives import Budget, connected, find_gem, gear_level, load_tree, plan_route, points_at
+from pathcompanion.plan import make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build
 from test_equipment import XML
 
@@ -15,9 +15,10 @@ TREE = load_tree()
 
 
 def grow(start, count, skip=0):
-    """Árbol conectado con las primeras pasivas alcanzables. «skip» cambia por qué lado crece."""
+    """Árbol conectado que crece a lo ancho o, con «skip», alejándose del inicio por un camino distinto para cada valor."""
     found, queue = {}, [start]
-    for node in queue:
+    while len(found) < count:
+        node = queue.pop(-1 if skip else 0)
         near = sorted(TREE.nodes[node].near)
         for other in near[skip % len(near):] + near[:skip % len(near)]:
             info = TREE.nodes[other]
@@ -236,15 +237,69 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(keys, [s.key for s in steps(make_plan(self.me, data))])
         self.assertIn("no_existe", " ".join(plan.notes))
 
-    def test_phase_as_build(self):
+    def test_whole_plan_in_one_build(self):
         target = grow(TREE.starts["Ranger"], 90, 1)
-        data = build(target, skills=[{"id": GEMS + "SkillGemShroud", "level_interval": [90, 100]}])
+        data = build(target, skills=[{"id": GEMS + "SkillGemShroud", "level_interval": [90, 100]}, {"id": GEMS + "SkillGemRendingDash"}])
         plan = make_plan(self.me, data)
-        for number, phase in enumerate(plan.phases):
-            result = parse(json.dumps(phase_build(plan, number, data)).encode())
-            self.assertEqual({TREE.by_id[p["id"]] for p in result["passives"]}, set(phase.passives))
-            self.assertEqual(len(result["skills"]), phase.level >= 90)
-        self.assertTrue(any("additional_text" in p for p in phase_build(plan, 0, data)["passives"]))
+        result = parse(json.dumps(plan_build(plan, data)).encode())
+
+        def shown(level):
+            found = {}
+            for entry in result["passives"]:
+                low, high = entry.get("level_interval", [1, 100])
+                if low <= level <= high:
+                    self.assertNotIn(entry["id"], found)
+                    found[entry["id"]] = entry.get("weapon_set", 0)
+            return {TREE.by_id[k]: v for k, v in found.items()}
+
+        # A cada nivel, el juego muestra justo el árbol que el plan tiene entonces.
+        moves = [m for p in plan.phases for m in p.moves]
+        for level in range(30, 101):
+            self.assertEqual(shown(level), next((m.taken for m in reversed(moves) if m.level <= level), plan.passives))
+        self.assertEqual(shown(100), target)
+        self.assertTrue(all("Fase " in e["additional_text"] for e in result["passives"] if TREE.by_id[e["id"]] not in plan.passives))
+        self.assertEqual(result["skills"][0]["level_interval"], [90, 100])
+        data["skills"][0]["level_interval"] = [50, 100]  # dentro de una fase que acaba más tarde
+        self.assertEqual(plan_build(make_plan(self.me, data), data)["skills"][0]["level_interval"], [50, 100])
+        self.assertIn("Fase 1", result["skills"][1]["additional_text"])
+        self.assertIn("de oro", result["description"])
+        self.assertEqual(data["skills"][1], {"id": GEMS + "SkillGemRendingDash"})  # la build original no cambia
+
+    def test_respec_gold_follows_the_level(self):
+        target = grow(TREE.starts["Ranger"], 40, 1)
+        prices = []
+        for level in (30, 90):
+            self.me.level = level
+            self.me.passives = grow(TREE.starts["Ranger"], points_at(level), 2)
+            plan = make_plan(self.me, build(target))
+            for phase in plan.phases:
+                self.assertEqual(phase.gold, sum(len(m.removed) * TREE.respec[m.level - 1] for m in phase.moves))
+                self.assertEqual("de oro" in phase.detail, bool(phase.gold))
+            prices.append(sum(p.gold for p in plan.phases))
+        self.assertGreater(prices[0], 0)
+        self.assertEqual((TREE.respec[29], TREE.respec[89], len(TREE.respec)), (470, 5081, 100))
+
+    def test_ascendancy_points_wait_for_their_trial(self):
+        start = TREE.starts["Ranger1"]
+        nodes = [start]
+        for node in nodes:
+            nodes += [n for n in sorted(TREE.nodes[node].near) if TREE.nodes[n].ascendancy and "f" not in TREE.nodes[n].flags and n not in nodes]
+        nodes = nodes[1:7]
+        data = build(self.passives | dict.fromkeys(nodes, 0))
+        plan = make_plan(Build("Ranger", "Deadeye", 30, {}, self.passives | dict.fromkeys(nodes[:1], 0)), data)
+        self.assertEqual([(p.level, s.title) for p in plan.phases for s in p.steps],
+                         [(30, "Asigna 1 punto de Deadeye"), (45, "Asigna 2 puntos de Deadeye"), (65, "Asigna 2 puntos de Deadeye")])
+        found = {p["id"]: p.get("level_interval") for p in plan_build(plan, data)["passives"]}
+        self.assertEqual([found[TREE.nodes[n].id] for n in nodes], [None, None, [45, 100], [45, 100], [65, 100], [65, 100]])
+        # Cambiar de ascendencia cuesta cinco veces más por punto.
+        old = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger3"]].near) if TREE.nodes[n].ascendancy)
+        plan = make_plan(Build("Ranger", "Pathfinder", 30, {}, self.passives | {old: 0}), data)
+        self.assertEqual(plan.phases[0].gold, 5 * 470)
+
+    def test_gear_waits_for_its_level(self):
+        self.assertEqual(gear_level("Choir of the Storm"), 55)
+        plan = make_plan(self.me, build({}, inventory_slots=[{"inventory_id": "Amulet1", "unique_name": "Choir of the Storm"}]))
+        self.assertEqual([(p.title, p.steps[0].detail) for p in plan.phases][0], ("Nivel 55", "Desde el nivel 55 · Hueco vacío"))
 
 
 class StoredTest(unittest.TestCase):

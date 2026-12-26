@@ -1,8 +1,8 @@
-"""Genera assets/tree.tsv y assets/gems.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
+"""Genera assets/tree.tsv, assets/gems.tsv y assets/gear.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
 
 Uso: python3 -I scripts/build_tree.py <carpeta>, con estos archivos en la carpeta:
   data.json              exportación oficial del árbol: https://github.com/grindinggear/poe2-skilltree-export
-  Gems.lua y Skills/     PathOfBuilding-PoE2, src/Data
+  Gems.lua, Misc.lua, Skills/, Bases/ y Uniques/     PathOfBuilding-PoE2, src/Data
 Origen y licencias en assets/tree-LICENSE.md. Columnas de cada tipo de fila en src/pathcompanion/passives.py.
 """
 import json
@@ -69,8 +69,34 @@ def build_gems(folder):
     return sorted(rows.values())
 
 
+def build_respec(folder):
+    """Oro por devolver una pasiva a cada nivel, y cuántas veces más cuesta una de ascendencia."""
+    text = (folder / "Misc.lua").read_text("utf-8")
+    prices = re.search(r"goldRespecPrices = \{([^}]*)\}", text)[1].replace(" ", "").strip(",")
+    return [("R", prices, re.search(r'"AscendancyRespecCost"\] = (\d+)', text)[1])]
+
+
+def build_gear(folder):
+    """Nivel que exige cada base y cada objeto único, sin los que no exigen ninguno."""
+    levels = {}
+    for file in sorted((folder / "Bases").glob("*.lua")):
+        for body in re.findall(r'itemBases\["[^"]+"\] = \{(.*?)\n\}', file.read_text("utf-8"), re.S):
+            level = re.search(r"req = \{[^}]*level = (\d+)", body)
+            name = re.search(r'\tname = "([^"]+)"', body)[1]
+            levels[name] = min(levels.get(name, 100), int(level[1]) if level else 0)
+    uniques = {}
+    for file in sorted((folder / "Uniques").rglob("*.lua")):
+        for text in re.findall(r"\[\[\n(.*?)\]\]", file.read_text("utf-8"), re.S):
+            lines = text.splitlines()
+            bases = [line.rpartition("}")[2] for line in lines[1:4]]
+            own = [int(n) for n in re.findall(r"^(?:Requires Level|LevelReq:?) (\d+)", text, re.M)]
+            uniques[lines[0]] = max([levels[b] for b in bases if b in levels][-1:] + own, default=0)
+    return sorted((name, level) for name, level in (levels | uniques).items() if level)
+
+
 if __name__ == "__main__":
     source, assets = Path(sys.argv[1]), Path(__file__).resolve().parents[1] / "assets"
-    for name, rows in (("tree.tsv", build_tree(json.loads((source / "data.json").read_text("utf-8")))), ("gems.tsv", build_gems(source))):
+    for name, rows in (("tree.tsv", build_tree(json.loads((source / "data.json").read_text("utf-8"))) + build_respec(source)),
+                       ("gems.tsv", build_gems(source)), ("gear.tsv", build_gear(source))):
         (assets / name).write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), "utf-8")
         print(f"{name}: {len(rows)} filas, {(assets / name).stat().st_size // 1024} KB")
