@@ -150,6 +150,21 @@ def find_ladder(modifier, pool, item_level=None):
     return None
 
 
+def line_ladder(line, pool):
+    """Ladder de una línea suelta, sin nombre de afijo, o None. Si puede salir por los dos lados, el que llega más alto."""
+    form = template(line)
+    found = [tiers for tiers in (*pool.prefix, *pool.suffix) if len(tiers[0].lines) == 1 and template(tiers[0].lines[0]) == form] if pool else []
+    if not found:
+        return None
+
+    def tops(tier):
+        return [high for _, _, high in values(tier.lines[0])]
+
+    tiers = max(found, key=lambda tiers: tops(tiers[-1]))
+    wanted = [value for _, value, _ in values(line)]
+    return Ladder(tiers, next((i for i, tier in enumerate(tiers) if tops(tier) >= wanted), len(tiers) - 1))
+
+
 def _chance(ladders, tiers, index, item_level):
     level = max(item_level or 100, tiers[index].level)
     if tiers[index].weight is None:

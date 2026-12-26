@@ -14,7 +14,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
-from pathcompanion.affixes import Ladder, base_name, is_explicit, load_data, ranked, template, values
+from pathcompanion.affixes import Ladder, base_name, find_pool, is_explicit, line_ladder, load_data, ranked, template, values
 from pathcompanion.equipment import ONE_HAND, TWO_HAND
 from pathcompanion.item import Item, Modifier, plain_line
 
@@ -153,19 +153,23 @@ def make_filter(line, modifier, ladder, item_class, settings, unique=False):
     result.value, result.tier_low, high = _measure(values(line), text)
     if result.value is None:
         return result
-    has_range = result.tier_low < high
+    has_range, best = result.tier_low < high, 0
     if ladder:
         for index, tier in enumerate(ladder.tiers):
             same = next((t for t in tier.lines if template(t) == template(line)), None)
             if same:
                 _, low, top = _measure(values(same), text)
                 result.steps.append((low, ladder.number(index)))
-                high = max(high, top)
+                best = max(best, top)
+        high = max(high, best)
     result.low, result.high = min([result.tier_low, result.value, *(low for low, _ in result.steps)]), max(high, result.value)
-    if not ladder and not has_range and result.value > 0:
+    if not has_range and result.value > 0:
         # Sin rangos en el texto solo se conoce el valor: la barra se mueve a su alrededor.
-        result.low, result.high = round(result.value / 2), round(result.value * 1.5)
-    if (ladder or has_range) and not settings["unique_from_value" if unique else "min_from_value"]:
+        if not ladder:
+            result.low, result.high = round(result.value / 2), round(result.value * 1.5)
+        elif result.value > best:  # suma de varios modificadores, por encima del mejor tier de uno solo
+            result.high = round(result.value * 1.5)
+    if (has_range or ladder and modifier.name) and not settings["unique_from_value" if unique else "min_from_value"]:
         result.minimum = result.tier_low
     else:
         percent = settings["min_percent"] / 100 if result.value > 0 else 1
@@ -192,10 +196,17 @@ def prepare(item, settings):
 
 
 def sample(item, settings):
-    """Search de un objeto de muestra del plan: todo lo que pide la build o, si es un único, solo su nombre."""
+    """Search de un objeto de muestra del plan: todo lo que pide la build o, si es un único, solo su nombre.
+
+    La barra de cada modificador llega hasta el mejor tier que puede salir en esa base, aunque el plan pida menos.
+    """
     entries = prepare(item, settings)
     unique = item.rarity == "Unique"
+    pool = None if unique else find_pool(item)
     for entry in entries:
+        if not entry.ladder and len(entry.modifier.lines) == 1 and (ladder := line_ladder(entry.modifier.lines[0], pool)):
+            entry.ladder = ladder
+            entry.filters = [make_filter(entry.modifier.lines[0], entry.modifier, ladder, item.item_class, settings)]
         entry.active = entry.searchable and not unique
     return Search(item, [e for e in entries if e.searchable] if unique else entries)
 

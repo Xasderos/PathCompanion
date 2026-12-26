@@ -3,6 +3,7 @@ import gzip
 import json
 import unittest
 
+from pathcompanion.affixes import find_pool, template, values
 from pathcompanion.item import Modifier, parse_item
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.trade import SITE, build_link, build_query, can_search, make_filter, open_link, prepare, sample
@@ -114,6 +115,19 @@ class TradeTest(unittest.TestCase):
         self.assertNotIn("type", build_query(ring, found.entries))
         query = build_query(ring, found.entries, base=found.base)
         self.assertEqual((query["type"], query["filters"]["type_filters"]["filters"]["category"]), ("Iron Ring", {"option": "accessory.ring"}))
+
+    def test_sample_can_ask_for_up_to_the_best_tier_of_its_base(self):
+        for item_class, base, line in (("Rings", "Iron Ring", "+20 to maximum Life"), ("Rings", "Iron Ring", "Adds 2 to 4 Fire damage to Attacks")):
+            item = search_for(item_class, base, [line])
+            found, = sample(item, DEFAULTS).entries[0].filters
+            best = max(sum(high for _, _, high in numbers) / len(numbers) for tiers in (*find_pool(item).prefix, *find_pool(item).suffix)
+                       if template(tiers[0].lines[0]) == template(line) and len(tiers[0].lines) == 1 for numbers in [values(tiers[-1].lines[0])])
+            self.assertEqual((found.minimum, found.high, found.tier_at(found.high)), (found.value, best, 1))
+            self.assertGreater(found.high, 1.5 * found.value)
+        summed, = sample(search_for("Rings", "Iron Ring", ["+400 to maximum Life"]), DEFAULTS).entries[0].filters
+        self.assertEqual((summed.minimum, summed.high), (400, 600))
+        share, = sample(search_for("Rings", "Iron Ring", ["+40 to maximum Life"]), DEFAULTS | {"min_percent": 90}).entries[0].filters
+        self.assertEqual((share.minimum, share.value), (36, 40))
 
     def test_sample_unique_is_searched_by_name_and_its_rolls_can_be_adjusted(self):
         item = sample_unique("Choir of the Storm", "Amulets", "Lapis Amulet", ["+(50-100)% to Lightning Resistance", "Something nobody can search"])

@@ -233,7 +233,7 @@ def sample_search(market, item, settings, state, resized=lambda: None):
         options.append(choice)
     if search.entries:
         options.append(label("The name is enough. Tick a modifier to ask for a better roll." if item.rarity == "Unique" else
-                             "Tick what to search for and drag the bar. ▼ is what the plan asks for.", "dim"))
+                             "Tick what to search for and drag the bar. ▼ is what the plan asks for; the bar goes up to the best tier on this base.", "dim"))
     aligned = [Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL) for _ in range(2)]
     for entry in search.entries:
         options.append(modifier_row(entry.modifier, entry.ladder, entry, False, *aligned, "In the plan"))
