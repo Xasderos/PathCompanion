@@ -75,7 +75,7 @@ class Inventory(Gtk.Box):
         classes = ["slot", *([f"tile-{tile.rarity}"] if tile else ["empty"]), *(["chosen"] if slot == self._chosen else []), *(["bad"] if tile and tile.bad else [])]
         width, height = int(wide * UNIT) - 4, int(high * UNIT) - 4
         button = Gtk.Button(width_request=width, height_request=height, css_classes=classes, overflow=Gtk.Overflow.HIDDEN)
-        icon = Gtk.Image(icon_name=tile.icon if tile else slot_icon(slot), pixel_size=int(min(width, height) * (0.74 if min(wide, high) > 1 else 0.72)),
+        icon = Gtk.Image(icon_name=tile.icon if tile else slot_icon(slot), pixel_size=int(min(width, height) * (0.92 if min(wide, high) == 1 or high > 2 else 0.8)),
                          halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         view = Gtk.Overlay(child=icon)
         if wide > 1 and high > 1:

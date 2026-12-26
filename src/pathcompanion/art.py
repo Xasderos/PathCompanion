@@ -1,27 +1,62 @@
 """Imágenes de la app: arte oficial del árbol (assets/art, ver tree-LICENSE.md), texturas (assets/look) e iconos propios (assets/icons)."""
+import re
+
 import cairo
 from gi.repository import Gdk, Gtk
 
 from pathcompanion.db import ROOT
-from pathcompanion.passives import find_gem, load_rows, load_tree
+from pathcompanion.gemtext import gem_text
+from pathcompanion.passives import find_gear, find_gem, load_rows, load_tree
 
 ART, LOOK, ICONS = ROOT / "assets" / "art", ROOT / "assets" / "look", ROOT / "assets" / "icons"
 _CLASS_ICONS = {
     "Amulets": "amulet", "Belts": "belt", "Body Armours": "body", "Boots": "boots", "Bows": "bow", "Bucklers": "buckler", "Charms": "charm",
-    "Claws": "claw", "Crest Shields": "shield", "Crossbows": "crossbow", "Daggers": "dagger", "Flails": "flail", "Foci": "focus",
+    "Claws": "claw", "Crest Shields": "crest", "Crossbows": "crossbow", "Daggers": "dagger", "Flails": "flail", "Foci": "focus",
     "Gloves": "gloves", "Helmets": "helmet", "Jewels": "jewel", "Life Flasks": "life-flask", "Mana Flasks": "mana-flask",
     "One Hand Axes": "axe", "One Hand Maces": "mace", "One Hand Swords": "sword", "Quarterstaves": "quarterstaff", "Quivers": "quiver",
     "Rings": "ring", "Sceptres": "sceptre", "Shields": "shield", "Skill Gems": "gem-any", "Spears": "spear", "Staves": "staff",
-    "Support Gems": "support-any", "Talismans": "talisman", "Targes": "shield", "Tower Shields": "shield", "Traps": "trap",
+    "Support Gems": "support-any", "Talismans": "talisman", "Targes": "targe", "Tower Shields": "tower", "Traps": "trap",
     "Two Hand Axes": "greataxe", "Two Hand Maces": "greatmace", "Two Hand Swords": "greatsword", "Wands": "wand"}
 _SLOT_ICONS = {"Weapon 1": "sword", "Weapon 2": "shield", "Helmet": "helmet", "Body Armour": "body", "Gloves": "gloves", "Boots": "boots",
                "Amulet": "amulet", "Ring": "ring", "Belt": "belt", "Flask 1": "life-flask", "Flask 2": "mana-flask", "Charm": "charm", "Jewel": "jewel"}
+# Lo que lleva engarzado una joya, por una palabra de su base. Si no hay dibujo con esa piedra, se usa el normal.
+_STONES = [(re.compile(rf"\b({words})\b"), stone) for words, stone in (
+    ("Ruby|Scarlet|Crimson|Bloodstone|Staunching|Thawing", "ruby"), ("Sapphire|Azure|Dousing", "sapphire"), ("Emerald", "emerald"),
+    ("Topaz|Solar|Corona|Grounding|Golden Charm", "topaz"), ("Amethyst", "amethyst"), ("Amber", "amber"), ("Jade", "jade"), ("Lapis|Lazuli", "lapis"),
+    ("Pearl|Pearlescent|Lunar", "pearl"), ("Diamond|Prismatic|Stellar|Silver", "diamond"), ("Iron", "iron"),
+    ("Dusk|Gloam|Penumbra|Tenebrous|Abyssal|Absent|Stone", "onyx"))]
+# Símbolo de una gema: el primero que coincide con sus etiquetas.
+_SIGILS = [("minion", {"Minion", "Undead", "Companion"}), ("fire", {"Fire"}), ("cold", {"Cold"}), ("lightning", {"Lightning"}), ("chaos", {"Chaos"}),
+           ("projectile", {"Projectile", "Ammunition", "Grenade"}), ("melee", {"Melee", "Strike", "Slam", "Attack", "Warcry"}),
+           ("buff", {"Buff", "Aura", "Persistent", "Curse", "Meta"}), ("spell", {"Spell", "AoE", "Nova", "Trigger", "Channelling"})]
 _loaded = {}
 
 
-def class_icon(item_class):
-    """Nombre del icono de una clase de objeto. Lo que no se equipa son divisas y similares."""
-    return f"pc-{_CLASS_ICONS.get(item_class, 'orb')}"
+def class_icon(item_class, name=""):
+    """Nombre del icono de una clase de objeto. Lo que no se equipa son divisas y similares.
+
+    Con su base o el nombre de un único, el de su variante: armadura pesada, de cuero o de tela, o joya con su piedra.
+    """
+    icon = _CLASS_ICONS.get(item_class, "orb")
+    if icon in ("helmet", "body", "gloves", "boots"):
+        gear = find_gear(name)
+        if gear and gear.base:
+            gear = find_gear(gear.base)
+        needs = gear.needs if gear else ()
+        kind = ("", "dex", "int")[needs.index(max(needs))] if needs else ""
+    elif icon in ("ring", "amulet", "charm", "jewel"):
+        gear = find_gear(name)
+        text = gear.base if gear and gear.base else name
+        kind = next((stone for pattern, stone in _STONES if pattern.search(text)), "")
+    else:
+        kind = ""
+    return f"pc-{icon}-{kind}" if kind and _exists(f"pc-{icon}-{kind}") else f"pc-{icon}"
+
+
+def _exists(icon):
+    if "icons" not in _loaded:
+        _loaded["icons"] = {file.stem for file in ICONS.glob("*.png")}
+    return icon in _loaded["icons"]
 
 
 def slot_icon(slot):
@@ -29,12 +64,21 @@ def slot_icon(slot):
 
 
 def gem_icon(gem_id):
-    """Icono de una gema con el color del atributo que más pide."""
+    """Icono de una gema: el color es del atributo que más pide y el símbolo, de sus etiquetas."""
     gem = find_gem(gem_id)
     kind = "support" if gem and gem.kind in ("s", "l") else "gem"
     weights = gem.weights if gem else ()
     color = ("str", "dex", "int")[weights.index(max(weights))] if weights and max(weights) else "any"
-    return f"pc-{kind}-{color}"
+    return f"pc-{kind}-{color}{_sigil(gem_id)}"
+
+
+def _sigil(gem_id):
+    found = _loaded.setdefault("sigils", {})
+    if gem_id not in found:
+        text = gem_text(gem_id)
+        tags = set(text.tags.split(", ")) if text else set()
+        found[gem_id] = next((f"-{sigil}" for sigil, words in _SIGILS if words & tags), "")
+    return found[gem_id]
 
 
 def add_icons(display):
