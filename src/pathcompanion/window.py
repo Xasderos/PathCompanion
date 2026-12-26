@@ -345,7 +345,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         trade = trade_button(app.market, search, settings) if can_search(item, search.entries) else None
         self._result.set_child(item_view(item, warning, search, price_view(app.market, item), trade, comparison_view(
-            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, save, settings["compare_first"])))
+            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, settings["compare_first"])))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 

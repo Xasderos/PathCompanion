@@ -29,7 +29,7 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja, precios e imágenes (ap
 - `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles: no dupliques su lógica. `goalmodel.py`, `plan.py`, `upgrades.py`, `craft.py` y `verdict.py` solo calculan, sin interfaz ni archivos.
 - `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
-- Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura). Todo cambio que proponga `plan.py` o `upgrades.py` se comprueba con `Outfit`.
+- Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura). También con las piezas por venir (`Outfit.coming`) y al inspeccionar o equipar un objeto. Todo cambio que proponga `plan.py` o `upgrades.py` se comprueba con `Outfit.harm`.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».
 - Los datos de `assets/` (`.json` y `.tsv`) los generan los `scripts/build_*.py` a partir de archivos descargados a mano: no se editan. Cada script explica sus fuentes y qué genera; `build_craft.py` va después de `build_mods.py`. Tienen sus propias licencias.

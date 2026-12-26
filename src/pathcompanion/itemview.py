@@ -299,10 +299,11 @@ def price_view(market, item, resized=lambda: None):
     return box if market.price(item, arrived) else None
 
 
-def comparison_view(item, equipped, judge, save, first=0, resized=lambda: None):
+def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None):
     """Los botones para comparar el objeto y lo que se elija ver, o None si no es equipo.
 
-    «equipped» es None si no hay personaje, y «judge» (ver verdict_view), si no se compara con el plan. «save» guarda el objeto
+    «equipped» es None si no hay personaje, y «judge» (ver verdict_view), si no se compara con el plan. «checks» dice por hueco qué
+    impediría llevar todo el equipo (ver verdict.wear_checks); puede tardar. «save» guarda el objeto
     en un hueco. «first» es la comparación que se ve de entrada: 0 ninguna, 1 la del plan, 2 la del equipo.
     """
     slots = equipment.possible_slots(item.item_class)
@@ -320,7 +321,7 @@ def comparison_view(item, equipped, judge, save, first=0, resized=lambda: None):
 
     def draw():
         if gear.get_active():
-            content = _gear_view(item, slots, equipped, save, lambda: gear.set_active(False))
+            content = _gear_view(item, slots, equipped, checks, save, lambda: gear.set_active(False), resized)
         else:
             content = column(6)
             if plan.get_active():
@@ -347,7 +348,7 @@ def comparison_view(item, equipped, judge, save, first=0, resized=lambda: None):
     return box
 
 
-def _gear_view(item, slots, equipped, save, cancel):
+def _gear_view(item, slots, equipped, checks, save, cancel, resized):
     """El objeto frente a lo equipado, y los botones para equiparlo, uno por hueco, o dejarlo."""
     box = column(6)
     if equipped is None:
@@ -357,6 +358,7 @@ def _gear_view(item, slots, equipped, save, cancel):
         box.append(table)
     if empty := [slot for slot in slots if slot not in equipped]:
         box.append(label(f"Nothing equipped in {' or '.join(empty)}.", "dim"))
+    box.append(_checks_view(checks, resized))
     line = Gtk.Box(spacing=8)
     if len(slots) > 1:
         line.append(Gtk.Label(label="Equip in", css_classes=["dim"]))
@@ -371,6 +373,28 @@ def _gear_view(item, slots, equipped, save, cancel):
     button.connect("clicked", lambda _: cancel())
     line.append(button)
     box.append(line)
+    return box
+
+
+def _checks_view(load, resized):
+    """Si se podría seguir llevando todo el equipo, antes de decidir."""
+    box = column(2)
+    box.append(label("Checking your attributes…", "dim"))
+
+    def fill():
+        found = load()
+        box.remove(box.get_first_child())
+        for slot, lines in found.items():
+            for text, detail, kind in lines:
+                line = label(f"{slot}: {text}" if len(found) > 1 else text, kind)
+                box.append(line)
+                box.append(label(detail, "dim"))
+        if found and not any(found.values()):
+            box.append(label("You can wear it with the rest of your gear.", "dim"))
+        resized()
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add(60, fill)
     return box
 
 

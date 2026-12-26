@@ -622,6 +622,30 @@ class WearableTest(unittest.TestCase):
         self.assertEqual(runes("+31 to Strength\n+19 to Dexterity"), [])  # justo los 42 que exige
         self.assertEqual(len(runes("+31 to Strength\n+31 to Dexterity")), 1)
 
+    def test_the_order_of_the_gear_keeps_it_wearable(self):
+        """Primero la pieza que da los atributos y después la que los exige, aunque sea más fácil o sea un arma."""
+        helmet = {"inventory_id": "Helm1", "additional_text": "Decorated Helm\n+10 to maximum Life"}
+        amulet = {"inventory_id": "Amulet1", "additional_text": "Jade Amulet\n+31 to Strength\n+31 to Dexterity"}
+        weapon = {"inventory_id": "Weapon1", "additional_text": "Claymore\n+10 to Strength"}
+        for first in (helmet, weapon):
+            for order in ([first, amulet], [amulet, first]):
+                me = Build("Duelist", "", 70, {"Ring 1": self.rare("Iron Ring", "+20 to Strength", "+20 to Dexterity")}, {}, [])
+                found = [s for s in steps(make_plan(me, build({}, ascendancy="Duelist1", inventory_slots=order))) if s.key.startswith("gear:")]
+                self.assertIn("Amulet", found[0].title)
+                self.assertNotIn("First get", str(found))
+
+    def test_says_when_a_swap_takes_what_a_later_piece_needs(self):
+        me = Build("Duelist", "", 70, {"Belt": self.rare("Long Belt", "+60 to all Attributes")}, {}, [])
+        belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to maximum Life"}
+        helmet = {"inventory_id": "Helm1", "additional_text": "Decorated Helm\n+60 to maximum Life", "level_interval": [80, 100]}
+        found = {s.title.split(":")[0]: s for s in steps(make_plan(me, build({}, ascendancy="Duelist1", inventory_slots=[belt, helmet])))}
+        self.assertEqual(found["Belt"].lines[0][0], "Later you will need +31 Strength and +31 Dexterity")
+        self.assertIn("Decorated Helm", found["Belt"].lines[0][1])
+        # Las piezas que propone el plan por su cuenta ya incluyen esos atributos.
+        proposed = [s for s in steps(make_plan(me, build({}, ascendancy="Duelist1", inventory_slots=[helmet]), goal=75)) if s.key.startswith("resist:Belt")]
+        for step in proposed:
+            self.assertIn("Dexterity", str(step.lines))
+
     def test_replacing_a_piece_does_not_drop_another(self):
         me = Build("Duelist", "", 70, {"Helmet": self.rare("Decorated Helm"), "Belt": self.rare("Long Belt", "+31 to Strength", "+31 to Dexterity")}, {}, [])
         belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to maximum Life"}

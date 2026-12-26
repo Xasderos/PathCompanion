@@ -5,11 +5,11 @@ import re
 from dataclasses import dataclass, field
 
 from pathcompanion.affixes import base_name, template, values
-from pathcompanion.attributes import BIG, effect_of, wear
+from pathcompanion.attributes import BIG, Outfit, State, effect_of, put, wear
 from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.equipment import ONE_HAND, TWO_HAND, WEAPON_SLOTS, possible_slots
 from pathcompanion.item import plain_line, resistances
-from pathcompanion.passives import best_rune, gear_level
+from pathcompanion.passives import best_rune, gear_level, load_tree
 from pathcompanion.upgrades import ELEMENTS, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
 
 _ORDER = ("better", "mixed", "same", "worse")
@@ -31,6 +31,7 @@ class Verdict:
     current: str  # nombre de la pieza con la que se compara
     lines: list[tuple[str, str, str]] = field(default_factory=list)  # (texto, detalle, better, worse o "")
     blocked: bool = False  # todavía no se puede llevar
+    later: bool = False  # se puede llevar, pero más adelante en el plan faltarían atributos
     gain: float = 0
     skills: list[tuple[str, str, str]] = field(default_factory=list)  # lo mismo que lines, por habilidad
 
@@ -78,7 +79,7 @@ def judge(item, me, plan, goal, quests=None):
     if slots and "Unidentified" in item.flags:
         return [Verdict(slots[0], "same", "Identify it to check it against your plan", "")]
     found = [_judge(item, slot, me, plan, goal, quests) for slot in slots]
-    return sorted(found, key=lambda v: (v.blocked, _ORDER.index(v.kind), -v.gain))
+    return sorted(found, key=lambda v: (v.blocked, v.later, _ORDER.index(v.kind), -v.gain))
 
 
 def _same_piece(item, current):
@@ -93,17 +94,20 @@ def _judge(item, slot, me, plan, goal, quests):
     if _same_piece(item, current):
         found.title = "You are already wearing it"
         return found
-    problems, warnings = _wearable(item, slot, me, plan)
-    found.blocked = bool(problems)
+    problems, warnings, helps = _wearable(item, slot, me, plan.outfit)
+    found.blocked, found.later = bool(problems), bool(warnings)
+    if other := _other_hand(item, slot, me):
+        warnings.insert(0, (f"You would have to take off {other.name or other.base}", "This weapon needs both hands", "worse"))
     changed = me.equipment | {slot: item}
-    if _other_hand(item, slot, me):
+    if other:
         changed.pop(slot.replace("Weapon 1", "Weapon 2"))
     resistance, resistance_lines = _resistances(changed, me, goal, quests)
     match, match_lines = _match(item, current, slot, target)
     damage, damage_lines, found.skills = _damage(changed, slot, me, plan)
     life, life_lines = _life(item, slot, changed, me, plan)
-    found.lines = [*problems, *warnings, *resistance_lines, *damage_lines, *life_lines, *match_lines]
-    parts = {"resistances": resistance * _RESISTANCE, "damage": damage * _DAMAGE, "life": life * _LIFE, "build modifiers": match * _MATCH}
+    found.lines = [*problems, *warnings, *helps, *resistance_lines, *damage_lines, *life_lines, *match_lines]
+    parts = {"resistances": resistance * _RESISTANCE, "damage": damage * _DAMAGE, "life": life * _LIFE, "build modifiers": match * _MATCH,
+             "attributes for gear to come": 1 if helps else 0}
     found.gain = sum(parts.values())
     if room := goal and item.free_sockets:
         _, value = best_rune("Fire", min(me.level, 49))
@@ -120,6 +124,10 @@ def _judge(item, slot, me, plan, goal, quests):
         found.kind, found.title = _decide(parts, current, resistance_lines or found.skills or target and target.wants)
     if found.blocked:
         found.title += ", but you cannot wear it yet" if found.kind == "better" else ". You cannot wear it yet"
+    elif found.later:
+        # Poder llevar siempre el equipo va por delante de cualquier mejora.
+        found.title += ", but you could not wear everything later in your plan" if found.kind == "better" else ". You could not wear everything later in your plan"
+        found.kind = "mixed" if found.kind == "better" else found.kind
     return found
 
 
@@ -173,7 +181,7 @@ def _damage(changed, slot, me, plan):
 def _life(item, slot, changed, me, plan):
     """(% que cambian la vida y el escudo de energía, líneas)"""
     outfit = plan.outfit
-    trial = outfit.worn | {slot: wear(item.name, item.item_class, base_name(item), item_lines(item))}
+    trial = _with(item, slot, outfit)
     before = pool(me, me.equipment, outfit.has(0, 1)[0])
     after = pool(me, changed, outfit.has(0, 1, trial)[0])
     lines = [(f"{name} {old:,.0f} → {new:,.0f}", "Estimated", "better" if new > old else "worse")
@@ -181,27 +189,49 @@ def _life(item, slot, changed, me, plan):
     return 100 * (sum(after) / sum(before) - 1), lines
 
 
-def _wearable(item, slot, me, plan):
-    """(lo que impide llevarlo ahora, lo que lo impedirá más adelante en el plan)"""
-    problems, warnings = [], []
+def outfit_now(me):
+    """El personaje como está, sin plan: para comprobar los atributos cuando no hay una build objetivo."""
+    tree = load_tree()
+    nodes = {n: s for n, s in me.passives.items() if n in tree.nodes}
+    ascendancy = frozenset(n for n in nodes if tree.nodes[n].ascendancy)
+    worn = {slot: wear(i.name, *(slot_base(slot, i) or ("", "")), item_lines(i)) for slot, i in me.equipment.items()}
+    state = State(me.level, {n: s for n, s in nodes.items() if n not in ascendancy}, ascendancy)
+    return Outfit(me.class_name, tree.find_ascendancy(me.ascendancy), [state], me.attributes, worn, me.skills)
+
+
+def wear_checks(item, me, outfit):
+    """{hueco: líneas con lo que impediría llevar todo el equipo, ahora o más adelante}. Sin líneas, no hay problema."""
+    found = {}
+    for slot in possible_slots(item.item_class):
+        problems, warnings, helps = ([], [], []) if _same_piece(item, me.equipment.get(slot)) else _wearable(item, slot, me, outfit)
+        found[slot] = [*problems, *warnings, *helps]
+    return found
+
+
+def _with(item, slot, outfit):
+    return put(outfit.worn, slot, wear(item.name, item.item_class, base_name(item), item_lines(item)))
+
+
+def _wearable(item, slot, me, outfit):
+    """(lo que impide llevarlo ahora, lo que impedirá llevarlo todo más adelante, atributos que da para piezas por venir)"""
+    problems, warnings, helps = [], [], []
     base = base_name(item)
     stated = re.search(r"Level (\d+)", item.requires)
     level = max(int(stated[1]) if stated else 0, gear_level(base), gear_level(item.name) if item.rarity == "Unique" else 0)
     if level > me.level:
         problems.append((f"Requires level {level}", f"You are level {me.level}", "worse"))
-    outfit = plan.outfit
-    trial = outfit.worn | {slot: wear(item.name, item.item_class, base, item_lines(item))}
+    trial = _with(item, slot, outfit)
 
     def lack(index):
         """Lo que falta por culpa de esta pieza, no lo que ya faltaría con la actual."""
-        before = outfit.lack(outfit.worn, index, index)
-        return {a: n for a, n in outfit.lack(trial, index, index).items() if n > before.get(a, 0)}
+        before = outfit.lack(outfit.worn, index, index, index > 0)
+        return {a: n for a, n in outfit.lack(trial, index, index, index > 0).items() if n > before.get(a, 0)}
 
     now = lack(0)
-    if other := _other_hand(item, slot, me):
-        warnings.append((f"You would have to take off {other.name or other.base}", "This weapon needs both hands", "worse"))
     if missing := _listed(now):
-        problems.append((f"You would lack {missing}", "To wear it together with the rest of your gear and gems", "worse"))
+        already = outfit.unmet(outfit.worn)
+        names = [name for name in outfit.unmet(trial) if name not in already] or ["the rest of your gear and gems"]
+        problems.append((f"You would lack {missing}", f"Needed for {', '.join(names[:3])}{' and more' if len(names) > 3 else ''}", "worse"))
     if "grip" in now:
         problems.append(("You cannot hold it with your other weapon", "Your passives do not allow both at once", "worse"))
     for index in range(1, len(outfit.states)):
@@ -211,7 +241,15 @@ def _wearable(item, slot, me, plan):
             place = f"From level {outfit.states[index].level}" if outfit.states[index].level > me.level else "After reassigning passives"
             warnings.append((f"{place} {text}", "Following the plan with the gear you wear now", "worse"))
             break
-    return problems, warnings
+    worse, better = outfit.ahead(trial, slot)
+    for coming, more in worse:
+        if more := {a: n for a, n in more.items() if n > now.get(a, 0)}:
+            text = f"Later you would lack {_listed(more)}" if _listed(more) else "Later you could not hold both weapons"
+            warnings.append((text, f"When you equip the next piece of your plan, {coming.piece.name}", "worse"))
+            break
+    if better and not problems and not warnings and (given := _listed(better[0][1])):
+        helps.append((f"Gives {given} you will need", f"For the next piece of your plan, {better[0][0].piece.name}", "better"))
+    return problems, warnings, helps
 
 
 def _other_hand(item, slot, me):

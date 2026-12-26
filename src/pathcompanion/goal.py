@@ -9,7 +9,7 @@ from pathcompanion.market import Prices
 from pathcompanion.plan import Plan, make_plan
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
-from pathcompanion.verdict import judge
+from pathcompanion.verdict import judge, outfit_now, wear_checks
 
 OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting")
 
@@ -93,6 +93,19 @@ class Plans:
                 self.check(name, step, False, active)
             checks -= gone
         return Found(title, made[1], checks, data, name, me, settings, quests)
+
+    def wear_checks(self, item):
+        """Por hueco, lo que impediría llevar todo el equipo con ese objeto. Sin build objetivo, solo mira el equipo actual."""
+        try:
+            found = self.load()
+            return wear_checks(item, found.me, found.plan.outfit)
+        except BuildError:
+            def read(db):
+                active = equipment.active_character(db)
+                return equipment.load_character(db, active)[1] if active else None
+
+            me = self._database(read)
+            return wear_checks(item, me, outfit_now(me)) if me else {}
 
     def check(self, build, step, done, character=None):
         self._database(lambda db: equipment.save_check(db, character or equipment.active_character(db), build, step, done))

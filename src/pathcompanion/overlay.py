@@ -142,7 +142,7 @@ class Companion(Adw.Application):
 
         view = item_view(item, warning, search, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, search, settings) if can_search(item, search.entries) else None,
-                         comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, save,
+                         comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, lambda: self.plans.wear_checks(item), save,
                                          settings["compare_first"], self._fit_window))
         self.show(view, lambda: self._open_in_window(raw, search))
 
@@ -231,13 +231,15 @@ class Companion(Adw.Application):
             slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
             if not slot:
                 return f"It can go in {' or '.join(options)}. Inspect it and press “Compare with equipped” to choose the slot."
+            lines = self.plans.wear_checks(item).get(slot, [])  # antes de guardar: después ya sería su equipo
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
         if self._main:
             self._main.reload()
         GLib.idle_add(self.refresh_plan)
-        return f"{item.name} saved as equipped in {slot}."
+        warnings = [f"{text}. {detail}." for text, detail, kind in lines if kind == "worse"]
+        return "\n".join([f"{item.name} saved as equipped in {slot}.", *warnings])
 
     def show(self, content, open_window=None):
         """Con open_window es el panel de un objeto y acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""

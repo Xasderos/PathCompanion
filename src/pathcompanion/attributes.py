@@ -103,6 +103,26 @@ def wear(name, item_class, base, lines):
     return Worn(name, item_class, effect_of(lines), tuple(max(0, int(n * (100 + change) / 100)) for n in needs))
 
 
+def put(worn, slot, piece):
+    """El equipo con esa pieza puesta y sin la de la otra mano, si no pueden ir juntas. De dos armas a dos manos se ocupa «grip»."""
+    worn = worn | {slot: piece}
+    for main, other in WEAPONS.values():
+        if slot in (main, other) and main in worn and other in worn and worn[main].item_class in TWO_HAND - BIG \
+                and worn[other].item_class not in ("Quivers", ""):
+            del worn[other if slot == main else main]
+    return worn
+
+
+@dataclass
+class Coming:
+    """Una pieza de la build que todavía no se lleva."""
+    key: str  # la del paso del plan
+    slot: str
+    piece: Worn
+    first: int  # estado del árbol desde el que se puede llevar
+    soon: bool  # ya se podría llevar a su nivel
+
+
 def gem_needs(gem, level):
     """Lo que exige una gema de habilidad al nivel dado."""
     if not gem or not gem.levels or not level:
@@ -137,6 +157,7 @@ class Outfit:
         self._gems = [gem_needs(find_gem(s.gem), s.level) for s in skills]
         supports = [find_gem(g).weights for s in skills for g in s.supports if find_gem(g)]
         self._supports = tuple(5 * sum(bool(w[i]) for w in supports) for i in range(3))
+        self.coming = []  # [Coming]
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
         self._cache, self._effects, self._nodes = {}, {}, {}
         self._slack = {}
@@ -225,22 +246,75 @@ class Outfit:
         third = any("w" in self._tree.nodes[n].flags for n in self.states[index].ascendancy)
         return [n for n in WEAPONS if self._used(n) and (n < 3 or third)]
 
-    def lack(self, worn=None, first=0, last=None):
-        """{atributo: lo que falta en el peor momento} entre dos estados. "grip" si no podría empuñar sus dos armas."""
+    def lack(self, worn=None, first=0, last=None, spare=False):
+        """{atributo: lo que falta en el peor momento} entre dos estados. "grip" si no podría empuñar sus dos armas.
+
+        «spare»: descuenta lo que pueden dar las pasivas de atributo que aún no tienen uno elegido.
+        """
         worn = self.worn if worn is None else worn
         worst, seen = {}, set()
         for index in range(first, len(self.states) if last is None else last + 1):
             for number in self._numbers(index):
-                key = number, self._tree_effect(index, number)[1]
+                free = sum(n not in self.choices for n in self._passives(index, number)[1]) if spare else 0
+                key = number, free, self._tree_effect(index, number)[1]
                 if key in seen:  # el árbol ha cambiado, pero no en lo que importa aquí
                     continue
                 seen.add(key)
                 for attribute, amount in zip(ATTRIBUTES, self._lack(index, number, worn)):
+                    used = min(free, -(-amount // 5))
+                    free, amount = free - used, max(0, amount - 5 * used)
                     if amount > worst.get(attribute, 0):
                         worst[attribute] = amount
                 if number not in self._loose_grip and not self._grips(index, number, worn):
                     worst["grip"] = 1
         return worst
+
+    def unmet(self, worn, index=0):
+        """Las piezas y gemas que no se podrían usar en un estado."""
+        found = {}
+        for number in self._numbers(index):
+            have = [h + self._slack.get((number, i), 0) for i, h in enumerate(self.has(index, number, worn))]
+            found |= {name: None for name, needs in self.needs(index, number, worn) if any(n > h for n, h in zip(needs, have))}
+        return list(found)
+
+    def _ahead(self, worn, held):
+        """[(pieza por venir, lo que falta desde que se pone hasta la siguiente)] al ir poniéndose las de la build.
+
+        «held» es el hueco que se está probando: si su pieza de la build ya se podría llevar, cuenta la última de ellas, porque
+        no se sabe cuándo se conseguirá.
+        """
+        queue = sorted(self.coming, key=lambda c: (not c.soon, c.soon and c.slot == held, c.first))
+        found, first = [], 0
+        for position, coming in enumerate(queue):
+            first = max(first, coming.first)
+            following = queue[position + 1].first if position + 1 < len(queue) else len(self.states) - 1
+            worn = put(worn, coming.slot, coming.piece)
+            found.append((coming, self.lack(worn, first, max(first, following), True)))
+        return found
+
+    def ahead(self, trial, slot):
+        """Lo que cambia para las piezas por venir si se lleva «trial», que difiere de lo actual en un hueco.
+
+        ([(pieza, {atributo: cuánto más faltaría})], [(pieza, {atributo: cuánto menos})])
+        """
+        worse, better = [], []
+        if self.coming:
+            for (coming, before), (_, after) in zip(self._ahead(self.worn, slot), self._ahead(trial, slot)):
+                change = {a: after.get(a, 0) - before.get(a, 0) for a in before | after}
+                if more := {a: n for a, n in change.items() if n > 0}:
+                    worse.append((coming, more))
+                if less := {a: -n for a, n in change.items() if n < 0}:
+                    better.append((coming, less))
+        return worse, better
+
+    def harm(self, slot, piece):
+        """{atributo: lo que tendría que dar además esa pieza} para poder llevar todo, también las piezas por venir."""
+        trial = put(self.worn, slot, piece)
+        found = self.lack(trial)
+        for _, more in self.ahead(trial, slot)[0]:
+            for attribute, amount in more.items():
+                found[attribute] = max(amount, found.get(attribute, 0))
+        return found
 
     def settle(self, fixed):
         """Elige los atributos de las pasivas nuevas según hagan falta. Devuelve el primer problema que quede: (estado, conjunto, atributo, cantidad)."""

@@ -12,7 +12,7 @@ from pathcompanion.item import Item, Modifier, parse_item
 from pathcompanion.plan import make_plan
 from pathcompanion.pob import Build, Skill, parse_build
 from pathcompanion.settings import save_folder
-from pathcompanion.verdict import judge
+from pathcompanion.verdict import judge, outfit_now, wear_checks
 from test_equipment import XML
 
 
@@ -62,6 +62,48 @@ class VerdictTest(unittest.TestCase):
         found = self.judge(rare("Belts", "Heavy Belt", "+30% to Fire Resistance"), worn)[0]
         self.assertTrue(found.blocked)
         self.assertIn("cannot wear it yet", found.title)
+
+    # Un casco que exige 42 de Strength y Dexterity, y un cinturón que las da
+    HELM = {"inventory_id": "Helm1", "additional_text": "Decorated Helm\n+60 to maximum Life"}
+
+    def test_gear_to_come_counts(self):
+        """El objeto se puede llevar ya, pero dejaría sin atributos a una pieza que viene en el plan."""
+        worn = {"Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
+        life = rare("Belts", "Heavy Belt", "+200 to maximum Life")
+        found = self.judge(life, worn, [self.HELM])[0]
+        self.assertEqual((found.kind, found.blocked, found.later), ("mixed", False, True))
+        self.assertIn("could not wear everything later", found.title)
+        self.assertTrue(any(text.startswith("Later you would lack") and "Decorated Helm" in detail for text, detail, _ in found.lines))
+        self.assertEqual(self.judge(life, worn)[0].kind, "better")
+        # Con los atributos suficientes no hay aviso, y si los que da faltaban, cuentan a favor.
+        self.assertFalse(self.judge(rare("Belts", "Heavy Belt", "+50 to all Attributes"), worn, [self.HELM])[0].later)
+        found = self.judge(rare("Belts", "Heavy Belt", "+50 to all Attributes"), {}, [self.HELM])[0]
+        self.assertEqual(found.kind, "better")
+        self.assertIn("you will need", str(found.lines))
+
+    def test_a_piece_that_is_replaced_before_does_not_matter(self):
+        worn = {"Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
+        belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to all Attributes", "level_interval": [80, 100]}
+        life = rare("Belts", "Heavy Belt", "+200 to maximum Life")
+        self.assertFalse(self.judge(life, worn, [belt, self.HELM | {"level_interval": [90, 100]}])[0].later)
+        self.assertTrue(self.judge(life, worn, [belt, self.HELM])[0].later)  # el casco llega antes que el otro cinturón
+
+    def test_checks_without_a_plan(self):
+        worn = {"Helmet": rare("Helmets", "Decorated Helm"), "Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
+        me = Build("Duelist", "", 70, worn, {}, [])
+        lines = wear_checks(rare("Belts", "Heavy Belt"), me, outfit_now(me))["Belt"]
+        self.assertTrue(lines[0][0].startswith("You would lack"))
+        self.assertIn("Helmet (Old Decorated Helm)", lines[0][1])
+        self.assertEqual(wear_checks(rare("Belts", "Heavy Belt", "+60 to all Attributes"), me, outfit_now(me)), {"Belt": []})
+        self.assertEqual(wear_checks(worn["Belt"], me, outfit_now(me)), {"Belt": []})
+
+    def test_the_other_hand_stops_counting(self):
+        """Un arma a dos manos quita el escudo, con los atributos que daba."""
+        worn = {"Helmet": rare("Helmets", "Decorated Helm"), "Weapon 1": rare("One Hand Swords", "Sanctuary Sword", "+200 to Strength"),
+                "Weapon 2": rare("Foci", "Twig Focus", "+200 to all Attributes")}
+        me = Build("Duelist", "", 70, worn, {}, [])
+        bow = rare("Bows", "Crude Bow", "+200 to Strength")
+        self.assertIn("Dexterity", wear_checks(bow, me, outfit_now(me))["Weapon 1"][0][0])
 
     def test_both_hands(self):
         worn = {"Weapon 1": rare("One Hand Swords", "Sanctuary Sword", "+200 to all Attributes"), "Weapon 2": rare("One Hand Swords", "Sanctuary Sword", "+200 to all Attributes")}

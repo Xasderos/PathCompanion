@@ -32,7 +32,7 @@ De un vistazo, el panel muestra:
 Dos botones lo comparan:
 
 - **«Compare with plan»** dice si es una mejora para tu build objetivo (ver «[Saber si un objeto mejora el plan](#saber-si-un-objeto-mejora-el-plan)»).
-- **«Compare with equipped»** añade a la tabla la diferencia con lo que llevas (▲ mejor, ▼ peor). Después puedes guardarlo como equipado con «Equip», eligiendo el hueco en anillos y armas, o volver atrás con «Cancel». Solo cambia tu equipo en la app, no en el juego.
+- **«Compare with equipped»** añade a la tabla la diferencia con lo que llevas (▲ mejor, ▼ peor). Después puedes guardarlo como equipado con «Equip», eligiendo el hueco en anillos y armas, o volver atrás con «Cancel». Solo cambia tu equipo en la app, no en el juego. Antes de equipar, avisa si te faltarían atributos para llevar el resto de tu equipo, ahora o más adelante en el plan. El atajo de guardar como equipado da el mismo aviso.
 
 Si prefieres ver una de las dos comparaciones de entrada, elígela en «Settings», «Compare at once».
 
@@ -187,7 +187,10 @@ La prioridad máxima es que **puedas llevar siempre tu equipo**. En cada fase el
 
 - Conserva pasivas tuyas que la build no usa mientras tu equipo las necesite, aunque eso deje fuera otras de la build. Una nota indica cuáles.
 - En las pasivas de atributo indica cuál elegir («Choose Strength: your gear needs it»), también en el `.build`.
-- No propone runas, piezas intermedias ni cambios de resistencias que te impidan llevar el resto.
+- Cuenta también las piezas de la build que aún no tienes: cada una se comprueba en el momento en que toca ponérsela, con las anteriores ya cambiadas.
+- Ordena las piezas para que las que dan atributos vayan antes que las que los exigen.
+- No propone runas, piezas intermedias ni cambios de resistencias que te impidan llevar el resto o una pieza que viene después.
+- Si un cambio te quita atributos que pedirá una pieza posterior, su paso avisa: «Later you will need +N Strength».
 - Si aun así falta algo, el paso empieza por «First get +N Strength»: consíguelo antes de hacer el cambio.
 
 Las fases son:
@@ -242,7 +245,7 @@ El panel enseña una fase cada vez, empezando por la primera que tenga algo pend
 
 Con una build marcada como objetivo, el botón «Compare with plan» del panel de un objeto dice si es una mejora para el plan. Sirve igual en la pestaña «Inspect». Tiene en cuenta, por orden:
 
-1. **Si puedes llevarlo** ahora con el resto de tu equipo: nivel, atributos y manos libres. También avisa si dejarías de poder llevarlo todo al seguir el plan.
+1. **Si puedes llevarlo** ahora con el resto de tu equipo: nivel, atributos y manos libres. También mira lo que viene en el plan: si con él te faltarían atributos para una pieza posterior, lo dice y no lo da por mejora clara; si da los que te iban a faltar, cuenta a favor.
 2. **Las resistencias elementales** que te faltan para el objetivo.
 3. **El daño**: la media de lo que cambian las habilidades de la build.
 4. **La vida y el escudo de energía.**

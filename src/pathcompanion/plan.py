@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from pathcompanion.affixes import template
-from pathcompanion.attributes import ATTRIBUTES, Outfit, State, wear
+from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, put, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
 from pathcompanion.gems import meta_lines, read_metas
@@ -74,6 +74,23 @@ class Plan:
     targets: dict[str, Target] = field(default_factory=dict)  # hueco -> pieza de la build
     staged: bool = False  # si la build cambia de árbol por el camino, se siga o no
     outfit: Outfit | None = None  # con el equipo que lleva ahora, para probar otras piezas en cada estado del árbol
+
+
+@dataclass
+class _GearGoal:
+    """Una pieza que pide la build, ya interpretada."""
+    item: "_Wanted"
+    slot: str
+    title: str
+    unique: str
+    rows: list[str]
+    wants: list[str]
+    stated: tuple | None  # (clase, base) si la build la dice
+    base: tuple | None  # la misma o, si no, la de lo que se lleva
+    owned: bool
+    weapon: bool
+    level: int  # desde el que se puede llevar
+    item_level: int
 
 
 @dataclass
@@ -159,6 +176,11 @@ class _Planner:
         keeps = not self.same_class or not target_ascendancy and self.ascendancy == self.wanted_ascendancy
         moves, start_tree = self._route(current, stages, current_ascendancy, current_ascendancy if keeps else target_ascendancy, ascending)
 
+        self.wanted_gear = self._read_gear()
+        # Se tienen en cuenta desde el principio, para no perder por el camino los atributos que van a pedir.
+        self.outfit.coming = [
+            Coming(self._gear_key(g), g.slot, wear(g.title, *(g.base or ("", "")), g.wants), self._first_state(g.level, g.weapon), g.level <= self.me.level)
+            for g in self.wanted_gear if not g.owned and not g.slot.startswith(("Flask", "Charm"))]
         self.resists = character_resistances(self.me, self.quests) if self.goal and self.me.equipment else None
         skills, rare_gems, unused = self._skill_steps()
         # Las resistencias van antes que el resto del equipo, también al comprobar que todo se pueda llevar.
@@ -204,7 +226,7 @@ class _Planner:
         kept = sorted(current_ascendancy - self.returned_ascendancy)
         choices = {n: a for n, a in self.outfit.choices.items() if n not in self.me.attributes}
         outfit = self._outfit(self.outfit.states)
-        outfit.choices, outfit.bonus = dict(self.outfit.choices), self.outfit.bonus
+        outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, self.placed
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
                     [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit)
 
@@ -512,16 +534,18 @@ class _Planner:
 
     def _fit_gear(self, gear):
         """Coloca cada pieza cuando se pueda llevar sin dejar de poder llevar las demás, y dice qué falta si no se puede."""
-        now, found = self.me.level, []
+        now, found, self.placed = self.me.level, [], []
         states = self.outfit.states
-        settled = max((i for i, s in enumerate(states) if s.level <= now), default=0)
-        for _, level, step, weapon, (slot, item_class, base, lines, end) in sorted(gear, key=lambda g: (g[1] > now, not g[3], g[0])):
-            first = next((i for i, s in enumerate(states) if s.level >= level), len(states) - 1) if level > now else 0 if weapon else settled
+        left = sorted(gear, key=lambda g: (g[1] > now, not g[3], g[0]))
+        after_others = False
+        while left:
+            _, level, step, weapon, (slot, item_class, base, lines, end) = left.pop(self._next_piece(left, after_others))
+            # Un arma que necesita antes otras piezas va con ellas, detrás.
+            weapon = weapon and not (after_others and level <= now)
+            after_others |= not weapon
+            first, last = self._span(level, weapon, end)
             piece = wear(step.title, item_class, base, lines)
-            trial = self.outfit.worn | {slot: piece}
-            # Una pieza de una etapa solo tiene que poder llevarse hasta que acaba.
-            last = max((i for i, s in enumerate(states) if s.level <= end), default=first)
-            last = max(first, last)
+            trial = put(self.outfit.worn, slot, piece)
             self.outfit.choose(trial, first, last)
             ready = last + 1
             while ready > first and not self.outfit.lack(trial, ready - 1, ready - 1):
@@ -535,9 +559,43 @@ class _Planner:
                 for attribute, amount in lacking.items():
                     if attribute != "grip":
                         piece.effect.flat[ATTRIBUTES.index(attribute)] += amount
-            self.outfit.worn[slot] = piece
+            self.outfit.coming = [c for c in self.outfit.coming if c.key != step.key]
+            if worse := self.outfit.ahead(trial, slot)[0]:
+                coming, more = worse[0]
+                if _listed(more):
+                    step.lines.insert(0, (f"Later you will need {_listed(more)}",
+                                          f"{coming.piece.name} asks for it, and this swap takes it away. Look for it here or in another piece."))
+            if step.key.startswith("gear:"):  # las provisionales no son seguras
+                self.placed.append(Coming(step.key, slot, wear(step.title, item_class, base, lines), self._first_state(level, weapon), level <= now))
+            self.outfit.worn = trial
             found.append((level, step, weapon))
         return found
+
+    def _first_state(self, level, weapon):
+        """El primer estado del árbol en el que se llevaría una pieza. Las armas van antes de tocar el árbol."""
+        states, now = self.outfit.states, self.me.level
+        if level > now:
+            return next((i for i, s in enumerate(states) if s.level >= level), len(states) - 1)
+        return 0 if weapon else max((i for i, s in enumerate(states) if s.level <= now), default=0)
+
+    def _span(self, level, weapon, end):
+        """(primer estado, último): una pieza de una etapa solo tiene que poder llevarse hasta que acaba."""
+        first = self._first_state(level, weapon)
+        return first, max(first, max((i for i, s in enumerate(self.outfit.states) if s.level <= end), default=first))
+
+    def _next_piece(self, left, after_others):
+        """Posición de la primera pieza que ya se pueda llevar con lo puesto: así, las que dan atributos van antes que las que los piden."""
+        seen = set()
+        for position, (_, level, step, weapon, (slot, item_class, base, lines, end)) in enumerate(left):
+            if level > self.me.level:
+                break
+            if slot in seen:  # la provisional va antes que la definitiva
+                continue
+            seen.add(slot)
+            trial = put(self.outfit.worn, slot, wear(step.title, item_class, base, lines))
+            if not self.outfit.lack(trial, *self._span(level, weapon and not after_others, end), True):
+                return position
+        return 0
 
     @staticmethod
     def _lacking_line(lacking):
@@ -670,7 +728,7 @@ class _Planner:
 
             def allowed(slot, count, total):
                 piece = without_runes(slot, count, total)
-                if outfit.lack(outfit.worn | {slot: piece}):
+                if outfit.harm(slot, piece):
                     return False
                 outfit.worn[slot] = piece
                 return True
@@ -684,7 +742,7 @@ class _Planner:
                 steps.append((now, Step(f"resist-runes:{lines}", f"Add {_count(len(runes), 'resistance rune', 'resistance runes')}",
                                         "The cheapest fix", lines)))
             for piece in choose_pieces(
-                    self.me, need, self._owned(), lambda slot, *new: outfit.lack(outfit.worn | {slot: wear(slot, *new)}), chosen):
+                    self.me, need, self._owned(), lambda slot, *new: outfit.harm(slot, wear(slot, *new)), chosen):
                 change = ", ".join(f"{e} {value:+.0f}%" for e, value in piece.change.items() if round(value))
                 wearing = f"Wearing {piece.item.name}" if piece.item else "Empty slot"
                 steps.append((now, Step(f"resist:{piece.slot}:{piece.base}:{piece.wanted}", f"{piece.slot}: one with more resistances", f"{change} · {wearing}",
@@ -783,9 +841,9 @@ class _Planner:
 
     # Equipo
 
-    def _gear_steps(self):
-        """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
-        steps, owned = [], self._owned()
+    def _read_gear(self):
+        """[_GearGoal] de lo que pide la build desde el nivel actual."""
+        found = []
         wanted = wanted_entries(self.data.get("inventory_slots", []), self.me.level)
         # Si un hueco cambia de pieza con el nivel, su objetivo es la que toca ahora.
         for item in sorted(wanted, key=lambda w: (w.start > self.me.level, w.start)):
@@ -793,48 +851,61 @@ class _Planner:
             place = entry["inventory_id"], entry.get("slot_x") or 0
             slot = SLOTS.get(place) or f"{place[0]}{f' ({place[1] + 1})' if place[1] else ''}"
             current = self.me.equipment.get(slot)
-            unique, text = str(entry.get("unique_name") or "").strip(), plain_text(entry)
+            unique = str(entry.get("unique_name") or "").strip()
             names = {n.casefold() for n in (current.name, current.base) if n} if current else set()
-            rows = [line.strip() for line in text.splitlines() if line.strip()]
+            rows = [line.strip() for line in plain_text(entry).splitlines() if line.strip()]
             # Path of Building pone el nombre de la pieza en las primeras líneas.
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
             known = find_gear(unique) if unique else None
             wants = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
             stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
-            owned_already = bool(unique.casefold() in names if unique else titled)
+            base = stated or slot_base(slot, current)
+            level, item_level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2]))), 0
+            if base and not unique and not slot.startswith(("Flask", "Charm")):
+                item_level = max((needed_tier(*base, row) for row in wants), default=0)
+                level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
+            title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
+            found.append(_GearGoal(item, slot, title, unique, rows, wants, stated, base, bool(unique.casefold() in names if unique else titled),
+                                   place[0].startswith(("Weapon", "Offhand")), level, item_level))
+        return found
+
+    @staticmethod
+    def _gear_key(goal):
+        return f"gear:{goal.slot}:{goal.item.start}:{goal.unique or plain_text(goal.item.entry)}"
+
+    def _gear_steps(self):
+        """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
+        steps, owned = [], self._owned()
+        for goal in self.wanted_gear:
+            item, slot, unique, rows, wants, stated, base = goal.item, goal.slot, goal.unique, goal.rows, goal.wants, goal.stated, goal.base
+            level, item_level, entry, current = goal.level, goal.item_level, item.entry, self.me.equipment.get(slot)
             current_target = slot not in self.targets
-            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), owned_already))
-            if owned_already:
+            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), goal.owned))
+            if goal.owned:
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
-            title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
-            level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2])))
-            weapon = place[0].startswith(("Weapon", "Offhand"))
-            base = stated or slot_base(slot, current)
-            search, item_level, recipe = None, 0, None
+            search, recipe = None, None
             if unique and base:
                 search = sample_unique(unique, *base, wants)
             elif base and not slot.startswith(("Flask", "Charm")):
-                item_level = max((needed_tier(*base, row) for row in wants), default=0)
-                level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
                 usable = [settle(row) for row in wants if needed_tier(*base, row)]
                 search = search_for(*base, add_up(usable)) if usable else None
                 recipe = self._craft(*base, [settle(row) for row in wants], bool(stated))
-            step = Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (
+            step = Step(self._gear_key(goal), goal.title, " · ".join(filter(None, (
                 wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
                 self._lost_resistances(wants, current, level) + self._compare(wants, current), entry, search=search, craft=recipe)
             effort = max(level, item_level)
             change = slot, *(base or ("", "")), wants, item.end
-            steps.append((effort, level, step, weapon, change))
+            steps.append((effort, level, step, goal.weapon, change))
             # Si la build ya lleva otra pieza antes en ese hueco, la intermedia es esa.
             if self.stand_ins and current_target and base and not slot.startswith(("Flask", "Charm")) and (unique or max(level, item_level) > self.me.level) \
                     and (easier := stand_in(
-                        *base, wants, current, self.me.level, lambda *new: self.outfit.lack(self.outfit.worn | {slot: wear(slot, *new)}))):
+                        *base, wants, current, self.me.level, lambda *new: self.outfit.harm(slot, wear(slot, *new)))):
                 steps.append((0, self.me.level, Step(
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
-                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1), weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
-        if wanted:
-            self.progress.append(("Gear", len(owned), len(wanted)))
+                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
+        if self.wanted_gear:
+            self.progress.append(("Gear", len(owned), len(self.wanted_gear)))
         return self._fit_gear(steps)
 
     def _craft(self, item_class, base, lines, exact):
