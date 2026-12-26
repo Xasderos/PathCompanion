@@ -1,3 +1,4 @@
+"""Abre la base de datos local y le aplica las migraciones de db/migrations."""
 import hashlib
 import os
 import sqlite3

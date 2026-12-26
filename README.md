@@ -117,7 +117,7 @@ La app está diseñada para respetar las normas de GGG, pero no hay garantía: G
 
 ## Desarrollar
 
-`./scripts/test` pasa el verificador de cumplimiento y los tests. Lee antes [docs/COMPLIANCE.md](docs/COMPLIANCE.md): no se aceptan cambios que lean la memoria, el tráfico o los archivos del juego, ni que automaticen acciones.
+`./scripts/test` pasa el verificador de cumplimiento y los tests; `./scripts/outline` enseña un índice del código. Lee antes [docs/COMPLIANCE.md](docs/COMPLIANCE.md): no se aceptan cambios que lean la memoria, el tráfico o los archivos del juego, ni que automaticen acciones.
 
 `main` no admite commits directos: trabaja en una rama. Para llevar varios cambios a la vez, usa un worktree de git por cada uno; tiene su propia base de datos y no interfiere con la app que tienes abierta. Con permiso de escritura en el repositorio, `./scripts/integrate` une tu rama con `main`, pasa los tests y la sube; si no, envía un pull request.
 

@@ -1,3 +1,4 @@
+"""Órdenes de la terminal."""
 import sys
 
 USAGE = """Usage: pathcompanion [command]
