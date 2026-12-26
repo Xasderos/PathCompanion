@@ -420,10 +420,11 @@ class MainWindow(Adw.ApplicationWindow):
                 entry.active = entry.searchable
             return trade_button(self.get_application().market, item, entries, settings)
 
-        def save(quests, size):
+        def save(quests, size, direct):
             def store(db):
                 equipment.save_quest_points(db, character, quests)
                 save_setting(db, "phase_points", size)
+                equipment.save_direct(db, character, name, direct)
 
             self._database(store)
             self._phase_row.set_value(size)  # la misma opción está en «Ajustes»
@@ -432,7 +433,8 @@ class MainWindow(Adw.ApplicationWindow):
         def closed(_):
             self._plan = None
 
-        options = self._database(lambda db: (equipment.load_quest_points(db, character), load_settings(db)["phase_points"], LIMITS["phase_points"]))
+        options = self._database(lambda db: (equipment.load_quest_points(db, character), load_settings(db)["phase_points"], LIMITS["phase_points"],
+                                             equipment.load_direct(db, character, name)))
 
         try:
             load()

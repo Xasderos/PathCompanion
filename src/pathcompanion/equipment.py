@@ -162,10 +162,21 @@ def save_goal(db, character, build):
 
 
 def rename_build(db, old, new):
-    """Conserva el objetivo y los pasos marcados cuando la app cambia el nombre del archivo."""
+    """Conserva el objetivo, los pasos marcados y las opciones del plan cuando la app cambia el nombre del archivo."""
     if old != new:
         db.execute("UPDATE plan_goal SET build = ? WHERE build = ?", (new, old))
+        db.execute("UPDATE OR REPLACE plan_direct SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_check SET build = ? WHERE build = ?", (new, old))
+
+
+def load_direct(db, character, build):
+    """Si el plan de esa build va directo a su árbol final, sin pasar por los de sus etapas."""
+    return bool(db.execute("SELECT 1 FROM plan_direct WHERE character_id = ? AND build = ?", (character, build)).fetchone())
+
+
+def save_direct(db, character, build, direct):
+    db.execute("INSERT OR IGNORE INTO plan_direct VALUES (?, ?)" if direct else
+               "DELETE FROM plan_direct WHERE character_id = ? AND build = ?", (character, build))
 
 
 def list_characters(db):

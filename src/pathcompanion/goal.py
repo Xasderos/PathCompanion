@@ -71,9 +71,9 @@ class Plans:
                 raise BuildError("No goal chosen. Open “Builds” in PathCompanion and press the star of a build.")
             sync.refresh(db, active)
             return (active, name, load_folder(db) or default_folder(), load_settings(db), *equipment.load_character(db, active),
-                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name))
+                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name))
 
-        active, name, folder, settings, title, me, quests, checks = self._database(read)
+        active, name, folder, settings, title, me, quests, checks, direct = self._database(read)
         if not folder:
             raise BuildError("Choose the builds folder first.")
         library = Library(folder)
@@ -82,10 +82,10 @@ class Plans:
             raise BuildError(f"“{Path(name).stem}” is no longer in the builds folder. Choose another one in “Builds”.")
         data = library.load(path).data
         points, *others = (settings[key] for key in OPTIONS)
-        source = me, points, others, quests, data
+        source = me, points, others, quests, data, direct
         made = self._made.get((active, name))
         if not made or made[0] != source:
-            plan = make_plan(me, data, points, quests, *others)
+            plan = make_plan(me, data, points, quests, *others, direct=direct)
             made = self._made[active, name] = source, plan
             # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
             gone = checks - {step.key for phase in plan.phases for step in phase.steps}

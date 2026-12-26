@@ -222,6 +222,7 @@ class Move:
     added: dict[int, int]
     goal: int
     taken: dict[int, int]  # el árbol al terminar
+    stage: int = 0  # etapa de la build que sigue, desde la que toca al empezar
 
 
 @dataclass
@@ -344,14 +345,16 @@ def link_target(tree, start, target, current):
         links.update({n: 0 for n in path if n != start and full.get(n) != 0 and (n != path[-1] or not full[n])})
 
 
-def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), budget=None):
+def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), budget=None, until=MAX_LEVEL, first=True):
     """Pasos para llegar de «current» a «target» sin dejar nunca pasivas desconectadas ni gastar puntos que no hay.
 
     Primero se reasignan los puntos que ya hay, cada conjunto de armas con los suyos; cuando no bastan, se espera al nivel que da
     los siguientes. «order» es {pasiva: prioridad}, menor antes; las negativas van las primeras aunque sean pequeñas. «unlocked» son las pasivas de ascendencia con las que se contará.
+    «until» es el último nivel de esta ruta. «first» es falso si sigue a otra: entonces vale el margen de puntos que se calculó al empezar.
     """
     budget = budget or Budget()
-    budget.accept(current, level)
+    if first:
+        budget.accept(current, level)
     links = link_target(tree, start, target, current)
     goal = {**target, **links}
     taken = dict(current)
@@ -443,7 +446,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             node = pick_conversion()
             if node is not None:
                 take_out(node)
-            elif waiting and level < MAX_LEVEL:
+            elif waiting and level < until:
                 level += 1
                 waiting.clear()
             else:
@@ -456,7 +459,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             node = pick_removal(own, total)
             if node is not None:
                 take_out(node)
-            elif level < MAX_LEVEL:
+            elif level < until:
                 waiting.add(number)
             else:
                 longest[number] = len(path) - 1

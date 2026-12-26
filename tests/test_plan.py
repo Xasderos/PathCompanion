@@ -399,6 +399,100 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual(ring.lines[0][0], "You would lose 12% Fire, 12% Cold, 12% Lightning Resistance")
 
 
+def staged(*parts, **data):
+    """Build con varios árboles: (último nivel, pasivas)."""
+    entries, start = [], 1
+    for end, passives in parts:
+        entries += [{"id": TREE.nodes[n].id, "weapon_set": s, "level_interval": [start, end]} for n, s in passives.items()]
+        start = end + 1
+    return build({}, **data) | {"passives": entries}
+
+
+class StagesTest(unittest.TestCase):
+    START = TREE.starts["Ranger"]
+    FIRST, SECOND, FINAL = grow(START, 25, 2), grow(START, 50, 3), grow(START, 100, 5)
+    DATA = staged((25, FIRST), (45, SECOND), (100, FINAL))
+
+    def moves(self, plan, me):
+        """Los pasos del árbol, comprobando que cada uno es válido."""
+        taken, level, found = dict(plan.passives), me.level, []
+        for move in (m for p in plan.phases for m in p.moves):
+            for node, weapon_set in move.removed.items():
+                self.assertEqual(taken.pop(node), weapon_set)
+            taken |= move.added
+            self.assertEqual((taken, len(connected(TREE, self.START, taken))), (move.taken, len(taken)))
+            self.assertLessEqual(len(taken), points_at(move.level))
+            self.assertGreaterEqual(move.level, level)
+            level = move.level
+            found.append(move)
+        return found
+
+    def at(self, moves, level):
+        return next(m.taken for m in reversed(moves) if m.level <= level)
+
+    def test_goes_through_each_tree(self):
+        me = Build("Ranger", "", 5, {}, grow(self.START, 4, 2), [])
+        plan = make_plan(me, self.DATA)
+        moves = self.moves(plan, me)
+        for level, tree in ((25, self.FIRST), (45, self.SECOND), (100, self.FINAL)):
+            self.assertEqual(self.at(moves, level), tree)
+        self.assertTrue(plan.staged)
+        self.assertIn("changes at level 26 and 46", " ".join(plan.notes))
+        titles = [p.title for p in plan.phases]
+        for level in (26, 46):
+            self.assertTrue(any(t.startswith(f"Level {level}: change to the next stage") for t in titles), titles)
+
+    def test_direct_never_takes_what_only_a_stage_uses(self):
+        me = Build("Ranger", "", 5, {}, {}, [])
+        plan = make_plan(me, self.DATA, direct=True)
+        self.assertTrue(all(m.taken.keys() <= self.FINAL.keys() for m in self.moves(plan, me)))
+        self.assertTrue(plan.staged)
+        # Sin etapas por delante, los dos caminos son el mismo.
+        me = Build("Ranger", "", 60, {}, grow(self.START, 40, 3), [])
+        plans = [make_plan(me, self.DATA, direct=direct) for direct in (False, True)]
+        self.assertEqual(plans[0].phases, plans[1].phases)
+        self.assertFalse(plans[0].staged)
+
+    def test_the_saved_build_shows_the_tree_of_each_level(self):
+        me = Build("Ranger", "", 5, {}, {}, [])
+        saved = plan_build(make_plan(me, self.DATA), self.DATA)["passives"]
+        for level, tree in ((25, self.FIRST), (45, self.SECOND), (100, self.FINAL)):
+            shown = {TREE.by_id[p["id"]] for p in saved if (i := p.get("level_interval", [1, 100])) and i[0] <= level <= i[1]}
+            self.assertEqual(shown, set(tree))
+
+    def test_many_changes_are_grouped(self):
+        parts = [(level, grow(self.START, level, 1 + level % 4)) for level in range(10, 71, 5)]
+        me = Build("Ranger", "", 5, {}, {}, [])
+        plan = make_plan(me, staged(*parts, (100, self.FINAL)))
+        moves = self.moves(plan, me)
+        self.assertLessEqual(max(m.stage for m in moves), 8)
+        self.assertEqual(moves[-1].taken, self.FINAL)
+
+    def test_gear_can_be_worn_in_every_stage(self):
+        weapon = Item("", "Rare", "Old Bow", "Crude Bow", modifiers=[])
+        for skips in ((2, 3, 5), (4, 1, 2), (6, 7, 3)):
+            first, second, final = (grow(self.START, n, skip) for n, skip in zip((40, 60, 100), skips))
+            nodes = [n for n in first if "a" in TREE.nodes[n].flags]
+            chosen = dict.fromkeys(nodes, "Strength")
+            have = Outfit("Ranger", "", [State(38, first, frozenset())], chosen, {}, []).has(0, 1)[0]
+            helm = Item("", "Rare", "Old Helm", "Decorated Helm", modifiers=[Modifier("", lines=["+400 to Dexterity", "+400 to Intelligence",
+                        f"{have * 100 // find_gear('Decorated Helm').needs[0] - 100}% increased Attribute Requirements"])])
+            me = Build("Ranger", "", 38, {"Helmet": helm, "Weapon 1": weapon}, first, [], chosen)
+            plan = make_plan(me, staged((45, first), (60, second), (100, final)))
+            worn = {slot: wear(i.name, *slot_base(slot, i), item_lines(i)) for slot, i in me.equipment.items()}
+            moves = self.moves(plan, me)
+            self.assertTrue(moves)
+            for move in moves:
+                lack = Outfit("Ranger", "", [State(38, first, frozenset()), State(move.level, move.taken, frozenset())], chosen | plan.choices, worn, []).lack()
+                self.assertEqual(lack, {}, (skips, move.level))
+
+    def test_gear_of_a_stage_only_has_to_fit_until_it_ends(self):
+        belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to maximum Life", "level_interval": [1, 25]}
+        data = staged((25, self.FIRST), (100, self.FINAL), inventory_slots=[belt])
+        found = [s for s in steps(make_plan(Build("Ranger", "", 10, {}, {}, []), data)) if s.key.startswith("gear:")]
+        self.assertEqual(len(found), 1)
+
+
 class WearableTest(unittest.TestCase):
     """El personaje tiene que poder llevar siempre su equipo, con cualquier cambio del plan."""
 

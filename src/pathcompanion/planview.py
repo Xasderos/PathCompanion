@@ -17,7 +17,7 @@ def _plain(row, title, detail):
 class PlanDialog(Adw.Dialog):
     """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
 
-    «trade» crea el botón que busca en trade algo parecido a un objeto. «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas) y «save» guarda las dos primeras.
+    «trade» crea el botón que busca en trade algo parecido a un objeto. «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites.
     """
 
     def __init__(self, build_name, load, check, export, trade, price, options, save):
@@ -48,11 +48,12 @@ class PlanDialog(Adw.Dialog):
         state = self._load()
         if state != self._shown:
             self._shown = state
+            self._stages.set_visible(state[1].staged)
             self._banner.set_title(state[1].warning)
             self._banner.set_revealed(bool(state[1].warning))
             self._scroll.set_child(self._page(*state))
 
-    def _options(self, quests, size, limits, save):
+    def _options(self, quests, size, limits, direct, save):
         done = Adw.SwitchRow(title="Quests done", subtitle="Counts every passive point they give up to each level.",
                              active=quests is None)
         points = Adw.SpinRow.new_with_range(0, MAX_QUEST_POINTS, 1)
@@ -63,10 +64,13 @@ class PlanDialog(Adw.Dialog):
         phase.set_title("Passives per phase")
         phase.set_value(size)
         points.set_visible(quests is not None)
+        # Solo de este plan. Se muestra si la build tiene etapas.
+        self._stages = Adw.SwitchRow(title="Follow the levelling stages", active=not direct, visible=False,
+                                     subtitle="Otherwise passives go straight to the final tree. Only for this plan.")
 
         def apply():
             self._pending = 0
-            save(None if done.get_active() else int(points.get_value()), int(phase.get_value()))
+            save(None if done.get_active() else int(points.get_value()), int(phase.get_value()), not self._stages.get_active())
             self.reload()
             return GLib.SOURCE_REMOVE
 
@@ -78,7 +82,7 @@ class PlanDialog(Adw.Dialog):
             self._pending = GLib.timeout_add(350, apply)
 
         box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"], width_request=380)
-        for row, signal in ((done, "notify::active"), (points, "notify::value"), (phase, "notify::value")):
+        for row, signal in ((done, "notify::active"), (self._stages, "notify::active"), (points, "notify::value"), (phase, "notify::value")):
             row.connect(signal, changed)
             box.append(row)
         return Gtk.Popover(child=box)

@@ -181,6 +181,23 @@ class PlansTest(unittest.TestCase):
         self.assertIsNot(self.plans.load().plan, found.plan)
         self.assertNotIn("otro", equipment.load_checks(self.db, character, "one.build"))
 
+    def test_going_straight_is_chosen_for_each_plan(self):
+        for name in ("one", "two"):
+            (self.folder / f"{name}.build").write_text(json.dumps({"name": name, "ascendancy": "Ranger1", "passives": [
+                {"id": "evasion11", "level_interval": [1, 95]}, {"id": "dexterity25"}]}))
+        character = equipment.import_build(self.db, "Prueba", parse_build(XML))
+        equipment.save_direct(self.db, character, "one.build", True)
+
+        def notes(name):
+            return " ".join(self.plans.load(name).plan.notes)
+
+        self.assertIn("Goes straight", notes("one.build"))
+        self.assertIn("Follows the levelling stages", notes("two.build"))
+        equipment.rename_build(self.db, "one.build", "three.build")
+        self.assertEqual([equipment.load_direct(self.db, character, f"{n}.build") for n in ("one", "two", "three")], [False, False, True])
+        equipment.save_direct(self.db, character, "three.build", False)
+        self.assertFalse(equipment.load_direct(self.db, character, "three.build"))
+
     def test_rename_and_missing_file(self):
         character = equipment.import_build(self.db, "Prueba", parse_build(XML))
         equipment.save_goal(self.db, character, "one.build")

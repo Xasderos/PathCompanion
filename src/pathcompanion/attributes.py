@@ -256,9 +256,9 @@ class Outfit:
                         self.choices[free] = attribute
         return None
 
-    def choose(self, worn, first):
-        """Como «settle», para piezas que todavía no se llevan: usa las pasivas sin elegir que haya desde un estado."""
-        for index in range(first, len(self.states)):
+    def choose(self, worn, first, last=None):
+        """Como «settle», para piezas que todavía no se llevan: usa las pasivas sin elegir que haya entre dos estados."""
+        for index in range(first, len(self.states) if last is None else last + 1):
             for number in self._numbers(index):
                 for i, attribute in enumerate(ATTRIBUTES):
                     while self._lack(index, number, worn)[i]:

@@ -128,7 +128,7 @@ Muchas guías traen un árbol para cada tramo. Con «Add the levelling stages» 
 - Las gemas y el equipo de cada etapa son los que se llaman como su árbol. Si no se encuentran, un aviso lo dice.
 - La ascendencia es la de la build final. Las joyas y metagemas de cada etapa van en la descripción, con sus niveles.
 
-El plan sigue las gemas y el equipo de cada etapa. Con las pasivas va directo al árbol final, empezando por las que ya usan las etapas anteriores.
+El plan [sigue esas etapas](#planificar-el-camino), también en las pasivas.
 
 Límites:
 
@@ -200,6 +200,7 @@ En «Options», dentro del plan:
 
 - **Quests done** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.
 - **Passives per phase**, también en «Settings».
+- **Follow the levelling stages** (activado): aparece si la build cambia de árbol según el nivel. El plan pasa por el árbol de cada etapa desde la que toca a tu nivel, y en cada cambio dice qué pasivas devolver y cuánto oro cuesta. Desactivado, las pasivas van directas al árbol final: se devuelven menos, pero las habilidades de una etapa pueden quedarse sin las pasivas que las apoyan. Se guarda para cada plan y personaje. Si la build tiene más de ocho cambios de árbol, sigue los mayores.
 
 En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) y si se proponen piezas intermedias.
 
