@@ -124,15 +124,46 @@ class PlanTest(unittest.TestCase):
             ("Weapon 1: Widowhail", "Hueco vacío"), ("Helmet: Any Helmet", "Llevas Old Crown"), ("Raro9: pieza sin indicaciones", "Hueco vacío")])
         self.assertEqual(steps(plan)[1].lines, [("+60 to maximum Life", "Ahora: +31 to maximum Life"), ("+30% to Fire Resistance", "")])
 
-    def test_ascendancy_and_class(self):
+    def test_ascendancy_has_its_own_phase(self):
         notable = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger1"]].near) if TREE.nodes[n].ascendancy)
-        me = Build("Ranger", "", 30, {}, dict(self.passives))
+        old = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger3"]].near) if TREE.nodes[n].ascendancy)
         data = build(self.passives | {notable: 0})
-        self.assertEqual([s.title for s in steps(make_plan(me, data))], ["Elige la ascendencia Deadeye", "Asigna 1 punto de ascendencia"])
-        me.class_name = "Monk"
-        plan = make_plan(me, data)
-        self.assertFalse([s for s in steps(plan) if "ascendencia" in s.title])
-        self.assertIn("La clase no se puede cambiar", " ".join(plan.notes))
+        for ascendancy, passives, title, expected in (
+                ("", {}, "Elige tu ascendencia", ["Supera tu primera prueba de ascendencia", "Elige Deadeye en el altar", "Asigna 1 punto de Deadeye"]),
+                ("Pathfinder", {old: 0}, "Cambia de ascendencia", ["Supera una prueba de ascendencia", "Devuelve 1 punto de Pathfinder",
+                                                                  "Elige Deadeye en el altar", "Asigna 1 punto de Deadeye"]),
+                ("Deadeye", {}, "Ascendencia", ["Asigna 1 punto de Deadeye"])):
+            with self.subTest(title):
+                plan = make_plan(Build("Ranger", ascendancy, 30, {}, self.passives | passives), data)
+                self.assertEqual([(p.title, [s.title for s in p.steps]) for p in plan.phases], [(title, expected)])
+                self.assertEqual(plan.warning, "")
+        # Aunque la build no detalle sus puntos, hay que cambiarla.
+        plan = make_plan(Build("Ranger", "Pathfinder", 30, {}, self.passives | {old: 0}), build(self.passives))
+        self.assertEqual(len(plan.phases[0].steps), 3)
+
+    def test_class_warning(self):
+        notable = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger1"]].near) if TREE.nodes[n].ascendancy)
+        data = build(self.passives | {notable: 0})
+        for known in (True, False):  # sin el campo, se deduce de las pasivas de ascendencia
+            if not known:
+                del data["ascendancy"]
+            plan = make_plan(Build("Monk", "", 30, {}, {}), data)
+            self.assertIn("es para Ranger y tu personaje es Monk", plan.warning)
+            self.assertFalse([s for s in steps(plan) if "ascend" in s.key])
+        data = build(self.passives)
+        del data["ascendancy"]
+        self.assertIn("no indica su clase", make_plan(self.me, data).warning)
+        self.assertIn("No se reconoce la clase", make_plan(Build("Nada", "", 30, {}, {}), data).warning)
+
+    def test_quest_points(self):
+        self.assertEqual([points_at(70), points_at(70, 10), points_at(1, 0)], [93, 79, 0])
+        target = grow(TREE.starts["Ranger"], 93)
+        me = Build("Ranger", "", 70, {}, {})
+        self.assertEqual(make_plan(me, build(target)).phases[-1].level, 70)
+        self.assertEqual(make_plan(me, build(target), quests=10).phases[-1].level, 84)
+        # Nunca se cuenta con menos puntos que los ya gastados.
+        me.passives = target
+        self.assertEqual([p for p in make_plan(me, build(target), quests=0).phases if "pasivas" in p.title], [])
 
     def test_keys_survive_and_unknown_ids_are_reported(self):
         target = grow(TREE.starts["Ranger"], 90, 1)
@@ -176,6 +207,9 @@ class StoredTest(unittest.TestCase):
         self.assertEqual(equipment.load_checks(db, character, "b.build"), set())
         equipment.save_check(db, character, "a.build", "paso", False)
         self.assertEqual(equipment.load_checks(db, character, "a.build"), set())
+        for points in (None, 0, 12, None):
+            equipment.save_quest_points(db, character, points)
+            self.assertEqual(equipment.load_quest_points(db, character), points)
 
     def test_gem_names(self):
         self.assertEqual(find_gem("Metadata/Items/Gem/SupportGemTwofold").name, "Heightened Charges")

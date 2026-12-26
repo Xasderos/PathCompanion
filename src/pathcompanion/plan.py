@@ -36,6 +36,7 @@ class Plan:
     notes: list[str]
     progress: list[tuple[str, int, int]]  # (qué, conseguido, total)
     passives: dict[int, int]  # árbol de partida
+    warning: str = ""  # problema con la clase
 
 
 @dataclass
@@ -70,23 +71,25 @@ def gem_name(gem_id):
     return gem.name if gem else entry_title({"id": gem_id})
 
 
-def make_plan(character, data, size=10):
-    """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase."""
-    return _Planner(character, data, size).plan()
+def make_plan(character, data, size=10, quests=None):
+    """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
+    quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas."""
+    return _Planner(character, data, size, quests).plan()
 
 
 class _Planner:
-    def __init__(self, character, data, size):
+    def __init__(self, character, data, size, quests):
         self.tree = load_tree()
         self.me = character
         self.data = data
         self.size = size
+        self.quests = quests
+        self.warning = ""
         self.notes = []
         self.progress = []
         self.ascendancy = self.tree.find_ascendancy(character.ascendancy)
         wanted = data.get("ascendancy")
         self.wanted_ascendancy = self.tree.find_ascendancy(wanted) if isinstance(wanted, str) else ""
-        self.same_class = not self.wanted_ascendancy or self.tree.ascendancies[self.wanted_ascendancy][1] == character.class_name
         self.texts = {}  # pasiva -> nota del autor
 
     def plan(self):
@@ -94,9 +97,7 @@ class _Planner:
         target, target_ascendancy = self._split(self._target_passives())
         if not self.me.passives and target:
             self.notes.append("No se conocen las pasivas del personaje, y el plan parte de cero. Vuelve a importarlo desde Path of Building.")
-        if not self.same_class:
-            self.notes.append(f"La build es de {self.tree.ascendancies[self.wanted_ascendancy][1]} y tu personaje, de {self.me.class_name}. "
-                              "La clase no se puede cambiar: el plan se acerca al árbol todo lo posible, sin su ascendencia.")
+        self._check_class(target_ascendancy)
         ascending = self._ascendancy_steps(current_ascendancy, target_ascendancy)
         moves, start_tree = self._route(current, target, target_ascendancy if self.same_class else current_ascendancy)
 
@@ -111,7 +112,7 @@ class _Planner:
 
         respec, later = [m for m in moves if m.level <= now], [m for m in moves if m.level > now]
         phases = [Phase("Habilidades y armas", "Consíguelas antes de tocar el árbol.", ready(skills) + ready(weapons), now, start_tree),
-                  Phase("Ascendencia", "", ascending, now, start_tree)]
+                  Phase(*self._ascendancy_title(), ascending, now, start_tree)]
         chunks = self._chunks(respec)
         for chunk in chunks:
             number = f" ({len(phases) - 1} de {len(chunks)})" if len(chunks) > 1 else ""
@@ -123,7 +124,7 @@ class _Planner:
         phases += growth
         last = phases[-1]
         phases.append(Phase("Últimos ajustes", "", unused, last.level, last.passives))
-        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree)
+        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning)
 
     # Pasivas
 
@@ -176,32 +177,63 @@ class _Planner:
     def _cost(self, nodes):
         return sum("f" not in self.tree.nodes[n].flags for n in nodes)
 
+    def _check_class(self, target_ascendancy):
+        """La clase no se puede cambiar en el juego: si no coincide, se avisa y la ascendencia queda fuera."""
+        if not self.wanted_ascendancy and target_ascendancy:
+            owner = self.tree.nodes[min(target_ascendancy)].ascendancy
+            self.wanted_ascendancy = owner if owner in self.tree.ascendancies else ""
+        mine = self.me.class_name
+        self.same_class = True
+        if mine not in self.tree.starts:
+            self.warning = "No se reconoce la clase de tu personaje: el plan no incluye las pasivas ni la ascendencia."
+            self.same_class = False
+        elif not self.wanted_ascendancy:
+            self.warning = f"La build no indica su clase. Comprueba que sea para {mine} antes de seguir el plan."
+        elif (wanted := self.tree.ascendancies[self.wanted_ascendancy][1]) != mine:
+            self.warning = (f"Esta build es para {wanted} y tu personaje es {mine}. La clase no se puede cambiar: "
+                            "el plan solo se acerca a su árbol, sin la ascendencia. Para seguirla entera necesitas otro personaje.")
+            self.same_class = False
+
+    def _ascendancy_title(self):
+        name, new = (self.tree.ascendancies.get(i, ("", ""))[0] for i in (self.ascendancy, self.wanted_ascendancy))
+        if not new or self.ascendancy == self.wanted_ascendancy:
+            return "Ascendencia", ""
+        return ("Cambia de ascendencia", f"De {name} a {new}.") if name else ("Elige tu ascendencia", f"La de la build es {new}.")
+
     def _ascendancy_steps(self, current, target):
-        if not target or not self.same_class:
-            if self.wanted_ascendancy and self.same_class and self.wanted_ascendancy != self.ascendancy:
-                name = self.tree.ascendancies[self.wanted_ascendancy][0]
-                return [Step(f"ascend:{self.wanted_ascendancy}", f"Elige la ascendencia {name}", "Es la de la build.")]
+        new = self.wanted_ascendancy
+        if not self.same_class or not new:
             return []
-        self.progress.append(("Ascendencia", self._cost(current & target), self._cost(target)))
-        steps = []
-        owner = self.tree.nodes[min(target)].ascendancy
-        if owner != self.ascendancy:
-            name = self.tree.ascendancies.get(owner, (owner, ""))[0]
-            detail = "Hay que devolver antes todos los puntos de la actual y repetir la elección en una prueba." if self.ascendancy else ""
-            steps.append(Step(f"ascend:{owner}", f"Elige la ascendencia {name}", detail))
-        elif surplus := sorted(current - target):
+        name = self.tree.ascendancies[new][0]
+        target = {n for n in target if self.tree.nodes[n].ascendancy == new}
+        if target:
+            self.progress.append(("Ascendencia", self._cost(current & target), self._cost(target)))
+        steps, points = [], self._cost(current)
+        if new != self.ascendancy:
+            if self.ascendancy:
+                steps += [
+                    Step(f"trial:{new}", "Supera una prueba de ascendencia",
+                         "Mejor una de la misma categoría que la última que te dio puntos: con una inferior puede no salir la opción de cambiar."),
+                    Step(f"ascend-clear:{sorted(current)}", f"Devuelve {_count(points, 'punto', 'puntos')} de {self.me.ascendancy}",
+                         "Todos, y cuesta oro. Hazlo al terminar la prueba, con el personaje que hay junto al altar, "
+                         "para no superarla sin tus bonificaciones.", [self._line(n) for n in sorted(current)]),
+                    Step(f"ascend:{new}", f"Elige {name} en el altar", "Con ningún punto asignado aparece «Change». Conservas los puntos ganados.")]
+                if not current:
+                    del steps[1]
+            else:
+                steps += [Step(f"trial:{new}", "Supera tu primera prueba de ascendencia"), Step(f"ascend:{new}", f"Elige {name} en el altar")]
+        elif surplus := sorted(current - target) if target else []:
             steps.append(Step(f"ascend-out:{surplus}", f"Devuelve {_count(self._cost(surplus), 'punto', 'puntos')} de ascendencia", "",
                               [self._line(n) for n in surplus]))
         if missing := target - current:
             # Desde el inicio hacia fuera, que es como se pueden asignar.
-            queue = [self.tree.starts.get(owner)]
+            queue = [self.tree.starts[new]]
             for node in queue:
-                queue += [n for n in sorted(self.tree.nodes[node].near) if n in target and n not in queue] if node else []
-            ordered = [n for n in (*queue, *sorted(target)) if n in missing]
-            ordered = list(dict.fromkeys(ordered))
-            points = self._cost(target) - self._cost(current)
-            detail = f"Te faltan {points} de esos puntos: se consiguen en las pruebas de ascendencia." if points > 0 else ""
-            steps.append(Step(f"ascend-in:{ordered}", f"Asigna {_count(self._cost(ordered), 'punto', 'puntos')} de ascendencia", detail,
+                queue += [n for n in sorted(self.tree.nodes[node].near) if n in target and n not in queue]
+            ordered = list(dict.fromkeys(n for n in (*queue, *sorted(target)) if n in missing))
+            lacking = self._cost(target) - points
+            detail = f"Aún te {'falta' if lacking == 1 else 'faltan'} {lacking}: se consiguen en más pruebas." if lacking > 0 else ""
+            steps.append(Step(f"ascend-in:{ordered}", f"Asigna {_count(self._cost(ordered), 'punto', 'puntos')} de {name}", detail,
                               [self._line(n) for n in ordered]))
         return steps
 
@@ -209,18 +241,16 @@ class _Planner:
         """(pasos por el árbol, árbol de partida)"""
         start = self.tree.starts.get(self.me.class_name)
         if start is None or not target:
-            if start is None:
-                self.notes.append("No se reconoce la clase del personaje: el plan no incluye las pasivas.")
             return [], current
         now = self.me.level
         order = {n: level if level > now else 0 for n, level in self.starts.items()}
         extra = sum(self.tree.nodes[n].points for n in unlocked)
-        route = plan_route(self.tree, start, now, current, target, order, unlocked, extra)
+        route = plan_route(self.tree, start, now, current, target, order, unlocked, extra, self.quests)
         self.progress.insert(0, ("Pasivas", sum(current.get(n) == s for n, s in target.items()), len(target)))
-        free = points_at(now) + extra - used_points(current)
+        free = points_at(now, self.quests) + extra - used_points(current)
         if free > 0 and current:
-            self.notes.append(f"El plan cuenta con {_count(free, 'punto', 'puntos')} de pasivas sin gastar, que deberías tener a nivel {now} "
-                              "si has completado las misiones que los dan.")
+            self.notes.append(f"El plan cuenta con {_count(free, 'punto', 'puntos')} de pasivas sin gastar" + (
+                f", que deberías tener a nivel {now} con las misiones hechas. Si no, cámbialo en «Opciones»." if self.quests is None else "."))
         if route.links:
             self.notes.append(f"Se añaden {_count(len(route.links), 'pasiva', 'pasivas')} de enlace que la build no incluye.")
         if route.left:

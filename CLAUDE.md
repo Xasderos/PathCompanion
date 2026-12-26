@@ -33,6 +33,11 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
+## Pendiente
+
+- Metagemas y tercer conjunto de armas en el plan y en los `.build` de fase: esperar a que GGG los admita en el formato.
+- Daño y defensas en el plan: el usuario lo retomará más adelante. No añadirlo sin que lo pida.
+
 ## Comandos
 
 - `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú

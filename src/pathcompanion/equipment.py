@@ -132,6 +132,18 @@ def save_check(db, character, build, step, done):
                "DELETE FROM plan_check WHERE character_id = ? AND build = ? AND step = ?", (character, build, step))
 
 
+def load_quest_points(db, character):
+    """Puntos de misiones indicados por el usuario, o None para suponer todas hechas."""
+    row = db.execute("SELECT quest_points FROM plan_option WHERE character_id = ?", (character,)).fetchone()
+    return row[0] if row else None
+
+
+def save_quest_points(db, character, points):
+    db.execute("DELETE FROM plan_option WHERE character_id = ?", (character,))
+    if points is not None:
+        db.execute("INSERT INTO plan_option VALUES (?, ?)", (character, points))
+
+
 def list_characters(db):
     """[(id, nombre, clase, nivel, activo, archivo enlazado o None)]"""
     return db.execute("""SELECT c.id, c.name, coalesce(nullif(c.ascendancy, ''), c.class, ''), c.level, c.active, l.path

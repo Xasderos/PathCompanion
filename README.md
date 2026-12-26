@@ -95,19 +95,23 @@ Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/It
 «Planificar», junto a cada build, compara con ella tu personaje activo y ordena por fases lo que falta:
 
 1. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
-2. **Ascendencia**, si no coincide o quedan puntos.
+2. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
 3. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
 4. **Resto del equipo**, con los modificadores que pide la build y los que ya tiene tu pieza.
 5. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
 
-El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos. «Guardar .build» crea una build con el objetivo de una fase, para verla en el planificador del juego. En «Ajustes» eliges cuántas pasivas tiene cada fase.
+El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos. «Guardar .build» crea una build con el objetivo de una fase, para verla en el planificador del juego. 
+En «Opciones», dentro del plan:
+
+- **Misiones hechas** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.
+- **Pasivas por fase**, también en «Ajustes».
 
 Límites:
 
-- La clase no se puede cambiar: si la build es de otra, el plan se acerca a su árbol, pero sin su ascendencia.
+- La clase no se puede cambiar: si la build es de otra, un aviso lo indica y el plan solo se acerca a su árbol, sin la ascendencia.
+- Los pasos para cambiar de ascendencia proceden de guías de la comunidad, no de GGG.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni defensas, ni sabe qué piezas son mejores.
-- Los niveles son estimados: suponen completadas las misiones que dan puntos de pasivas.
-- El formato `.build` no incluye metagemas ni el tercer conjunto de armas. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
+- El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 
 Los datos del árbol son la exportación oficial de GGG, y los de las gemas, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
 

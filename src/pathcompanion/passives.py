@@ -5,6 +5,7 @@ from pathcompanion.db import ROOT
 
 MAX_LEVEL = 100
 QUEST_POINTS = ((65, 24), (61, 20), (54, 16), (46, 12), (33, 8), (16, 4))  # puntos de misiones a cada nivel, según PoB
+MAX_QUEST_POINTS = QUEST_POINTS[0][1]
 _loaded = {}
 
 
@@ -96,8 +97,11 @@ def is_support(gem_id):
     return gem.kind == "s" if gem else "/SupportGem" in gem_id
 
 
-def points_at(level):
-    return level - 1 + next((points for start, points in QUEST_POINTS if level >= start), 0)
+def points_at(level, quests=None):
+    """Puntos de pasivas a un nivel. «quests» son los conseguidos en misiones; None, todos los que corresponden al nivel."""
+    if quests is None:
+        quests = next((points for start, points in QUEST_POINTS if level >= start), 0)
+    return level - 1 + quests
 
 
 def used_points(taken):
@@ -195,7 +199,7 @@ def link_target(tree, start, target, current):
     return links
 
 
-def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), extra=0):
+def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), extra=0, quests=None):
     """Pasos para llegar de «current» a «target» sin dejar nunca pasivas desconectadas.
 
     Primero se reasignan los puntos que ya hay; cuando no bastan, se espera al nivel que da los siguientes.
@@ -206,7 +210,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
     taken = dict(current)
     # Puede haber pasivas sin conexión por efectos especiales: esas no obligan a mantener ningún camino.
     loose = set(taken) - set(connected(tree, start, taken))
-    extra += max(0, used_points(taken) - points_at(level) - extra)  # nunca menos puntos que los ya usados
+    extra += max(0, used_points(taken) - points_at(level, quests) - extra)  # nunca menos puntos que los ya usados
     returned, moves, removed, last = set(), [], {}, None
 
     def take_out(node):
@@ -275,7 +279,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
                 break
             take_out(node)
             continue
-        if used_points({**taken, **{n: goal[n] for n in path}}) > points_at(level) + extra:
+        if used_points({**taken, **{n: goal[n] for n in path}}) > points_at(level, quests) + extra:
             node = pick_removal()
             if node is not None:
                 take_out(node)

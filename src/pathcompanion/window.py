@@ -400,12 +400,13 @@ class MainWindow(Adw.ApplicationWindow):
 
             def read(db):
                 sync.refresh(db, character)
-                return *equipment.load_character(db, character), load_settings(db)["phase_points"], equipment.load_checks(db, character, path.name)
+                return *equipment.load_character(db, character), load_settings(db)["phase_points"], equipment.load_quest_points(db, character), equipment.load_checks(
+                    db, character, path.name)
 
-            name, build, size, checks = self._database(read)
-            source = (name, build, size, data)
+            name, build, size, quests, checks = self._database(read)
+            source = (name, build, size, quests, data)
             if state.get("source") != source:
-                plan = make_plan(build, data, size)
+                plan = make_plan(build, data, size, quests)
                 # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
                 pending = {step.key for phase in plan.phases for step in phase.steps}
                 for step in checks - pending:
@@ -419,11 +420,21 @@ class MainWindow(Adw.ApplicationWindow):
         def export(number):
             return self._builds_page.add_data(phase_build(state["plan"], number, state["data"]))
 
+        def save(quests, size):
+            def store(db):
+                equipment.save_quest_points(db, character, quests)
+                save_setting(db, "phase_points", size)
+
+            self._database(store)
+            self._phase_row.set_value(size)  # la misma opción está en «Ajustes»
+
         def closed(_):
             self._plan = None
 
+        options = self._database(lambda db: (equipment.load_quest_points(db, character), load_settings(db)["phase_points"], LIMITS["phase_points"]))
+
         try:
-            self._plan = PlanDialog(self._builds_page.load(path)["name"], load, check, export)
+            self._plan = PlanDialog(self._builds_page.load(path)["name"], load, check, export, options, save)
         except BuildError as error:
             self.toast(str(error))
             return
@@ -488,6 +499,7 @@ class MainWindow(Adw.ApplicationWindow):
         theme = switch("system_theme", "Usar el tema del sistema",
                        "El panel y la ventana siguen los colores del escritorio. Si no, usan los propios, inspirados en Path of Exile.")
         theme.connect("notify::active", lambda *_: self.get_application().reload_theme())
+        self._phase_row = number("phase_points", "Pasivas por fase del plan", "Con menos, el plan tiene más fases y cada una es más corta.")
         page = Adw.PreferencesPage()
         for title, description, rows in (
             ("Apariencia", "", (theme,)),
@@ -503,8 +515,7 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
             ("Builds", "Carpeta de la que el juego lee los archivos .build. Déjala vacía para usar la predeterminada. Si no existe, se crea.",
-             (self._build_folder_row(),
-              number("phase_points", "Pasivas por fase del plan", "Con menos, el plan tiene más fases y cada una es más corta."))),
+             (self._build_folder_row(), self._phase_row)),
             ("Precios", "Las divisas y similares se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
             ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
                 number("mark_best", "Modificadores marcados de entrada", "Empieza por los mejores. Con muchos a la vez apenas hay resultados."),
