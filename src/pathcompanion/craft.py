@@ -7,7 +7,7 @@ Elige la forma que gasta materiales más fáciles de conseguir jugando; si recib
 import re
 from dataclasses import dataclass, field
 
-from pathcompanion.affixes import load_craft, load_data, load_pool, template, values
+from pathcompanion.affixes import group_lines, load_craft, load_data, load_pool, template, values
 from pathcompanion.equipment import ONE_HAND, TWO_HAND
 
 SIDES = ("prefix", "suffix")
@@ -312,8 +312,9 @@ def craft(item_class, base, lines, exact=True, prices=None):
     if base not in load_craft()["bases"].get(item_class, {}):
         return None
     goals, extra, seen = {side: [] for side in SIDES}, [], set()
-    for line in lines:
-        goal = _find_goal(item_class, base, line)
+    for rows, side, tiers, need in group_lines(item_class, base, lines):
+        line = " / ".join(rows)
+        goal = _Goal(line, side, None, tiers, need, level=tiers[need].level) if side else _find_goal(item_class, base, line)
         if not goal or template(line) in seen:
             continue
         seen.add(template(line))

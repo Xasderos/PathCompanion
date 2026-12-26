@@ -48,6 +48,12 @@ class CraftTest(unittest.TestCase):
         self.assertNotIn("Greater Orb", text)
         self.assertIn("Gnawed Collarbone", text)
 
+    def test_a_hybrid_takes_one_place(self):
+        lines = ["24% increased Armour", "+22 to maximum Life", "+100 to maximum Life", "90% increased Armour"]
+        recipe = craft("Body Armours", "Rusted Cuirass", lines)
+        self.assertNotIn("Not included", titles(recipe))
+        self.assertIn("24% increased Armour / +22 to maximum Life", " ".join(detail for _, detail in recipe.steps))
+
     def test_nothing_to_craft(self):
         self.assertIsNone(craft(*RING, ["Nonsense"]))
         self.assertIsNone(craft("Rings", "Unknown Ring", ["+25 to maximum Life"]))

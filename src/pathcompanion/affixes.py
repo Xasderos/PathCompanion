@@ -17,6 +17,7 @@ class Tier:
     level: int
     lines: list[str]
     weight: float | None = None
+    group: str = ""  # en un objeto solo cabe un modificador de cada grupo; vacío si en su base no lo comparte ninguno
 
 
 @dataclass
@@ -90,9 +91,44 @@ def load_pool(index):
 
     def tier(name, weight):
         affix, level, text = data["mods"][name]
-        return Tier(affix, level, text.split("\n"), weight)
+        return Tier(affix, level, text.split("\n"), weight, data["exclusive"].get(name, ""))
 
     return Pool(**{kind: [[tier(*t) for t in ladder] for ladder in ladders] for kind, ladders in data["pools"][index].items()})
+
+
+def _fits(wanted, line):
+    """Si los valores de una línea pueden salir en la de un tier."""
+    ranges, mine = values(wanted), values(line)
+    return len(ranges) == len(mine) and all(low <= m[1] <= high for (_, low, high), m in zip(ranges, mine))
+
+
+def group_lines(item_class, base, lines, loose=False):
+    """Reúne las líneas que forman un modificador híbrido: [(líneas, lado, tiers, posición del tier)], y las demás de una en una con lado "".
+
+    Las de un híbrido salen seguidas y en su orden. Si alguna no puede salir sola en esa base, o con «loose», también vale que estén separadas.
+    """
+    index = load_data()["bases"].get(item_class, {}).get(base)
+    pool = load_pool(index) if index is not None else Pool()
+    every = [(side, tiers) for side in ("prefix", "suffix") for tiers in getattr(pool, side)]
+    single = {template(tiers[0].lines[0]) for _, tiers in every if len(tiers[0].lines) == 1}
+    forms = [template(line) for line in lines]
+    found, used = {}, set()
+    for side, tiers in sorted((e for e in every if len(e[1][0].lines) > 1), key=lambda e: -len(e[1][0].lines)):
+        wanted = [template(line) for line in tiers[0].lines]
+        free = [i for i in range(len(lines)) if i not in used]
+        runs = [free[k:k + len(wanted)] for k in range(len(free)) if [forms[i] for i in free[k:k + len(wanted)]] == wanted]
+        runs = [run for run in runs if run[-1] - run[0] == len(run) - 1]
+        apart = loose or not all(form in single for form in wanted)
+        for number in reversed(range(len(tiers))):
+            rows = tiers[number].lines
+            places = next((run for run in runs if all(_fits(row, lines[i]) for row, i in zip(rows, run))), None)
+            if not places and apart:
+                places = [next((i for i in free if forms[i] == want and _fits(row, lines[i])), None) for want, row in zip(wanted, rows)]
+            if places and None not in places:
+                found[min(places)] = [lines[i] for i in places], side, tiers, number
+                used |= set(places)
+                break
+    return [found[i] if i in found else ([line], "", [], 0) for i, line in enumerate(lines) if i in found or i not in used]
 
 
 def find_ladder(modifier, pool, item_level=None):
