@@ -39,6 +39,10 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (aprobado por el usuario
 - Metagemas y tercer conjunto de armas en el plan y en el `.build` del plan: esperar a que GGG los admita en el formato.
 - Daño y defensas en los pasos del plan (salvo las resistencias elementales, que sí pidió; al valorar un objeto, también pidió comparar por habilidad): el usuario lo retomará más adelante. No añadirlo sin que lo pida.
 
+## Documentación
+
+`README.md` es la portada pública: funciones, instalación y primeros pasos. El detalle de cada función va en `docs/GUIA.md`. Todo material ajeno nuevo se añade a `THIRD-PARTY.md`; el código es GPL-3.0-or-later.
+
 ## Comandos
 
 - `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú
