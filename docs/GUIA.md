@@ -122,6 +122,8 @@ Sirve para seguir la build de una guía o de otra persona. Para añadir tu propi
 4. Repasa las [etapas](#etapas-para-subir-de-nivel), si las hay.
 5. Pulsa «Import».
 
+Lo que dan las runas aparece con «(rune)», como en el juego: cuenta al comparar, pero no se pide en trade ni en la receta, porque se ponen después. En las builds importadas antes de que existiera esta marca las runas se siguen tratando como modificadores: vuelve a importarlas.
+
 Se crea el `.build` de la build y se abre su plan, calculado desde tu personaje activo. Además, según lo que marques:
 
 - **Include the author's notes** pone las notas generales en la descripción. Solo aparece si las hay. Las de cada pasiva y gema van siempre en su elemento, y las de cada hueco, en la descripción.

@@ -9,10 +9,9 @@ from pathcompanion.affixes import group_lines, load_data, load_pool, template, v
 from pathcompanion.builds import plain_text
 from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND
 from pathcompanion.gems import MAX_SOCKETS
-from pathcompanion.item import plain_line
 from pathcompanion.passives import MAX_LEVEL, Budget, connected, find_gear, load_rows, load_tree, path_to
 from pathcompanion.plan import SLOTS, unnumbered, wanted_entries
-from pathcompanion.upgrades import find_base, item_lines, slot_base
+from pathcompanion.upgrades import find_base, marked_lines, slot_base
 
 SIDES = ("prefix", "suffix")
 ASCENDANCY_POINTS = 8
@@ -294,7 +293,7 @@ class GoalGear:
         else:
             piece.title, piece.unique = item.name, ""
             piece.item_class, piece.base = place
-            piece._sort([plain_line(line) for line in item_lines(item)])
+            piece._sort(marked_lines(item))
         piece.store()
 
     def remove(self, slot):

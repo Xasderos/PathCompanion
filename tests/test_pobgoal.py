@@ -4,11 +4,11 @@ from pathlib import Path
 
 from pathcompanion.builds import parse, _dump
 from pathcompanion.gems import read_metas
-from pathcompanion.goalmodel import GoalGear, GoalTree
+from pathcompanion.goalmodel import GoalGear, GoalTree, read_piece
 from pathcompanion.passives import load_tree
 from pathcompanion.plan import make_plan, plan_build
 from pathcompanion.pob import Build, Export, PobError, parse_build, parse_pob_item, read_text
-from pathcompanion.pobgoal import Stage, _merge, goal_data, suggest_stages
+from pathcompanion.pobgoal import Stage, _gear, _merge, goal_data, suggest_stages
 from test_equipment import encode
 from test_gems import COMET, CRIT, HOURGLASS, SPARK, UNLEASH
 from test_plan import grow
@@ -141,6 +141,19 @@ class GoalDataTest(unittest.TestCase):
         self.assertEqual((gear["Helmet"].unique, gear["Helmet"].base), ("Goldrim", "Felt Cap"))
         self.assertEqual((gear["Flask 1"].item_class, gear["Flask 1"].base), ("Life Flasks", "Transcendent Life Flask"))
         self.assertIn("Jewel: Odd Eye, Ruby: +5 to Strength", self.data["description"])
+
+    def test_runes_are_not_part_of_the_piece(self):
+        raw = ("Rarity: RARE\nOld Grasp\nPlate Gauntlets\nSockets: S\nRune: Test Rune\nImplicits: 1\n{enchant}{rune}+12 to Strength\n"
+               "+80 to maximum Life\n+20 to Strength")
+        entries, _ = _gear(Build("Warrior", "", 60, {"Gloves": raw}, {}, [], {}))
+        self.assertTrue(entries[0]["additional_text"].endswith("+20 to Strength\n+12 to Strength (rune)"))
+        piece = read_piece("Gloves", entries[0])
+        self.assertEqual((len(piece.affixes), piece.others), (2, ["+12 to Strength (rune)"]))
+        plan = make_plan(Build("Warrior", "", 60, {}, {}, [], {}), {"name": "x", "passives": [], "skills": [], "inventory_slots": entries}, crafting=True)
+        step = next(s for p in plan.phases for s in p.steps if s.key.startswith("gear:"))
+        self.assertEqual([m.lines for m in step.search.modifiers], [["+80 to maximum Life"], ["+20 to Strength"]])
+        self.assertNotIn("12 to Strength", str(step.craft))
+        self.assertIn("+32 to Strength", plan.targets["Gloves"].wants)  # para comparar cuenta todo
 
     def test_the_plan_comes_out_of_it(self):
         me = Build("Ranger", "Deadeye", 60, {}, dict.fromkeys(FULL[:20], 0), [])

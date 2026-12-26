@@ -14,7 +14,7 @@ from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, find_gem, is_support, load_tree, points_at
 from pathcompanion.plan import SLOTS, gem_name
 from pathcompanion.pob import Build, PobError, parse_pob_item
-from pathcompanion.upgrades import find_base, item_lines
+from pathcompanion.upgrades import find_base, marked_lines
 
 _PLACES = {}  # hueco -> (inventory_id, slot_x)
 for _place, _slot in SLOTS.items():
@@ -236,7 +236,7 @@ def _gear(build):
             continue
         # Primero los afijos: el editor y las recetas llenan con ellos los prefijos y sufijos, y un implícito puede parecer uno.
         item.modifiers.sort(key=lambda m: bool(m.kind))
-        lines = list(map(_braceless, item_lines(item)))
+        lines = list(map(_braceless, marked_lines(item)))
         if slot not in _PLACES:
             if "Jewel" in slot:
                 jewels.append(f"Jewel: {', '.join(filter(None, (item.name, item.base)))}: {'; '.join(lines)}")

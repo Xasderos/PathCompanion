@@ -15,6 +15,7 @@ from pathcompanion.passives import all_gems, find_gear, find_gem, gear_level
 from pathcompanion.pictures import paint
 from pathcompanion.plan import gem_name
 from pathcompanion.treeview import TreeCanvas, ascendancy_name
+from pathcompanion.upgrades import without_mark
 
 ATTRIBUTES = ("Str", "Dex", "Int")
 SIDE_TITLES = {"prefix": "Prefixes", "suffix": "Suffixes"}
@@ -394,7 +395,8 @@ class GoalEditor(Adw.Dialog):
     @staticmethod
     def _stray(piece):
         """Líneas que parecen afijos, pero no salen en esa base."""
-        return [] if piece.unique or not piece.base else [o for o in piece.others if o.startswith(("+", "-")) or "% " in o or o.startswith("Adds ")]
+        return [] if piece.unique or not piece.base else [
+            o for o in piece.others if without_mark(o) == o and (o.startswith(("+", "-")) or "% " in o or o.startswith("Adds "))]
 
     def _tip(self, slot):
         piece = self._gear.pieces.get(slot)

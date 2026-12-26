@@ -10,7 +10,7 @@ from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
     CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
-    penalty, sample_unique, search_for, settle, slot_base, stand_in)
+    penalty, sample_unique, search_for, settle, slot_base, stand_in, without_mark)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
 TRIAL_LEVELS = (22, 45, 65, 75)
@@ -84,7 +84,9 @@ class _GearGoal:
     title: str
     unique: str
     rows: list[str]
+    asked: list[str]  # con las líneas de las runas señaladas
     wants: list[str]
+    own: list[str]  # sin lo que dan las runas, que se ponen después
     stated: tuple | None  # (clase, base) si la build la dice
     base: tuple | None  # la misma o, si no, la de lo que se lleva
     owned: bool
@@ -869,15 +871,16 @@ class _Planner:
             # Path of Building pone el nombre de la pieza en las primeras líneas.
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
             known = find_gear(unique) if unique else None
-            wants = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
+            asked = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
+            wants, own = list(map(without_mark, asked)), [row for row in asked if without_mark(row) == row]
             stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
             base = stated or slot_base(slot, current)
             level, item_level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2]))), 0
             if base and not unique and not slot.startswith(("Flask", "Charm")):
-                item_level = max((needed_tier(*base, row) for row in wants), default=0)
+                item_level = max((needed_tier(*base, row) for row in own), default=0)
                 level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
             title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
-            found.append(_GearGoal(item, slot, title, unique, rows, wants, stated, base, bool(unique.casefold() in names if unique else titled),
+            found.append(_GearGoal(item, slot, title, unique, rows, asked, wants, own, stated, base, bool(unique.casefold() in names if unique else titled),
                                    place[0].startswith(("Weapon", "Offhand")), level, item_level))
         return found
 
@@ -889,7 +892,7 @@ class _Planner:
         """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
         steps, owned = [], self._owned()
         for goal in self.wanted_gear:
-            item, slot, unique, rows, wants, stated, base = goal.item, goal.slot, goal.unique, goal.rows, goal.wants, goal.stated, goal.base
+            item, slot, unique, rows, wants, own, stated, base = goal.item, goal.slot, goal.unique, goal.rows, goal.wants, goal.own, goal.stated, goal.base
             level, item_level, entry, current = goal.level, goal.item_level, item.entry, self.me.equipment.get(slot)
             current_target = slot not in self.targets
             self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), goal.owned))
@@ -898,21 +901,21 @@ class _Planner:
             wearing = f"Wearing {current.name}" if current else "Empty slot"
             search, recipe = None, None
             if unique and base:
-                search = sample_unique(unique, *base, wants)
+                search = sample_unique(unique, *base, own)
             elif base and not slot.startswith(("Flask", "Charm")):
-                usable = [settle(row) for row in wants if needed_tier(*base, row)]
+                usable = [settle(row) for row in own if needed_tier(*base, row)]
                 search = search_for(*base, add_up(usable)) if usable else None
-                recipe = self._craft(*base, [settle(row) for row in wants], bool(stated))
+                recipe = self._craft(*base, [settle(row) for row in own], bool(stated))
             step = Step(self._gear_key(goal), goal.title, " · ".join(filter(None, (
                 wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
-                self._lost_resistances(wants, current, level) + self._compare(wants, current), entry, search=search, craft=recipe)
+                self._lost_resistances(wants, current, level) + self._compare(goal.asked, current), entry, search=search, craft=recipe)
             effort = max(level, item_level)
             change = slot, *(base or ("", "")), wants, item.end
             steps.append((effort, level, step, goal.weapon, change))
             # Si la build ya lleva otra pieza antes en ese hueco, la intermedia es esa.
             if self.stand_ins and current_target and base and not slot.startswith(("Flask", "Charm")) and (unique or max(level, item_level) > self.me.level) \
                     and (easier := stand_in(
-                        *base, wants, current, self.me.level, lambda *new: self.outfit.harm(slot, wear(slot, *new)))):
+                        *base, own, current, self.me.level, lambda *new: self.outfit.harm(slot, wear(slot, *new)))):
                 steps.append((0, self.me.level, Step(
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
                     easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
@@ -942,7 +945,7 @@ class _Planner:
         mine = {}  # un híbrido y uno simple pueden dar lo mismo en dos líneas
         for line in (line for m in current.modifiers for line in m.lines) if current else ():
             mine.setdefault(template(line), []).append(line)
-        return [(row, f"Now: {' and '.join(mine[template(row)])}" if template(row) in mine else "") for row in rows]
+        return [(row, f"Now: {' and '.join(mine[form])}" if (form := template(without_mark(row))) in mine else "") for row in rows]
 
 
 def _listed_text(words):

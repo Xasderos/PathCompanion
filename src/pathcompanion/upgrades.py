@@ -64,6 +64,19 @@ def item_lines(item):
     return [line for m in item.modifiers for line in m.lines] if item else []
 
 
+# Como lo escribe el juego. Distingue en el texto de una build lo que dan las runas, que no viene con la pieza al comprarla ni al fabricarla.
+_RUNE_MARK = " (rune)"
+
+
+def marked_lines(item):
+    """Las líneas de un objeto, con las de sus runas señaladas."""
+    return [line + _RUNE_MARK * ("rune" in m.kind.lower()) for m in item.modifiers for line in map(plain_line, m.lines)]
+
+
+def without_mark(line):
+    return line.removesuffix(_RUNE_MARK)
+
+
 @dataclass
 class Resistances:
     values: dict[str, float]  # con la penalización ya restada

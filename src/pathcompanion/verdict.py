@@ -82,10 +82,22 @@ def judge(item, me, plan, goal, quests=None):
     return sorted(found, key=lambda v: (v.blocked, v.later, _ORDER.index(v.kind), -v.gain))
 
 
+def _runes(item):
+    """{forma: valores} de lo que dan sus runas, sumando las iguales. Sin «Bonded», que no se cuenta en nada."""
+    total = {}
+    for line in (settle(line) for m in item.modifiers if "rune" in m.kind.lower() for line in m.lines if not line.startswith("Bonded")):
+        numbers, form = [v[1] for v in values(line)], template(line)
+        total[form] = [a + b for a, b in zip(total.get(form, [0] * len(numbers)), numbers)]
+    return total
+
+
 def _same_piece(item, current):
+    """Si es la que ya lleva, con las mismas runas. De una rara no se compara lo demás: PoB no aplica los catalizadores."""
     if not current or (item.name, item.base) != (current.name, current.base) or item.rarity not in ("Rare", "Unique"):
         return False
-    return item.rarity == "Rare" or sorted(map(settle, item_lines(item))) == sorted(map(settle, item_lines(current)))
+    if item.rarity == "Rare":
+        return _runes(item) == _runes(current)
+    return sorted(map(settle, item_lines(item))) == sorted(map(settle, item_lines(current)))
 
 
 def _judge(item, slot, me, plan, goal, quests):
@@ -118,7 +130,7 @@ def _judge(item, slot, me, plan, goal, quests):
     unique = target and target.unique.casefold()
     if unique and item.name.casefold() == unique and (not current or current.name.casefold() != unique):
         found.kind, found.title = "better", "The piece your build uses"
-    elif target and target.owned and not (unique and item.name.casefold() == unique):
+    elif target and target.owned and not (unique and item.name.casefold() == unique) and (item.name, item.base) != (current.name, current.base):
         found.kind, found.title = "worse", "You already wear the piece your build uses"
     else:
         found.kind, found.title = _decide(parts, current, resistance_lines or found.skills or target and target.wants)

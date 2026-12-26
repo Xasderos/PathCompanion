@@ -51,6 +51,22 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(self.judge(other, {"Helmet": goldrim}, [slot])[0].title, "You already wear the piece your build uses")
         self.assertEqual(self.judge(goldrim, {"Helmet": goldrim}, [slot])[0].title, "You are already wearing it")
 
+    def test_other_runes_on_the_same_piece_count(self):
+        def gloves(*runes):
+            item = rare("Gloves", "Plate Gauntlets", "+80 to maximum Life")
+            item.modifiers = [Modifier("rune", lines=[line]) for line in runes] + item.modifiers
+            return item
+
+        slot = {"inventory_id": "Gloves1", "additional_text": "Old Plate Gauntlets\nPlate Gauntlets\n+80 to maximum Life"}
+        fire = gloves("+14% to Fire Resistance")
+        for slots in ([], [slot]):  # también si es la pieza de la build
+            found = self.judge(fire, {"Gloves": gloves()}, slots)[0]
+            self.assertEqual((found.kind, found.title), ("better", "Upgrade for your plan"))
+        self.assertEqual(self.judge(gloves(), {"Gloves": fire})[0].kind, "worse")
+        # Dos runas iguales pueden venir juntas o separadas, y «Bonded» no se cuenta.
+        pair = gloves("+7% to Fire Resistance", "+7% to Fire Resistance", "Bonded: +20 to maximum Life")
+        self.assertEqual(self.judge(pair, {"Gloves": fire})[0].title, "You are already wearing it")
+
     def test_says_when_it_cannot_be_worn(self):
         sword = rare("Two Hand Swords", "Claymore", requires="Level 80, 59 Str")
         found = self.judge(sword, {})[0]
