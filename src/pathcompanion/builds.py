@@ -135,9 +135,14 @@ def entry_title(entry):
     return name or "Sin identificador"
 
 
+def plain_text(entry):
+    """Notas de un elemento sin el formato del juego."""
+    return _MARKUP.sub("", field_text(entry, "additional_text")).strip()
+
+
 def entry_summary(entry):
     levels = field_text(entry, "level_interval")
-    text = _MARKUP.sub("", field_text(entry, "additional_text")).strip().partition("\n")[0]
+    text = plain_text(entry).partition("\n")[0]
     supports = len(entry.get("support_skills", []))
     return " · ".join(filter(None, (field_text(entry, "unique_name"), levels and f"Nivel {levels}",
                                     supports and f"{supports} de asistencia", text[:100])))
@@ -224,6 +229,12 @@ class Library:
         data = {"name": name.strip(), "passives": [], "skills": [], "inventory_slots": []}
         check(data)
         return self._create(self._target(data["name"]), _dump(data))
+
+    def add_data(self, data):
+        """Crea un archivo con ese contenido, sin sustituir ninguno."""
+        check(data)
+        stem = file_stem(data["name"])
+        return self._create(self._free(lambda n: stem if n == 1 else f"{stem} ({n})"), _dump(data))
 
     def duplicate(self, path):
         data = self.load(path).data

@@ -1,6 +1,6 @@
 """Equipo del personaje activo y comparación con un objeto inspeccionado."""
 from pathcompanion.item import parse_item
-from pathcompanion.pob import parse_pob_item
+from pathcompanion.pob import Build, Skill, parse_pob_item
 
 ONE_HAND = {"Claws", "Daggers", "Flails", "One Hand Axes", "One Hand Maces", "One Hand Swords", "Sceptres", "Spears", "Wands"}
 TWO_HAND = {"Bows", "Crossbows", "Quarterstaves", "Staves", "Talismans", "Two Hand Axes", "Two Hand Maces", "Two Hand Swords"}
@@ -90,6 +90,12 @@ def import_build(db, name, build):
             if raw:
                 db.execute("""INSERT INTO equipped_item (character_id, slot, format, raw_text, pob_text)
                               VALUES (?, ?, 'pob', ?, ?)""", (character, slot, raw, raw))
+        db.execute("DELETE FROM character_passive WHERE character_id = ?", (character,))
+        db.executemany("INSERT INTO character_passive VALUES (?, ?, ?)", [(character, *p) for p in build.passives.items()])
+        db.execute("DELETE FROM character_gem WHERE character_id = ?", (character,))
+        db.executemany("INSERT INTO character_gem VALUES (?, ?, ?, ?)", [
+            (character, number, position, gem) for number, skill in enumerate(build.skills)
+            for position, gem in enumerate((skill.gem, *skill.supports))])
         db.execute("COMMIT")
     except BaseException:
         if db.in_transaction:
@@ -101,6 +107,29 @@ def import_build(db, name, build):
 def active_character(db):
     row = db.execute("SELECT id FROM character WHERE game_id = 'poe2' AND active = 1").fetchone()
     return row[0] if row else None
+
+
+def load_character(db, character):
+    """(nombre, Build) con lo que se sabe del personaje. El equipo ya está interpretado."""
+    name, class_name, ascendancy, level = db.execute(
+        "SELECT name, coalesce(class, ''), coalesce(ascendancy, ''), level FROM character WHERE id = ?", (character,)).fetchone()
+    passives = dict(db.execute("SELECT node, weapon_set FROM character_passive WHERE character_id = ?", (character,)))
+    skills = {}
+    for number, gem in db.execute("SELECT skill, gem FROM character_gem WHERE character_id = ? ORDER BY skill, position", (character,)):
+        if number in skills:
+            skills[number].supports.append(gem)
+        else:
+            skills[number] = Skill(gem)
+    return name, Build(class_name, ascendancy, level, load_equipment(db, character), passives, list(skills.values()))
+
+
+def load_checks(db, character, build):
+    return {step for step, in db.execute("SELECT step FROM plan_check WHERE character_id = ? AND build = ?", (character, build))}
+
+
+def save_check(db, character, build, step, done):
+    db.execute("INSERT OR IGNORE INTO plan_check VALUES (?, ?, ?)" if done else
+               "DELETE FROM plan_check WHERE character_id = ? AND build = ? AND step = ?", (character, build, step))
 
 
 def list_characters(db):

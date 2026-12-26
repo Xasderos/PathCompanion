@@ -5,10 +5,11 @@ El contenido se trata como no fiable: tamaños acotados y sin entidades XML.
 import base64
 import re
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
 from pathcompanion.item import Item, Modifier
+from pathcompanion.passives import is_support
 
 MAX_CODE = 2_000_000
 MAX_XML = 20_000_000
@@ -23,11 +24,19 @@ class PobError(ValueError):
 
 
 @dataclass
+class Skill:
+    gem: str  # identificador del juego
+    supports: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Build:
     class_name: str
     ascendancy: str
     level: int
     equipment: dict[str, str]  # hueco -> texto del objeto
+    passives: dict[int, int] = field(default_factory=dict)  # pasiva -> conjunto de armas (0: todos)
+    skills: list[Skill] = field(default_factory=list)
 
 
 def parse_build(text):
@@ -62,7 +71,41 @@ def parse_build(text):
         if raw := by_id.get(slot.get("itemId")):
             equipment[slot.get("name", "")] = raw
     ascendancy = info.get("ascendClassName") or ""
-    return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment)
+    return Build(info.get("className") or "", "" if ascendancy == "None" else ascendancy, level, equipment,
+                 _passives(root.find("Tree")), _skills(root.find("Skills")))
+
+
+def _passives(tree):
+    specs = tree.findall("Spec") if tree is not None else []
+    if not specs:
+        return {}
+    active = tree.get("activeSpec", "")
+    spec = specs[int(active) - 1] if active.isdecimal() and 1 <= int(active) <= len(specs) else specs[0]
+    found = dict.fromkeys(_numbers(spec), 0)
+    for number in (1, 2, 3):
+        for node in spec.findall(f"WeaponSet{number}"):
+            found.update(dict.fromkeys(_numbers(node), number))
+    return found
+
+
+def _numbers(node):
+    return [int(n) for n in node.get("nodes", "").split(",") if re.fullmatch(r"[0-9]{1,9}", n)]
+
+
+def _skills(node):
+    if node is None:
+        return []
+    sets = node.findall("SkillSet")
+    active = next((s for s in sets if s.get("id") == node.get("activeSkillSet")), sets[0] if sets else node)
+    found = []
+    for group in active.findall("Skill"):
+        # Con «source», la habilidad la da el arma, una pasiva o un objeto: no es una gema.
+        if group.get("source") or group.get("enabled") == "false":
+            continue
+        gems = [g.get("gemId", "") for g in group.findall("Gem") if g.get("gemId") and g.get("enabled") != "false"]
+        supports = [g for g in gems if is_support(g)]
+        found += [Skill(g, supports) for g in gems if not is_support(g)]
+    return found
 
 
 def read_build_file(path):

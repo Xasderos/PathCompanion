@@ -14,9 +14,10 @@ DEFAULTS = {
     "mark_best": 4,      # cuántos afijos se marcan de entrada, empezando por los mejores
     "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
     "trade_status": 1,   # 0 compra inmediata, 1 también en persona, 2 todos
+    "phase_points": 10,  # pasivas nuevas por fase del plan
 }
 LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
-          "mark_best": (0, 6), "trade_status": (0, 2)}
+          "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40)}
 
 
 def load_settings(db):

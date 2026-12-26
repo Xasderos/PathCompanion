@@ -43,11 +43,12 @@ def folder_dialog(window, on_path):
 
 
 class BuildsPage(Adw.Bin):
-    def __init__(self, window, folder, choose_folder):
+    def __init__(self, window, folder, choose_folder, plan):
         super().__init__()
         self._window = window
         self._folder = folder
         self._choose_folder = choose_folder
+        self._plan = plan
         self._library = None
         self._shown = None
 
@@ -75,7 +76,7 @@ class BuildsPage(Adw.Bin):
     def _list(self, builds):
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup(title="Builds del planificador", description=(
-            "Pulsa una para modificarla. Los cambios se guardan en la carpeta que lee el juego." if builds else
+            "Pulsa una para modificarla, o «Planificar» para acercar a ella tu personaje." if builds else
             "La carpeta está vacía. Añade un archivo .build descargado o crea una build nueva."))
         buttons = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
         for label, action in (("Añadir archivo", self._add), ("Nueva", self._create)):
@@ -94,6 +95,9 @@ class BuildsPage(Adw.Bin):
             counts = [f"{len(data[kind])} {LISTS[kind][0].lower()}" for kind in ("passives", "skills") if data.get(kind)]
             row = _row(data["name"], " · ".join(filter(None, (field_text(data, "author"), field_text(data, "ascendancy"), *counts))))
             row.connect("activated", lambda _: self._edit(build.path))
+            plan = Gtk.Button(label="Planificar", valign=Gtk.Align.CENTER, tooltip_text="Ver los pasos para acercar tu personaje a esta build")
+            plan.connect("clicked", lambda _: self._plan(build.path))
+            row.add_suffix(plan)
             row.add_suffix(_icon_button("edit-copy-symbolic", "Duplicar", lambda: self._duplicate(build.path)))
             row.add_suffix(_icon_button("document-edit-symbolic", "Renombrar", lambda: self._rename(build)))
         else:
@@ -115,6 +119,23 @@ class BuildsPage(Adw.Bin):
         self.reload()
         self._window.toast(problem or done)
         return problem
+
+    def load(self, path):
+        """Contenido actual de una build de la carpeta."""
+        if not self._library:
+            raise BuildError("Elige primero la carpeta de builds.")
+        return self._library.load(path).data
+
+    def add_data(self, data):
+        """Crea una build con ese contenido. Devuelve el resultado para mostrarlo."""
+        try:
+            if not self._library:
+                raise BuildError("Elige primero la carpeta de builds.")
+            path = self._library.add_data(data)
+        except BuildError as error:
+            return str(error)
+        self.reload()
+        return f"Se ha creado {path.name}"
 
     def _add(self):
         builds = Gtk.FileFilter(name="Builds de Path of Exile 2")

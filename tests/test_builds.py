@@ -111,6 +111,12 @@ class BuildsTest(unittest.TestCase):
         self.assertEqual([b.data["name"] for b in self.library.builds()], ["Asesina", "Asesina (copia 2)", "Asesina (copia)"])
         self.assertEqual(self.names(), ["Asesina (copia 2).build", "Asesina (copia).build", "guia.build"])
 
+    def test_add_data_never_overwrites(self):
+        for name in ("Fase 1.build", "Fase 1 (2).build"):
+            self.assertEqual(self.library.add_data({"name": "Fase 1"}).name, name)
+        with self.assertRaises(BuildError):
+            self.library.add_data({"name": ""})
+
     def test_delete_uses_the_trash_and_only_inside_the_folder(self):
         path = self.library.add(self.source)
         self.library.delete(path)

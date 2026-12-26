@@ -1,0 +1,387 @@
+"""Plan por fases para acercar el personaje a una build del planificador. Solo calcula: no lee ni escribe archivos."""
+from dataclasses import dataclass, field
+
+from pathcompanion.affixes import template
+from pathcompanion.builds import entry_title, plain_text
+from pathcompanion.passives import MAX_LEVEL, connected, find_gem, load_tree, plan_route, points_at, used_points
+
+SLOTS = {("Weapon1", 0): "Weapon 1", ("Offhand1", 0): "Weapon 2", ("Weapon2", 0): "Weapon 1 Swap", ("Offhand2", 0): "Weapon 2 Swap",
+         ("Weapon3", 0): "Weapon 1 Set 3", ("Offhand3", 0): "Weapon 2 Set 3", ("Helm1", 0): "Helmet", ("BodyArmour1", 0): "Body Armour",
+         ("Gloves1", 0): "Gloves", ("Boots1", 0): "Boots", ("Amulet1", 0): "Amulet", ("Belt1", 0): "Belt",
+         ("Ring1", 0): "Ring 1", ("Ring2", 0): "Ring 2", ("Ring3", 0): "Ring 3",
+         ("Flask1", 0): "Flask 1", ("Flask1", 1): "Flask 2", **{("Flask1", n + 1): f"Charm {n}" for n in range(1, 7)},
+         **{("Charm1", n): f"Charm {n + 1}" for n in range(6)}}
+
+
+@dataclass
+class Step:
+    key: str  # identifica el paso aunque se recalcule el plan
+    title: str
+    detail: str = ""
+    lines: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass
+class Phase:
+    title: str
+    detail: str
+    steps: list[Step]
+    level: int
+    passives: dict[int, int]  # árbol al terminar la fase
+
+
+@dataclass
+class Plan:
+    phases: list[Phase]
+    notes: list[str]
+    progress: list[tuple[str, int, int]]  # (qué, conseguido, total)
+    passives: dict[int, int]  # árbol de partida
+
+
+@dataclass
+class _Wanted:
+    entry: dict
+    start: int
+    end: int
+
+    @property
+    def until(self):
+        return f"Hasta el nivel {self.end}" if self.end < MAX_LEVEL else ""
+
+
+def _wanted(entries, level=0):
+    """Elementos con sus niveles, sin los que ya no hacen falta a este nivel. Un nivel suelto significa «desde ese nivel»."""
+    found = []
+    for entry in entries:
+        value = entry.get("level_interval")
+        numbers = [n for n in (value if isinstance(value, list) else [value]) if isinstance(n, int)]
+        item = _Wanted(entry, numbers[0] if numbers else 0, numbers[1] if len(numbers) > 1 else MAX_LEVEL)
+        if item.end >= level:
+            found.append(item)
+    return found
+
+
+def _count(number, one, many):
+    return f"{number} {one if number == 1 else many}"
+
+
+def gem_name(gem_id):
+    gem = find_gem(gem_id)
+    return gem.name if gem else entry_title({"id": gem_id})
+
+
+def make_plan(character, data, size=10):
+    """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase."""
+    return _Planner(character, data, size).plan()
+
+
+class _Planner:
+    def __init__(self, character, data, size):
+        self.tree = load_tree()
+        self.me = character
+        self.data = data
+        self.size = size
+        self.notes = []
+        self.progress = []
+        self.ascendancy = self.tree.find_ascendancy(character.ascendancy)
+        wanted = data.get("ascendancy")
+        self.wanted_ascendancy = self.tree.find_ascendancy(wanted) if isinstance(wanted, str) else ""
+        self.same_class = not self.wanted_ascendancy or self.tree.ascendancies[self.wanted_ascendancy][1] == character.class_name
+        self.texts = {}  # pasiva -> nota del autor
+
+    def plan(self):
+        current, current_ascendancy = self._split(self.me.passives)
+        target, target_ascendancy = self._split(self._target_passives())
+        if not self.me.passives and target:
+            self.notes.append("No se conocen las pasivas del personaje, y el plan parte de cero. Vuelve a importarlo desde Path of Building.")
+        if not self.same_class:
+            self.notes.append(f"La build es de {self.tree.ascendancies[self.wanted_ascendancy][1]} y tu personaje, de {self.me.class_name}. "
+                              "La clase no se puede cambiar: el plan se acerca al árbol todo lo posible, sin su ascendencia.")
+        ascending = self._ascendancy_steps(current_ascendancy, target_ascendancy)
+        moves, start_tree = self._route(current, target, target_ascendancy if self.same_class else current_ascendancy)
+
+        skills, unused = self._skill_steps()
+        gear = self._gear_steps()
+        weapons = [(level, step) for level, step, weapon in gear if weapon]
+        others = [(level, step) for level, step, weapon in gear if not weapon]
+        now = self.me.level
+
+        def ready(steps):
+            return [step for level, step in steps if level <= now]
+
+        respec, later = [m for m in moves if m.level <= now], [m for m in moves if m.level > now]
+        phases = [Phase("Habilidades y armas", "Consíguelas antes de tocar el árbol.", ready(skills) + ready(weapons), now, start_tree),
+                  Phase("Ascendencia", "", ascending, now, start_tree)]
+        chunks = self._chunks(respec)
+        for chunk in chunks:
+            number = f" ({len(phases) - 1} de {len(chunks)})" if len(chunks) > 1 else ""
+            phases.append(self._tree_phase(f"Reasigna pasivas{number}", chunk, "Con tu nivel actual."))
+        tree_now = respec[-1].taken if respec else start_tree
+        phases.append(Phase("Resto del equipo", "Cambia cada pieza cuando tengas una mejor.", ready(others), now, tree_now))
+        growth = [self._tree_phase("", chunk, "") for chunk in self._chunks(later)]
+        self._add_later(growth, [s for s in (*skills, *weapons, *others) if s[0] > now], tree_now)
+        phases += growth
+        last = phases[-1]
+        phases.append(Phase("Últimos ajustes", "", unused, last.level, last.passives))
+        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree)
+
+    # Pasivas
+
+    def _target_passives(self):
+        wanted = _wanted(self.data.get("passives", []))
+        end = max((w.end for w in wanted), default=0)
+        found, unknown = {}, []
+        self.starts = {}
+        for item in wanted:
+            if item.end < end:
+                continue  # solo sirve mientras se sube de nivel
+            node = self.tree.by_id.get(item.entry["id"])
+            if node is None:
+                unknown.append(item.entry["id"])
+                continue
+            weapon_set = item.entry.get("weapon_set")
+            weapon_set = weapon_set if weapon_set in (1, 2) else 0
+            found[node] = weapon_set if found.get(node, weapon_set) == weapon_set else 0
+            self.starts[node] = item.start
+            self.texts[node] = plain_text(item.entry)
+        if unknown:
+            self.notes.append(f"{_count(len(unknown), 'pasiva', 'pasivas')} sin reconocer, fuera del plan: "
+                              f"{', '.join(unknown[:5])}{'…' if len(unknown) > 5 else ''}")
+        return found
+
+    def _split(self, passives):
+        """(árbol común, ascendencia), sin lo que no cuesta puntos ni se asigna: inicios, premios de misiones y unciones."""
+        main, ascendancy, anointed = {}, set(), []
+        for node, weapon_set in passives.items():
+            info = self.tree.nodes.get(node)
+            if not info or "s" in info.flags:
+                continue
+            if info.ascendancy:
+                ascendancy.add(node)
+            elif not info.near and "f" not in info.flags:
+                anointed.append(node)
+            elif "f" not in info.flags:
+                main[node] = weapon_set
+        if passives is not self.me.passives:
+            for node in anointed:
+                if node not in self.me.passives:
+                    self.notes.append(f"«{self.tree.nodes[node].name}» no está en el árbol: se consigue ungiendo el amuleto.")
+        return main, ascendancy
+
+    def _line(self, node, weapon_set=0, prefix=""):
+        name, stats = self.tree.text(node, self.ascendancy, self.me.class_name)
+        where = f"Conjunto de armas {weapon_set}" if weapon_set else ""
+        return prefix + name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
+
+    def _cost(self, nodes):
+        return sum("f" not in self.tree.nodes[n].flags for n in nodes)
+
+    def _ascendancy_steps(self, current, target):
+        if not target or not self.same_class:
+            if self.wanted_ascendancy and self.same_class and self.wanted_ascendancy != self.ascendancy:
+                name = self.tree.ascendancies[self.wanted_ascendancy][0]
+                return [Step(f"ascend:{self.wanted_ascendancy}", f"Elige la ascendencia {name}", "Es la de la build.")]
+            return []
+        self.progress.append(("Ascendencia", self._cost(current & target), self._cost(target)))
+        steps = []
+        owner = self.tree.nodes[min(target)].ascendancy
+        if owner != self.ascendancy:
+            name = self.tree.ascendancies.get(owner, (owner, ""))[0]
+            detail = "Hay que devolver antes todos los puntos de la actual y repetir la elección en una prueba." if self.ascendancy else ""
+            steps.append(Step(f"ascend:{owner}", f"Elige la ascendencia {name}", detail))
+        elif surplus := sorted(current - target):
+            steps.append(Step(f"ascend-out:{surplus}", f"Devuelve {_count(self._cost(surplus), 'punto', 'puntos')} de ascendencia", "",
+                              [self._line(n) for n in surplus]))
+        if missing := target - current:
+            # Desde el inicio hacia fuera, que es como se pueden asignar.
+            queue = [self.tree.starts.get(owner)]
+            for node in queue:
+                queue += [n for n in sorted(self.tree.nodes[node].near) if n in target and n not in queue] if node else []
+            ordered = [n for n in (*queue, *sorted(target)) if n in missing]
+            ordered = list(dict.fromkeys(ordered))
+            points = self._cost(target) - self._cost(current)
+            detail = f"Te faltan {points} de esos puntos: se consiguen en las pruebas de ascendencia." if points > 0 else ""
+            steps.append(Step(f"ascend-in:{ordered}", f"Asigna {_count(self._cost(ordered), 'punto', 'puntos')} de ascendencia", detail,
+                              [self._line(n) for n in ordered]))
+        return steps
+
+    def _route(self, current, target, unlocked):
+        """(pasos por el árbol, árbol de partida)"""
+        start = self.tree.starts.get(self.me.class_name)
+        if start is None or not target:
+            if start is None:
+                self.notes.append("No se reconoce la clase del personaje: el plan no incluye las pasivas.")
+            return [], current
+        now = self.me.level
+        order = {n: level if level > now else 0 for n, level in self.starts.items()}
+        extra = sum(self.tree.nodes[n].points for n in unlocked)
+        route = plan_route(self.tree, start, now, current, target, order, unlocked, extra)
+        self.progress.insert(0, ("Pasivas", sum(current.get(n) == s for n, s in target.items()), len(target)))
+        free = points_at(now) + extra - used_points(current)
+        if free > 0 and current:
+            self.notes.append(f"El plan cuenta con {_count(free, 'punto', 'puntos')} de pasivas sin gastar, que deberías tener a nivel {now} "
+                              "si has completado las misiones que los dan.")
+        if route.links:
+            self.notes.append(f"Se añaden {_count(len(route.links), 'pasiva', 'pasivas')} de enlace que la build no incluye.")
+        if route.left:
+            self.notes.append(f"{_count(len(route.left), 'pasiva de la build se queda', 'pasivas de la build se quedan')} fuera: "
+                              "no hay puntos suficientes a nivel 100 o no se pueden alcanzar.")
+        if route.spare:
+            self.notes.append(f"Conservas {_count(len(route.spare), 'pasiva', 'pasivas')} que la build no usa, porque te sobran puntos.")
+        return route.moves, current
+
+    def _chunks(self, moves):
+        chunks = []
+        for move in moves:
+            if not chunks or sum(len(m.added) for m in chunks[-1]) >= self.size:
+                chunks.append([])
+            chunks[-1].append(move)
+        return chunks
+
+    def _tree_phase(self, title, moves, detail):
+        steps, loose = [], {}
+        together = self._all_removed(moves)
+        for index, move in enumerate(moves):
+            removed = move.removed if together is None else {} if index else together
+            if removed:
+                names = ", ".join(dict.fromkeys(self._line(n)[0] for n in removed))
+                steps.append(Step(f"out:{sorted(removed)}", f"Devuelve {_count(len(removed), 'pasiva', 'pasivas')}", names,
+                                  [self._line(n, s) for n, s in removed.items()]))
+            if self.tree.nodes[move.goal].is_goal:
+                name = self._line(move.goal)[0]
+                steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Llega a {name}", _count(len(move.added), "punto", "puntos"),
+                                  [self._line(n, s) for n, s in move.added.items()]))
+            else:  # las pequeñas sueltas van juntas al final de la fase
+                loose.update(move.added)
+        if loose:
+            names = ", ".join(dict.fromkeys(self._line(n)[0] for n in loose))
+            steps.append(Step(f"in:{sorted(loose)}", f"Completa {_count(len(loose), 'pasiva pequeña', 'pasivas pequeñas')}", names,
+                              [self._line(n, s) for n, s in loose.items()]))
+        first, last = moves[0].level, moves[-1].level
+        return Phase(title or self._levels(first, last), detail, steps, last, moves[-1].taken)
+
+    def _all_removed(self, moves):
+        """Todo lo que se devuelve en la fase, si se puede hacer de una vez al empezarla; si no, None."""
+        removed = {n: s for m in moves for n, s in m.removed.items()}
+        before = {n: s for n, s in moves[0].taken.items() if n not in moves[0].added} | moves[0].removed
+        rest = {n: s for n, s in before.items() if n not in removed}
+        start = self.tree.starts[self.me.class_name]
+        lost = len(before) - len(connected(self.tree, start, before))
+        valid = removed.items() <= before.items() and len(rest) - len(connected(self.tree, start, rest)) <= lost
+        return removed if valid else None
+
+    @staticmethod
+    def _levels(first, last):
+        return f"Nivel {first}" if first == last else f"Niveles {first} a {last}"
+
+    def _add_later(self, phases, waiting, tree):
+        """Reparte lo que exige más nivel del actual entre las fases que llegan a él, o crea las que falten."""
+        for level, step in sorted(waiting, key=lambda w: w[0]):
+            phase = next((p for p in phases if p.level >= level), None)
+            if not phase:
+                phase = Phase(self._levels(level, level), "", [], level, phases[-1].passives if phases else tree)
+                phases.append(phase)
+            step.detail = " · ".join(filter(None, (f"Desde el nivel {level}", step.detail)))
+            phase.steps.append(step)
+
+    # Habilidades
+
+    def _skill_steps(self):
+        """([(nivel, paso)], [paso con lo que la build no usa])"""
+        mine = [(gem_name(s.gem), [gem_name(g) for g in s.supports]) for s in self.me.skills]
+        steps, used, have = [], set(), 0
+        wanted = _wanted(self.data.get("skills", []), self.me.level)
+        for item in wanted:
+            gem_id = item.entry["id"]
+            name, gem = gem_name(gem_id), find_gem(gem_id)
+            supports = [(gem_name(s.entry["id"]), " · ".join(filter(None, (s.until, plain_text(s.entry)))), s.start)
+                        for s in _wanted(item.entry.get("support_skills", []), self.me.level)]
+            names = [s[0] for s in supports]
+            same = [(sum(g in names for g in gems), gems) for n, gems in mine if n == name]
+            used.add(name)
+            have += bool(same)
+            level = max(item.start, gem.level if gem else 0)
+            detail = " · ".join(filter(None, (item.until, plain_text(item.entry).partition("\n")[0])))
+            key = f"skill:{name}:{','.join(names)}"
+            if not same:
+                steps.append((level, Step(key, f"Consigue {name}", detail, [(s, note) for s, note, _ in supports])))
+                continue
+            gems = max(same)[1]
+            missing = [(f"Añade {s}", " · ".join(filter(None, (start > self.me.level and f"Desde el nivel {start}", note))))
+                       for s, note, start in supports if s not in gems]
+            surplus = [(f"Quita {g}", "") for g in gems if g not in names] if missing else []
+            if missing:
+                summary = f"{_count(len(missing), 'gema de asistencia', 'gemas de asistencia')} por añadir"
+                steps.append((level, Step(key, f"Ajusta {name}", " · ".join(filter(None, (summary, detail))), missing + surplus)))
+        if not wanted:
+            return steps, []
+        self.progress.append(("Habilidades", have, len(wanted)))
+        if self.me.passives and not self.me.skills:
+            self.notes.append("El personaje importado no tiene gemas: todas las habilidades aparecen como pendientes.")
+        extra = list(dict.fromkeys(n for n, _ in mine if n not in used))
+        if not extra:
+            return steps, []
+        return steps, [Step(f"unused:{','.join(extra)}", "Retira las habilidades que la build no usa",
+                            "El formato .build no admite metagemas: compruébalo antes de quitar una.", [(n, "") for n in extra])]
+
+    # Equipo
+
+    def _gear_steps(self):
+        """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas."""
+        steps, have = [], 0
+        wanted = _wanted(self.data.get("inventory_slots", []), self.me.level)
+        for item in wanted:
+            entry = item.entry
+            place = entry["inventory_id"], entry.get("slot_x") or 0
+            slot = SLOTS.get(place) or f"{place[0]}{f' ({place[1] + 1})' if place[1] else ''}"
+            current = self.me.equipment.get(slot)
+            unique, text = str(entry.get("unique_name") or "").strip(), plain_text(entry)
+            names = {n.casefold() for n in (current.name, current.base) if n} if current else set()
+            rows = [line.strip() for line in text.splitlines() if line.strip()]
+            # Path of Building pone el nombre de la pieza en las primeras líneas.
+            titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
+            if unique.casefold() in names if unique else titled:
+                have += 1
+                continue
+            wearing = f"Llevas {current.name}" if current else "Hueco vacío"
+            title = f"{slot}: {unique or (rows[0] if rows else 'pieza sin indicaciones')}"
+            steps.append((item.start, Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (wearing, item.until))),
+                                           self._compare(rows if unique else rows[1:], current)), place[0].startswith(("Weapon", "Offhand"))))
+        if wanted:
+            self.progress.append(("Equipo", have, len(wanted)))
+        return steps
+
+    @staticmethod
+    def _compare(rows, current):
+        """Lo que pide la build y, si la pieza actual ya tiene ese modificador, su valor."""
+        mine = {template(line): line for m in current.modifiers for line in m.lines} if current else {}
+        found = []
+        for row in rows:
+            head, dot, rest = row.partition(". ")
+            row = rest if dot and head.isdigit() else row  # listas numeradas
+            line = mine.get(template(row))
+            found.append((row, f"Ahora: {line}" if line else ""))
+        return found
+
+
+def phase_build(plan, number, data, tree=None):
+    """Contenido de un .build con el objetivo de una fase, para verla en el planificador del juego."""
+    tree = tree or load_tree()
+    phase = plan.phases[number]
+    before = plan.phases[number - 1].passives if number else plan.passives
+    passives = []
+    for node, weapon_set in sorted(phase.passives.items()):
+        if not tree.nodes[node].id or weapon_set > 2:  # el formato solo admite dos conjuntos de armas
+            continue
+        entry = {"id": tree.nodes[node].id}
+        if weapon_set:
+            entry["weapon_set"] = weapon_set
+        if before.get(node) != weapon_set:
+            entry["additional_text"] = f"Nueva en la fase {number + 1}"
+        passives.append(entry)
+    result = {"name": f"{data['name']} · fase {number + 1}", "description": f"{phase.title}. Creada por PathCompanion.", "passives": passives}
+    if "ascendancy" in data:
+        result["ascendancy"] = data["ascendancy"]
+    for key in ("skills", "inventory_slots"):
+        result[key] = [w.entry for w in _wanted(data.get(key, []), phase.level) if w.start <= phase.level]
+    return result

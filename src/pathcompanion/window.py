@@ -8,6 +8,8 @@ from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button
+from pathcompanion.plan import make_plan, phase_build
+from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
@@ -67,12 +69,13 @@ class MainWindow(Adw.ApplicationWindow):
         self._open_db = open_db
         self._shown = None
         self._pasted = None
+        self._plan = None  # ventana del plan abierta
 
         self._stack = Adw.ViewStack()
         self._character_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._character_page, "character", "Personaje", "avatar-default-symbolic")
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspeccionar", "system-search-symbolic")
-        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder)
+        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan)
         self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "view-list-symbolic")
         self._shortcuts_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Atajos", "preferences-desktop-keyboard-shortcuts-symbolic")
@@ -99,6 +102,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.reload()
         self._builds_page.reload()
         self._reload_shortcuts()
+        if self._plan:
+            self._plan.reload()
 
     @staticmethod
     def _menu():
@@ -374,6 +379,57 @@ class MainWindow(Adw.ApplicationWindow):
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
+    # Plan
+
+    def _show_plan(self, path):
+        character = self._database(equipment.active_character)
+        if not character:
+            self.toast("Añade antes tu personaje en «Personaje»: el plan parte de su estado actual.")
+            return
+        state = {}
+
+        def load():
+            """Rehace el plan solo si han cambiado el personaje, la build o los ajustes."""
+            try:
+                data = self._builds_page.load(path)
+            except BuildError as error:
+                if not state:
+                    raise
+                self._plan.toast(str(error))
+                return state["shown"]
+
+            def read(db):
+                sync.refresh(db, character)
+                return *equipment.load_character(db, character), load_settings(db)["phase_points"], equipment.load_checks(db, character, path.name)
+
+            name, build, size, checks = self._database(read)
+            source = (name, build, size, data)
+            if state.get("source") != source:
+                plan = make_plan(build, data, size)
+                # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
+                pending = {step.key for phase in plan.phases for step in phase.steps}
+                for step in checks - pending:
+                    self._database(lambda db, step=step: equipment.save_check(db, character, path.name, step, False))
+                state.update(source=source, data=data, plan=plan, shown=(name, plan, checks & pending))
+            return state["shown"]
+
+        def check(step, done):
+            self._database(lambda db: equipment.save_check(db, character, path.name, step, done))
+
+        def export(number):
+            return self._builds_page.add_data(phase_build(state["plan"], number, state["data"]))
+
+        def closed(_):
+            self._plan = None
+
+        try:
+            self._plan = PlanDialog(self._builds_page.load(path)["name"], load, check, export)
+        except BuildError as error:
+            self.toast(str(error))
+            return
+        self._plan.connect("closed", closed)
+        self._plan.present(self)
+
     # Carpeta de builds
 
     def _build_folder(self):
@@ -447,7 +503,8 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("toggle", "Cerrar con el mismo atajo",
                        "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
             ("Builds", "Carpeta de la que el juego lee los archivos .build. Déjala vacía para usar la predeterminada. Si no existe, se crea.",
-             (self._build_folder_row(),)),
+             (self._build_folder_row(),
+              number("phase_points", "Pasivas por fase del plan", "Con menos, el plan tiene más fases y cada una es más corta."))),
             ("Precios", "Las divisas y similares se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
             ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
                 number("mark_best", "Modificadores marcados de entrada", "Empieza por los mejores. Con muchos a la vez apenas hay resultados."),

@@ -90,12 +90,33 @@ La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de
 
 Las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas. La app no convierte builds de Path of Building.
 
+### Planificar el camino
+
+«Planificar», junto a cada build, compara con ella tu personaje activo y ordena por fases lo que falta:
+
+1. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
+2. **Ascendencia**, si no coincide o quedan puntos.
+3. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
+4. **Resto del equipo**, con los modificadores que pide la build y los que ya tiene tu pieza.
+5. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
+
+El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos. «Guardar .build» crea una build con el objetivo de una fase, para verla en el planificador del juego. En «Ajustes» eliges cuántas pasivas tiene cada fase.
+
+Límites:
+
+- La clase no se puede cambiar: si la build es de otra, el plan se acerca a su árbol, pero sin su ascendencia.
+- El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni defensas, ni sabe qué piezas son mejores.
+- Los niveles son estimados: suponen completadas las misiones que dan puntos de pasivas.
+- El formato `.build` no incluye metagemas ni el tercer conjunto de armas. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
+
+Los datos del árbol son la exportación oficial de GGG, y los de las gemas, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
+
 ## Privacidad
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Buscar en trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), los pasos del plan que marcas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Buscar en trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
 
 ## Desarrollar
 
 `./scripts/test` pasa el verificador de cumplimiento y los tests. Normas: [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
 
-Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py`.
+Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py`. Para el árbol y las gemas, las de `scripts/build_tree.py`.
