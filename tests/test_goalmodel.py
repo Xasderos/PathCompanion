@@ -3,11 +3,10 @@ import unittest
 
 from pathcompanion.affixes import load_data, template
 from pathcompanion.goalmodel import (
-    Affix, GoalGear, GoalTree, _ladders, add_skill, add_support, ladder_text, read_affix, read_piece, remove_entry, replace_gem, slot_bases, slot_uniques)
+    Affix, GoalGear, GoalTree, _ladders, add_skill, add_support, read_affix, read_piece, remove_entry, replace_gem, slot_bases, slot_uniques)
 from pathcompanion.passives import load_tree
 from pathcompanion.plan import SLOTS, make_plan
 from pathcompanion.pob import Build, parse_pob_item
-from pathcompanion.upgrades import add_up
 from test_plan import GEMS, build, grow, steps
 
 TREE = load_tree()
@@ -26,8 +25,8 @@ class AffixTest(unittest.TestCase):
                     for number in (0, len(tiers) - 1):
                         made = Affix("", side, tiers)
                         made.move(number + 0.5)
-                        self.assertEqual(template(made.text), template(ladder_text(tiers, number)))
-                        if template(made.text) == template(ladder_text(tiers)):  # en las tablas, un tier dice «an» y otro, un número
+                        self.assertEqual(template(made.text), template(tiers[number].lines[0]))
+                        if template(made.text) == template(tiers[0].lines[0]):  # en las tablas, un tier dice «an» y otro, un número
                             self.assertEqual(read_affix(item_class, base, made.text, [side]).side, side)
                         self.assertEqual(made.index, number)
 
@@ -43,48 +42,6 @@ class AffixTest(unittest.TestCase):
         self.assertEqual(affix.tier, len(affix.tiers))
         self.assertLess(affix.position, low)
         self.assertIsNone(read_affix("Rings", "Sapphire Ring", "Something odd"))
-
-
-class HybridTest(unittest.TestCase):
-    BODY = "Rare Body\nRusted Cuirass\n"
-
-    def piece(self, *lines):
-        return read_piece("Body Armour", {"inventory_id": "BodyArmour1", "additional_text": self.BODY + "\n".join(lines)})
-
-    def test_reads_a_hybrid_as_one_modifier(self):
-        piece = self.piece("24% increased Armour", "+22 to maximum Life", "+100 to maximum Life", "+30% to Fire Resistance")
-        self.assertEqual([a.lines for a in piece.side("prefix")], [["24% increased Armour", "+22 to maximum Life"], ["+100 to maximum Life"]])
-        self.assertEqual((len(piece.side("suffix")), piece.others), (1, []))
-
-    def test_high_values_are_two_modifiers(self):
-        self.assertEqual(len(self.piece("90% increased Armour", "+100 to maximum Life").side("prefix")), 2)
-
-    def test_joins_separated_lines_only_if_they_do_not_fit_otherwise(self):
-        apart = ("24% increased Armour", "+100 to maximum Life", "+22 to maximum Life")
-        self.assertEqual((len(self.piece(*apart).affixes), self.piece(*apart).others), (2, []))
-        self.assertEqual(len(self.piece("24% increased Armour", "+30% to Fire Resistance", "+22 to maximum Life").affixes), 3)
-
-    def test_every_piece_reads_back_the_same(self):
-        for item_class, base in (("Body Armours", "Rusted Cuirass"), ("Helmets", "Rusted Greathelm"), ("Gloves", slot_bases("Gloves")[0][1])):
-            for first in range(12):
-                piece = read_piece("Helmet", {"inventory_id": "Helm1", "additional_text": f"Rare Thing\n{base}"})
-                self.assertEqual(piece.item_class, item_class)
-                while choices := piece.choices("prefix"):
-                    piece.add("prefix", choices[first % len(choices)]).move(0.5)
-                piece.store()
-                again = read_piece("Helmet", piece.entry)
-                self.assertEqual(sorted(a.text for a in again.affixes), sorted(a.text for a in piece.affixes))
-                groups = [a.tiers[0].group for a in piece.affixes if a.tiers[0].group]
-                self.assertEqual(len(groups), len(set(groups)))
-
-    def test_moves_both_values(self):
-        affix = self.piece("24% increased Armour", "+22 to maximum Life").affixes[0]
-        affix.move(99)
-        self.assertEqual((affix.tier, len(affix.lines)), (1, 2))
-        self.assertNotIn("24%", affix.lines[0])
-
-    def test_same_stats_add_up_for_trade(self):
-        self.assertEqual(add_up(["+22 to maximum Life", "24% increased Armour", "+100 to maximum Life"]), ["+122 to maximum Life", "24% increased Armour"])
 
 
 class GearTest(unittest.TestCase):

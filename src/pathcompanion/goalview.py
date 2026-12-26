@@ -6,9 +6,8 @@ from pathcompanion.builds import field_text, parse, snapshot
 from pathcompanion.craft import craft
 from pathcompanion.gemtext import gem_text
 from pathcompanion.gemview import describe, gem_tip
-from pathcompanion.gems import MAX_SOCKETS, compatible, is_meta, misfits, read_metas, write_metas
 from pathcompanion.goalmodel import (
-    GoalGear, GoalTree, add_skill, add_support, ladder_text, remove_entry, replace_gem, slot_bases, slot_uniques)
+    MAX_SUPPORTS, GoalGear, GoalTree, add_skill, add_support, remove_entry, replace_gem, slot_bases, slot_uniques)
 from pathcompanion.inventory import Inventory, Tile
 from pathcompanion.itemview import column, label
 from pathcompanion.passives import all_gems, find_gear, gear_level
@@ -85,10 +84,10 @@ def piece_tip(piece):
 class Picker(Adw.Dialog):
     """Lista con buscador. «options» es [(valor, icono, título, detalle, grupo)]; «chosen» recibe el valor.
 
-    Los valores de «doubtful» no se ofrecen hasta que se activa el interruptor «doubt». «tip(valor)» da lo que se ve al pasar por encima.
+    «tip(valor)» da lo que se ve al pasar por encima.
     """
 
-    def __init__(self, title, options, chosen, doubtful=(), doubt="", tip=None):
+    def __init__(self, title, options, chosen, tip=None):
         super().__init__(title=title, content_width=480, content_height=620, css_classes=["picker"])
         self._options, self._chosen, self._tip = options, chosen, tip
         self._names = [f"{title} {detail}".casefold() for _, _, title, detail, _ in options]
@@ -103,10 +102,6 @@ class Picker(Adw.Dialog):
             self._group = Gtk.DropDown(model=Gtk.StringList.new(["All", *self._groups]))
             self._group.connect("notify::selected", lambda *_: self._filter())
             bar.append(self._group)
-        self._doubtful, self._all = set(doubtful), None
-        if self._doubtful:
-            self._all = Gtk.CheckButton(label=doubt, margin_start=12, margin_end=12, margin_bottom=8, active=len(self._doubtful) == len(options))
-            self._all.connect("toggled", lambda _: self._filter())
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", self._setup)
         factory.connect("bind", self._bind)
@@ -118,8 +113,6 @@ class Picker(Adw.Dialog):
         page = Adw.ToolbarView(content=self._stack)
         page.add_top_bar(Adw.HeaderBar())
         page.add_top_bar(bar)
-        if self._all:
-            page.add_top_bar(self._all)
         self.set_child(page)
         search.connect("search-changed", lambda _: self._filter())
         search.connect("activate", lambda _: self._model.get_n_items() and self._pick(0))
@@ -129,9 +122,7 @@ class Picker(Adw.Dialog):
     def _filter(self):
         words = self._search.get_text().casefold().split()
         group = self._groups[self._group.get_selected() - 1] if self._group and self._group.get_selected() else None
-        hidden = self._doubtful if self._all and not self._all.get_active() else ()
-        found = [str(i) for i, name in enumerate(self._names) if all(w in name for w in words) and (group is None or self._options[i][4] == group)
-                 and self._options[i][0] not in hidden]
+        found = [str(i) for i, name in enumerate(self._names) if all(w in name for w in words) and (group is None or self._options[i][4] == group)]
         self._model.splice(0, self._model.get_n_items(), found)
         self._stack.set_visible_child_name("list" if found else "none")
 
@@ -167,18 +158,16 @@ class Picker(Adw.Dialog):
         self._chosen(value)
 
 
-def gem_options(kinds, by_kind=False):
-    """Gemas de esos tipos (Gem.kind), agrupadas por color o por si son habilidades o de asistencia."""
+def gem_options(support):
     colors = {"str": "Red", "dex": "Green", "int": "Blue", "any": "Other"}
     found = []
     for gem in all_gems():
-        if gem.id and gem.kind in kinds:
+        if gem.id and gem.kind in (("s", "l") if support else ("",)):
             icon = gem_icon(gem.id)
-            detail = "Lineage" if gem.kind == "l" else f"Tier {gem.tier}" if gem.kind == "s" and gem.tier else ""
+            detail = "Lineage" if gem.kind == "l" else f"Tier {gem.tier}" if support and gem.tier else ""
             text = gem_text(gem.id)
             detail = " · ".join(filter(None, (detail, text and text.description)))
-            group = ("Supports" if gem.kind in ("s", "l") else "Skills") if by_kind else colors[icon.rsplit("-", 1)[-1]]
-            found.append((gem.id, icon, gem.name, detail, group))
+            found.append((gem.id, icon, gem.name, detail, colors[icon.rsplit("-", 1)[-1]]))
     return sorted(found, key=lambda o: o[2])
 
 
@@ -210,23 +199,21 @@ def gem_card(skill, change=None, choose=None, remove=None):
     card.append(top)
     supports = Gtk.Box(spacing=6, homogeneous=True)
     entries = skill.get("support_skills", [])
-    useless = misfits(skill)
     for entry in entries:
         name = gem_name(entry["id"])
-        bad = f"{name} does not seem to work with {gem_name(skill['id'])}." if entry["id"] in useless else ""
         box = column(3)
         box.append(Gtk.Image(icon_name=gem_icon(entry["id"]), pixel_size=34, css_classes=["gem"]))
         box.append(Gtk.Label(label=name, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, justify=Gtk.Justification.CENTER, max_width_chars=9,
-                             width_chars=8, css_classes=["slot-name", *(["worse"] if bad else [])]))
+                             width_chars=8, css_classes=["slot-name"]))
         if choose:
             button = Gtk.Button(child=box, css_classes=["gem-button", "flat"])
-            describe(button, entry["id"], note="Click to change or remove it.", problem=bad)
+            describe(button, entry["id"], note="Click to change or remove it.")
             button.connect("clicked", lambda _, entry=entry: choose(entry))
             supports.append(button)
         else:
-            describe(box, entry["id"], problem=bad)
+            describe(box, entry["id"])
             supports.append(box)
-    for number in range(len(entries), MAX_SOCKETS if choose or not entries else len(entries)):
+    for number in range(len(entries), MAX_SUPPORTS if choose or not entries else len(entries)):
         if choose and number == len(entries):
             empty = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Add a support gem", valign=Gtk.Align.START, halign=Gtk.Align.CENTER, css_classes=["gem-hole"])
             empty.connect("clicked", lambda _: choose(None))
@@ -311,9 +298,7 @@ class GoalEditor(Adw.Dialog):
         self.set_can_close(not dirty)
         used, total, sets, ascended, most = self._tree.points()
         problems = [self._gear.clash, used > total and f"{used - total} passives over the limit at level 100", ascended > most and "Too many ascendancy points",
-                    any(count > limit for count, limit in sets.values()) and "Too many weapon set passives",
-                    (count := sum(len(misfits(s)) for s in (*self._build.data.get("skills", []), *read_metas(self._build.data))))
-                    and f"{count} {'gem does' if count == 1 else 'gems do'} not seem to work where {'it is' if count == 1 else 'they are'}"]
+                    any(count > limit for count, limit in sets.values()) and "Too many weapon set passives"]
         problems = " · ".join(filter(None, problems))
         self._status.set_label(problems or f"{len(self._gear.pieces)} items · {used} of {total} passives · {len(self._build.data.get('skills', []))} skills"
                                + (" · unsaved changes" if dirty else ""))
@@ -468,7 +453,7 @@ class GoalEditor(Adw.Dialog):
         effort = label("", "dim", width=60)
 
         def rate():
-            recipe = craft(piece.item_class, piece.base, [line for a in piece.affixes for line in a.lines]) if piece.affixes else None
+            recipe = craft(piece.item_class, piece.base, [a.text for a in piece.affixes]) if piece.affixes else None
             effort.set_label(f"To craft it — {recipe.summary}" if recipe else "")
 
         for side, title in SIDE_TITLES.items():
@@ -604,7 +589,7 @@ class GoalEditor(Adw.Dialog):
         self._pick("Choose a unique", options, chosen)
 
     def _pick_affix(self, piece, side, choices):
-        options = [(number, class_icon(piece.item_class), ladder_text(tiers, -1), f"{len(tiers)} {'tier' if len(tiers) == 1 else 'tiers'}, the best from item level {tiers[-1].level}", "")
+        options = [(number, class_icon(piece.item_class), tiers[-1].lines[0], f"{len(tiers)} {'tier' if len(tiers) == 1 else 'tiers'}, the best from item level {tiers[-1].level}", "")
                    for number, tiers in enumerate(choices)]
 
         def chosen(number):
@@ -706,73 +691,33 @@ class GoalEditor(Adw.Dialog):
 
     def _show_gems(self):
         data = self._build.data
-        skills, metas = gem_grid(), gem_grid()
+        grid = gem_grid()
         for skill in data.get("skills", []):
-            skills.append(self._gem_card(skill, self._gems_changed, lambda skill=skill: self._gems_changed(remove_entry(data, "skills", skill))))
-        self._metas = read_metas(data)
-        for meta in self._metas:
-            metas.append(self._gem_card(meta, self._metas_changed, lambda meta=meta: self._remove_meta(meta)))
-        for grid, text, icon, action in ((skills, "Add a skill", "pc-gem-any", lambda: self._pick_gem("Choose a skill", ("",), lambda gem: self._gems_changed(add_skill(data, gem)))),
-                                         (metas, "Add a meta gem", "pc-gem-int", lambda: self._pick_gem("Choose a meta gem", ("m",), self._add_meta))):
-            add = text_button(text, action, "add-card", icon=icon)
-            add.set_valign(Gtk.Align.FILL)
-            grid.append(Gtk.FlowBoxChild(focusable=False, child=add))
-        page = column(0)
-        page.append(skills)
-        intro = column(2)
-        intro.set_margin_start(20)
-        intro.set_margin_end(20)
-        intro.append(label("Meta gems", "name", "mixed"))
-        intro.append(label("The game's planner cannot store meta gems, so they are kept as a note in the description of the build. The plan does take them into account.", "dim", width=110))
-        page.append(intro)
-        page.append(metas)
+            grid.append(Gtk.FlowBoxChild(focusable=False, child=gem_card(
+                skill, lambda skill=skill: self._pick_gem(False, lambda gem, skill=skill: self._gems_changed(replace_gem(skill, gem))),
+                lambda entry, skill=skill: self._support(skill, entry), lambda skill=skill: self._gems_changed(remove_entry(data, "skills", skill)))))
+        add = text_button("Add a skill", lambda: self._pick_gem(False, lambda gem: self._gems_changed(add_skill(data, gem))), "add-card", icon="pc-gem-any")
+        add.set_valign(Gtk.Align.FILL)
+        grid.append(Gtk.FlowBoxChild(focusable=False, child=add))
         old = self._gems_page.get_child()
         place = old.get_vadjustment().get_value() if old else 0
-        scroll = Gtk.ScrolledWindow(child=page, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll = Gtk.ScrolledWindow(child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self._gems_page.set_child(scroll)
         if place:
             GLib.idle_add(lambda: scroll.get_vadjustment().set_value(place) and False)
-
-    def _gem_card(self, skill, changed, remove):
-        title, kinds = ("Choose a meta gem", ("m",)) if is_meta(skill["id"]) else ("Choose a skill", ("",))
-        card = gem_card(skill, lambda: self._pick_gem(title, kinds, lambda gem: changed(replace_gem(skill, gem))), lambda entry: self._support(skill, entry, changed), remove)
-        return Gtk.FlowBoxChild(focusable=False, child=card)
 
     def _gems_changed(self, _=None):
         self._changed()
         self._show_gems()
 
-    def _metas_changed(self, _=None):
-        write_metas(self._build.data, self._metas)
-        self._gems_changed()
+    def _pick_gem(self, support, chosen):
+        self._pick("Choose a support gem" if support else "Choose a skill", gem_options(support), chosen, gem_tip)
 
-    def _add_meta(self, gem):
-        self._metas.append({"id": gem})
-        self._metas_changed()
-
-    def _remove_meta(self, meta):
-        self._metas = [m for m in self._metas if m is not meta]
-        self._metas_changed()
-
-    def _pick_gem(self, title, kinds, chosen):
-        self._pick(title, gem_options(kinds), chosen, gem_tip)
-
-    def _pick_inner(self, skill, entry, chosen):
-        """Elige lo que va engarzado: primero, solo lo que funciona con la habilidad y con lo demás que lleva."""
-        others = [e["id"] for e in skill.get("support_skills", []) if e is not entry]
-        meta = is_meta(skill["id"])
-        options = [o for o in gem_options(("", "s", "l") if meta else ("s", "l"), meta) if o[0] not in others]
-        doubtful = {o[0] for o in options if not compatible(skill["id"], o[0], others)}
-        name = gem_name(skill["id"])
-        options = [(gem, icon, title, " · ".join(filter(None, (gem in doubtful and f"Does not seem to work with {name}", detail))), group)
-                   for gem, icon, title, detail, group in options]
-        Picker("Choose a gem to put inside" if meta else "Choose a support gem", options, chosen, doubtful, f"Show also what does not work with {name}", gem_tip).present(self)
-
-    def _support(self, skill, entry, changed):
+    def _support(self, skill, entry):
         if entry is None:
-            self._pick_inner(skill, None, lambda gem: changed(add_support(skill, gem)))
+            self._pick_gem(True, lambda gem: self._gems_changed(add_support(skill, gem)))
             return
-        dialog = Adw.AlertDialog(heading=gem_name(entry["id"]), body=field_text(entry, "additional_text") or "Change it for another gem or leave it empty.",
+        dialog = Adw.AlertDialog(heading=gem_name(entry["id"]), body=field_text(entry, "additional_text") or "Change it for another support gem or leave it empty.",
                                  close_response="cancel")
         for response, text in (("cancel", "Cancel"), ("remove", "Remove"), ("change", "Change")):
             dialog.add_response(response, text)
@@ -781,9 +726,9 @@ class GoalEditor(Adw.Dialog):
 
         def answered(_, response):
             if response == "remove":
-                changed(remove_entry(skill, "support_skills", entry))
+                self._gems_changed(remove_entry(skill, "support_skills", entry))
             elif response == "change":
-                self._pick_inner(skill, entry, lambda gem: changed(replace_gem(entry, gem)))
+                self._pick_gem(True, lambda gem: self._gems_changed(replace_gem(entry, gem)))
 
         dialog.connect("response", answered)
         dialog.present(self)

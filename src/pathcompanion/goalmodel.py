@@ -5,16 +5,16 @@ Edita lo que la build lleva al final. Lo que solo sirve mientras se sube de nive
 import re
 from dataclasses import dataclass, field
 
-from pathcompanion.affixes import group_lines, load_data, load_pool, template, values
+from pathcompanion.affixes import load_data, load_pool, template, values
 from pathcompanion.builds import plain_text
 from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND
-from pathcompanion.gems import MAX_SOCKETS
 from pathcompanion.item import plain_line
 from pathcompanion.passives import MAX_LEVEL, Budget, connected, find_gear, load_rows, load_tree, path_to
 from pathcompanion.plan import SLOTS, unnumbered, wanted_entries
 from pathcompanion.upgrades import find_base, item_lines, slot_base
 
 SIDES = ("prefix", "suffix")
+MAX_SUPPORTS = 5
 ASCENDANCY_POINTS = 8
 _RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 _SHIELDS = ["Tower Shields", "Crest Shields", "Targes", "Bucklers", "Foci", "Quivers"]
@@ -59,7 +59,7 @@ def _format(low, high, fraction):
 
 @dataclass(eq=False)
 class Affix:
-    """Un modificador, de una línea o híbrido de varias, con todos los tiers que puede tener en su base."""
+    """Un modificador de una línea, con todos los tiers que puede tener en su base."""
     text: str
     side: str
     tiers: list
@@ -68,10 +68,6 @@ class Affix:
     @property
     def index(self):
         return min(int(self.position), len(self.tiers) - 1)
-
-    @property
-    def lines(self):
-        return self.text.split("\n")
 
     @property
     def tier(self):
@@ -85,44 +81,40 @@ class Affix:
     def move(self, position):
         self.position = min(float(len(self.tiers)), max(0.0, position))
         fraction = self.position - self.index
-        text = _RANGE.sub(lambda m: _format(*m.groups(), fraction), "\n".join(self.tiers[self.index].lines))
+        text = _RANGE.sub(lambda m: _format(*m.groups(), fraction), self.tiers[self.index].lines[0])
         self.text = text.replace("+-", "-")
 
 
-def ladder_text(tiers, index=0):
-    return "\n".join(tiers[index].lines)
-
-
-def _locate(tiers, text):
-    """Posición de un modificador entre sus tiers."""
-    mine = values(text)
+def _locate(tiers, line):
+    """Posición de una línea entre sus tiers."""
+    mine = values(line)
     for index in reversed(range(len(tiers))):
-        for number, (_, low, high) in enumerate(values(ladder_text(tiers, index))):
+        for number, (_, low, high) in enumerate(values(tiers[index].lines[0])):
             if low != high and number < len(mine):
                 if mine[number][1] >= low:
                     return index + min(1.0, (mine[number][1] - low) / (high - low)) * 0.999
                 break
         else:  # sin rango: solo puede ser ese valor
-            if [m[1] for m in mine] == [v[1] for v in values(ladder_text(tiers, index))]:
+            if [m[1] for m in mine] == [v[1] for v in values(tiers[index].lines[0])]:
                 return float(index)
     return 0.0
 
 
 def _ladders(item_class, base):
-    """[(lado, tiers)] de los modificadores que salen en una base."""
+    """[(lado, tiers)] de los modificadores de una línea que salen en una base. Los de varias no los entiende el plan."""
     index = load_data()["bases"].get(item_class, {}).get(base)
     if index is None:
         return []
     pool = load_pool(index)
-    return [(side, tiers) for side in SIDES for tiers in getattr(pool, side)]
+    return [(side, tiers) for side in SIDES for tiers in getattr(pool, side) if len(tiers[0].lines) == 1]
 
 
-def read_affix(item_class, base, text, sides=SIDES):
-    """Affix de un modificador, o None si no es uno normal de esa base. Alguno, como la rareza, puede ir en los dos lados."""
-    form = template(text)
+def read_affix(item_class, base, line, sides=SIDES):
+    """Affix de una línea, o None si no es un modificador normal de esa base. Alguno, como la rareza, puede ir en los dos lados."""
+    form = template(line)
     for side, tiers in _ladders(item_class, base):
-        if side in sides and template(ladder_text(tiers)) == form:
-            return Affix(text, side, tiers, _locate(tiers, text))
+        if side in sides and template(tiers[0].lines[0]) == form:
+            return Affix(line, side, tiers, _locate(tiers, line))
     return None
 
 
@@ -148,7 +140,7 @@ class Piece:
     def lines(self):
         """Lo que se muestra de la pieza."""
         known = find_gear(self.unique) if self.unique else None
-        return [line for a in self.affixes for line in a.lines] + (self.others or (known.modifiers if known else []))
+        return [a.text for a in self.affixes] + (self.others or (known.modifiers if known else []))
 
     def side(self, side):
         return [a for a in self.affixes if a.side == side]
@@ -162,9 +154,7 @@ class Piece:
         if self.unique or len(self.side(side)) >= self.limit:
             return []
         used = {template(a.text) for a in self.affixes}
-        groups = {a.tiers[0].group for a in self.affixes} - {""}
-        return [tiers for where, tiers in _ladders(self.item_class, self.base)
-                if where == side and template(ladder_text(tiers)) not in used and tiers[0].group not in groups]
+        return [tiers for where, tiers in _ladders(self.item_class, self.base) if where == side and template(tiers[0].lines[0]) not in used]
 
     def add(self, side, tiers):
         """Añade un modificador en su segundo mejor tier, que es exigente sin ser casi imposible."""
@@ -175,7 +165,7 @@ class Piece:
 
     def set_base(self, item_class, base):
         """Cambia la base. Los modificadores que no salen en ella pasan a «others», para que se vean y se puedan quitar."""
-        lines = [line for a in self.affixes for line in a.lines] + self.others if not self.unique else []
+        lines = [a.text for a in self.affixes] + self.others if not self.unique else []
         # Si la pieza no tenía nombre propio, el de antes describía la base antigua.
         if self.unique or self.title in ("", self.base, _rare_name(self.item_class)):
             self.title = _rare_name(item_class)
@@ -187,30 +177,13 @@ class Piece:
         self.affixes, self.others = [], []
 
     def _sort(self, lines):
-        self.affixes, self.others = self._read(lines)
-        # Path of Building puede separar las líneas de un híbrido: si sobra alguna, se prueba a unirlas.
-        if self.others:
-            affixes, others = self._read(lines, True)
-            if len(others) < len(self.others):
-                self.affixes, self.others = affixes, others
-
-    def _read(self, lines, loose=False):
-        affixes, others = [], []
-        for rows, *_ in group_lines(self.item_class, self.base, lines, loose):
-            free = [side for side in SIDES if sum(a.side == side for a in affixes) < self.limit]
-            affix = read_affix(self.item_class, self.base, "\n".join(rows), free)
-            if affix and template(affix.text) not in {template(a.text) for a in affixes}:
-                affixes.append(affix)
+        self.affixes, self.others = [], []
+        for line in lines:
+            affix = read_affix(self.item_class, self.base, line, [side for side in SIDES if len(self.side(side)) < self.limit])
+            if affix and template(line) not in {template(a.text) for a in self.affixes}:
+                self.affixes.append(affix)
             else:
-                others += rows
-        return affixes, others
-
-    def _part(self):
-        """Separa los modificadores simples que, seguidos, se leerían luego como un híbrido."""
-        for _ in self.affixes:
-            for i, (first, second) in enumerate(zip(self.affixes, self.affixes[1:])):
-                if len(group_lines(self.item_class, self.base, first.lines + second.lines)) < 2:
-                    self.affixes[i:i + 2] = second, first
+                self.others.append(line)
 
     def store(self):
         """Pasa los cambios al elemento del .build."""
@@ -219,7 +192,6 @@ class Piece:
             rows = self.others
         else:
             self.entry.pop("unique_name", None)
-            self._part()
             rows = [self.title or _rare_name(self.item_class), self.base, *(a.text for a in self.affixes), *self.others]
         if text := "\n".join(filter(None, rows)):
             self.entry["additional_text"] = text
@@ -460,7 +432,7 @@ def add_skill(data, gem_id):
 
 
 def add_support(skill, gem_id):
-    if len(skill.get("support_skills", [])) < MAX_SOCKETS:
+    if len(skill.get("support_skills", [])) < MAX_SUPPORTS:
         skill["support_skills"] = [*skill.get("support_skills", []), {"id": gem_id}]
 
 

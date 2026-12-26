@@ -32,7 +32,7 @@ def build(folder, date):
 
     mods, by_base, base_items = read("mods.min.json"), read("mods_by_base.min.json"), read("base_items.min.json")
     weights = read("poids-poe2db.json")
-    used, pools, bases, shared = {}, [], {}, set()
+    used, pools, bases = {}, [], {}
     for item_class, groups in by_base.items():
         if not item_class or SKIPPED.search(item_class):
             continue
@@ -52,9 +52,6 @@ def build(folder, date):
                         used[name] = [mods[name]["name"], level, plain(mods[name]["text"])]
             if not pool["prefix"] and not pool["suffix"]:
                 continue
-            # Los de un mismo grupo no pueden ir juntos en un objeto: solo interesa si hay más de uno en la base.
-            groups = [group for ladders in pool.values() for ladder in ladders for group in set(mods[ladder[0][0]].get("groups", []))]
-            shared |= {group for group in groups if groups.count(group) > 1}
             if pool not in pools:
                 pools.append(pool)
             for base in group["bases"]:
@@ -67,8 +64,7 @@ def build(folder, date):
         if group in GROUPS:
             text = text.replace("\\n", "\n").replace('\\"', '"')
             stats[group].setdefault(text, []).append(stat.removeprefix(group + "."))
-    exclusive = {name: group for name in used for group in mods[name].get("groups", [])[:1] if group in shared}
-    return {"date": date, "weights_date": weights["date_releve"], "mods": used, "exclusive": exclusive, "pools": pools, "bases": bases, "stats": stats}
+    return {"date": date, "weights_date": weights["date_releve"], "mods": used, "pools": pools, "bases": bases, "stats": stats}
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ from pathcompanion.passives import find_gem
 MAX_EFFECTS = 24  # una descripción más alta que la pantalla no se podría leer
 
 
-def gem_tip(gem_id, level=0, note="", problem=""):
-    """Etiquetas, descripción y efectos de una gema, o None si no se conoce. «problem» se destaca."""
+def gem_tip(gem_id, level=0, note=""):
+    """Etiquetas, descripción y efectos de una gema, o None si no se conoce."""
     gem, text = find_gem(gem_id), gem_text(gem_id, level)
     if not gem or not text:
         return None
@@ -21,8 +21,6 @@ def gem_tip(gem_id, level=0, note="", problem=""):
             head.append(title)
     box.append(head)
     body = column(4, "body")
-    if problem:
-        body.append(label(problem, "worse", width=52))
     if text.description:
         body.append(label(text.description, width=52))
     for effect in text.effects[:MAX_EFFECTS]:
@@ -38,14 +36,14 @@ def gem_tip(gem_id, level=0, note="", problem=""):
     return box
 
 
-def describe(widget, gem_id, level=0, note="", problem=""):
+def describe(widget, gem_id, level=0, note=""):
     """Enseña lo que hace la gema al pasar por encima del control o al enfocarlo; si no se conoce, solo su nota."""
     def asked(_, x, y, keyboard, tooltip):
-        content = gem_tip(gem_id, level, note, problem)
+        content = gem_tip(gem_id, level, note)
         if content:
             tooltip.set_custom(content)
         else:
-            tooltip.set_text(" ".join(filter(None, (problem, note))) or (gem.name if (gem := find_gem(gem_id)) else gem_id))
+            tooltip.set_text(note or (gem.name if (gem := find_gem(gem_id)) else gem_id))
         return True
 
     widget.set_has_tooltip(True)
