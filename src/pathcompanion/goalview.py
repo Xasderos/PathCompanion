@@ -11,7 +11,8 @@ from pathcompanion.goalmodel import (
     GoalGear, GoalTree, add_skill, add_support, ladder_text, remove_entry, replace_gem, slot_bases, slot_uniques)
 from pathcompanion.inventory import Inventory, Tile
 from pathcompanion.itemview import column, label
-from pathcompanion.passives import all_gems, find_gear, gear_level
+from pathcompanion.passives import all_gems, find_gear, find_gem, gear_level
+from pathcompanion.pictures import paint
 from pathcompanion.plan import gem_name
 from pathcompanion.treeview import TreeCanvas, ascendancy_name
 
@@ -153,9 +154,10 @@ class Picker(Adw.Dialog):
         item.set_child(box)
 
     def _bind(self, _, item):
-        _, icon, title, detail, _ = self._options[int(item.get_item().get_string())]
+        value, icon, title, detail, _ = self._options[int(item.get_item().get_string())]
         image = item.get_child().get_first_child()
         image.set_from_icon_name(icon)
+        paint(image, lineage(value))
         name = image.get_next_sibling().get_first_child()
         name.set_label(title)
         name.get_next_sibling().set_label(detail)
@@ -165,6 +167,12 @@ class Picker(Adw.Dialog):
         value = self._options[int(self._model.get_string(position))][0]
         self.close()
         self._chosen(value)
+
+
+def lineage(gem_id):
+    """Su nombre si es una gema de linaje, las únicas de las que hay imagen, o ""."""
+    gem = find_gem(gem_id) if isinstance(gem_id, str) else None
+    return gem.name if gem and gem.kind == "l" else ""
 
 
 def gem_options(kinds, by_kind=False):
@@ -189,7 +197,7 @@ def gem_card(skill, change=None, choose=None, remove=None):
     """
     card = column(8, "gem-card")
     top = Gtk.Box(spacing=12)
-    icon = Gtk.Image(icon_name=gem_icon(skill["id"]), pixel_size=52, css_classes=["gem"])
+    icon = paint(Gtk.Image(icon_name=gem_icon(skill["id"]), pixel_size=52, css_classes=["gem"]), lineage(skill["id"]))
     if change:
         button = Gtk.Button(child=icon, css_classes=["gem-button", "flat"])
         button.update_property([Gtk.AccessibleProperty.LABEL], [f"Change {gem_name(skill['id'])}"])
@@ -215,7 +223,7 @@ def gem_card(skill, change=None, choose=None, remove=None):
         name = gem_name(entry["id"])
         bad = f"{name} does not seem to work with {gem_name(skill['id'])}." if entry["id"] in useless else ""
         box = column(3)
-        box.append(Gtk.Image(icon_name=gem_icon(entry["id"]), pixel_size=34, css_classes=["gem"]))
+        box.append(paint(Gtk.Image(icon_name=gem_icon(entry["id"]), pixel_size=34, css_classes=["gem"]), lineage(entry["id"])))
         box.append(Gtk.Label(label=name, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, justify=Gtk.Justification.CENTER, max_width_chars=9,
                              width_chars=8, css_classes=["slot-name", *(["worse"] if bad else [])]))
         if choose:

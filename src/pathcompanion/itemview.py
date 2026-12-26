@@ -7,6 +7,7 @@ from pathcompanion import equipment
 from pathcompanion.affixes import find_ladder, find_pool, is_explicit, values
 from pathcompanion.item import plain_line
 from pathcompanion.market import Quote
+from pathcompanion.pictures import paint
 from pathcompanion.rangebar import RangeBar
 from pathcompanion.trade import STATUSES, Filter, build_link, build_query, open_link
 
@@ -234,8 +235,13 @@ def price_view(market, item, resized=lambda: None):
         while child := box.get_first_child():
             box.remove(child)
         if isinstance(result, Quote):
-            box.append(row(label("Price"), label(result.price, "price")))
-            box.append(label(" · ".join(result.details), "dim"))
+            line, texts = Gtk.Box(spacing=12), column(4)
+            texts.set_hexpand(True)
+            texts.append(row(label("Price"), label(result.price, "price")))
+            texts.append(label(" · ".join(result.details), "dim", width=38))
+            line.append(paint(Gtk.Image(icon_name="pc-orb", pixel_size=48), item.name, result.picture))
+            line.append(texts)
+            box.append(line)
         else:
             box.append(label(result, "dim"))
         resized()
@@ -257,6 +263,16 @@ def save_buttons(slots, save):
         button.connect("clicked", lambda _, slot=slot: save(slot))
         group.append(button)
     box.append(group)
+    return box
+
+
+def material_icons(names, size=28):
+    """Las imágenes de lo que se usa en un paso de una receta, o None si no usa nada."""
+    if not names:
+        return None
+    box = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+    for name in names:
+        box.append(paint(Gtk.Image(icon_name="pc-orb", pixel_size=size, tooltip_text=name), name))
     return box
 
 

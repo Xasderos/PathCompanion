@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from gi.repository import GLib
 
 from pathcompanion.equipment import possible_slots
-from pathcompanion.net import NINJA
+from pathcompanion.net import NINJA, picture_path
+from pathcompanion.passives import all_gems
 from pathcompanion.settings import load_settings, load_text
 
 CACHE_SECONDS = 3600  # poe.ninja actualiza cada hora y pide no consultar más a menudo
+PICTURE_LIST_SECONDS = 7 * 86400  # para saber qué imagen tiene cada cosa no hace falta una lista reciente
 PAUSE_SECONDS = 300   # tras un error, antes de volver a intentarlo
 _OTHER_GEAR = {"Jewels", "Charms", "Life Flasks", "Mana Flasks", "Relics", "Tablet", "Tablets"}
 _EXCHANGE_HINTS = [
@@ -28,6 +30,7 @@ _UNITS = {"divine": "div", "exalted": "ex", "chaos": "chaos"}
 class Quote:
     price: str
     details: list[str] = field(default_factory=list)
+    picture: str = ""  # ruta de su imagen, para pictures.py
 
 
 @dataclass
@@ -52,6 +55,18 @@ class Prices:
         return money(value, self.primary, self.rates)
 
 
+def plain_name(name):
+    """Sin acentos: poe.ninja los pone en nombres que en los datos de las gemas no los llevan."""
+    return GLib.str_to_ascii(name, None)
+
+
+def exchange_kind(name):
+    """La lista de poe.ninja en la que debería estar."""
+    if any(gem.kind == "l" and gem.name == name for gem in all_gems()):
+        return "LineageSupportGems"
+    return next((kind for pattern, kind in _EXCHANGE_HINTS if re.search(pattern, name)), "Currency")
+
+
 def exchange_types(item):
     if item.item_class in ("Support Gems", "Skill Gems"):
         return ["LineageSupportGems"]
@@ -68,7 +83,8 @@ def summarize(data):
         if name and line.get("primaryValue"):
             entries.append([name, line.get("baseType", ""), bool(line.get("corrupted")), float(line["primaryValue"]), line.get("listingCount")])
     rates = {k: float(v) for k, v in data["core"]["rates"].items()}
-    return {"primary": data["core"]["primary"], "rates": rates, "entries": entries}
+    pictures = {plain_name(i["name"]): path for i in data.get("items", []) if (path := picture_path(i.get("image")))}
+    return {"primary": data["core"]["primary"], "rates": rates, "entries": entries, "pictures": pictures}
 
 
 def find_entry(overview, item):
@@ -144,6 +160,17 @@ class Market:
 
         self._overview("exchange/current", kind, league, loaded)
 
+    def pictures(self, kind, online, done):
+        """Llama a done({nombre sin acentos: ruta de su imagen} o None, si se acaba de descargar). Sirve la lista de cualquier liga."""
+        row = self._with_db(lambda db: db.execute(
+            "SELECT fetched_at, data FROM price_cache WHERE key LIKE ? ORDER BY fetched_at DESC LIMIT 1", (f"%/{kind}",)).fetchone())
+        saved = json.loads(row[1]).get("pictures") if row else None
+        if not online or saved and self._now() - row[0] < PICTURE_LIST_SECONDS:
+            done(saved, False)
+            return
+        self._league(lambda league: self._overview("exchange/current", kind, league, lambda overview, age: done(
+            overview.get("pictures") if overview else None, not age)), lambda _: done(None, False))
+
     def leagues(self, done):
         """Llama a done(ligas, segundos desde la descarga); ligas es None si no hay datos."""
         self._cached("leagues", "leagues", lambda data: [str(league["id"]) for league in data], done)
@@ -200,7 +227,7 @@ class Market:
         if listings:
             details.append(f"{listings} listed")
         details.append(f"poe.ninja, {league}, {_age(age)}")
-        return Quote(money(value, *units), details)
+        return Quote(money(value, *units), details, overview.get("pictures", {}).get(plain_name(entry[0]), ""))
 
     def _cached(self, key, query, convert, done):
         row = self._with_db(lambda db: db.execute("SELECT fetched_at, data FROM price_cache WHERE key = ?", (key,)).fetchone())

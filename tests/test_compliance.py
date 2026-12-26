@@ -45,7 +45,9 @@ class ComplianceTest(unittest.TestCase):
 
     def test_network_is_limited_to_net(self):
         self.assertEqual(check_source('from gi.repository import Soup\nx = "https://poe.ninja/poe2/api/economy/"', "net.py"), [])
-        for url in ("https://www.pathofexile.com/trade2", "https://poe.ninja/poe2/api/builds", "http://example.com"):
+        self.assertEqual(check_source('x = "https://assets.poe.ninja/poe2/items/"', "net.py"), [])
+        self.assertTrue(check_source('x = "https://assets.poe.ninja/poe2/items/"', "pictures.py"))
+        for url in ("https://web.poecdn.com/gen/image/", "https://www.pathofexile.com/trade2", "https://poe.ninja/poe2/api/builds", "http://example.com"):
             self.assertTrue(check_source(f'x = "{url}"', "net.py"))
         self.assertTrue(check_source("from gi.repository import Soup", "market.py"))
 
