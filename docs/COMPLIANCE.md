@@ -46,6 +46,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 - `inspect` solo usa el texto para mostrar el panel y lo que el usuario pida desde él (verlo en la ventana o guardarlo como equipado), sin volver a leer el portapapeles. También consulta su precio (ver «Precios»). `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25) y no envía nada. Lo que no es un objeto se descarta.
 - El panel es una superficie independiente del compositor (layer-shell). No se engancha al juego, no lee la pantalla y no recibe el teclado.
 - El panel de un objeto acepta clics para sus propios controles (pedido por el usuario el 2026-12-25). Solo afectan a esta aplicación y a sus datos locales: nunca se reenvían al juego ni provocan acciones en él. Los avisos dejan pasar los clics.
+- El panel del plan (pedido por el usuario el 2026-12-26) cumple lo mismo. Se muestra y se oculta con su propio atajo, no lee el portapapeles ni nada del juego, y los pasos solo los marca el usuario. Al mostrarlo, o al inspeccionar un objeto, se releen el `.build` objetivo y la build enlazada de PoB, siempre por esa pulsación.
 
 ## Importar el personaje desde Path of Building
 

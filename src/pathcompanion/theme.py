@@ -33,6 +33,12 @@ preferencesgroup > box > box.header label.heading { font-family: "Fontin SmallCa
 .flag { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; }
 .flag.bad { color: var(--error-color); border-color: alpha(var(--error-color), 0.5); }
 .better { color: var(--success-color); } .worse { color: var(--error-color); }
+.mixed, .headline.same { color: @pc_gold; }
+.verdict { border: 1px solid alpha(@pc_edge, 0.7); border-radius: 3px; padding: 6px 9px; font-size: 12px; }
+.headline { font-size: 14px; font-weight: 600; }
+.plan-panel .done { opacity: 0.5; }
+.plan-panel .step { padding: 3px 0; }
+.plan-panel .body button.flat { border: none; padding: 3px 8px; }
 .tier { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
 .tier.top { border-color: @pc_gold; color: @pc_gold; background: alpha(@pc_gold, 0.14); }
 .tier.good { border-color: alpha(@pc_gold, 0.6); color: @pc_gold; }

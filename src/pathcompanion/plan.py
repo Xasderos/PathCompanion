@@ -5,7 +5,7 @@ from pathcompanion.affixes import template
 from pathcompanion.attributes import ATTRIBUTES, Outfit, State, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.item import Item
-from pathcompanion.passives import MAX_LEVEL, Budget, Move, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, plan_route, simpler_supports
+from pathcompanion.passives import MAX_LEVEL, Budget, Move, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
     CAMPAIGN_END, ELEMENTS, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
     penalty, search_for, settle, slot_base, stand_in)
@@ -46,6 +46,16 @@ class Phase:
 
 
 @dataclass
+class Target:
+    """Lo que la build lleva en un hueco."""
+    title: str
+    unique: str  # nombre, si es un objeto único
+    item_class: str  # "" si no se sabe
+    wants: list[str]
+    owned: bool
+
+
+@dataclass
 class Plan:
     phases: list[Phase]
     notes: list[str]
@@ -56,6 +66,8 @@ class Plan:
     ascendancy: str = ""  # identificador de la que tendrá
     ascended: list[int] = field(default_factory=list)  # pasivas de ascendencia que ya tiene y conserva
     choices: dict[int, str] = field(default_factory=dict)  # atributo que elegir en las pasivas nuevas que dan uno
+    targets: dict[str, Target] = field(default_factory=dict)  # hueco -> pieza de la build
+    outfit: Outfit | None = None  # con el equipo que lleva ahora, para probar otras piezas en cada estado del árbol
 
 
 @dataclass
@@ -123,6 +135,7 @@ class _Planner:
         wanted = data.get("ascendancy")
         self.wanted_ascendancy = self.tree.find_ascendancy(wanted) if isinstance(wanted, str) else ""
         self.texts = {}  # pasiva -> nota del autor
+        self.targets = {}
         self.returned_ascendancy = set()
 
     def plan(self):
@@ -180,7 +193,10 @@ class _Planner:
         ascendancy = self.wanted_ascendancy if self.same_class and self.wanted_ascendancy else self.ascendancy
         kept = sorted(current_ascendancy - self.returned_ascendancy)
         choices = {n: a for n, a in self.outfit.choices.items() if n not in self.me.attributes}
-        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices)
+        outfit = self._outfit(self.outfit.states)
+        outfit.choices, outfit.bonus = dict(self.outfit.choices), self.outfit.bonus
+        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
+                    self.targets, outfit)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
@@ -410,7 +426,15 @@ class _Planner:
         """Pasivas que conservar o añadir para tener un atributo: primero las que ya tiene y pensaba devolver."""
         index, number, attribute, amount = problem
         found = {}
-        options = [n for n, s in current.items() if s in (0, number) and n not in goal]
+        # Una que se va a conservar puede devolverse un tiempo si las que la sostienen sobran: se conservan también estas.
+        allowed = {n: s for n, s in current.items() if s in (0, number)}
+        there = outfit.states[index].passives
+        for node in allowed:
+            if goal.get(node) == current[node] and node not in there and (outfit.grips(node) if attribute == "grip" else outfit.gives(node, attribute) >= 5):
+                found |= {n: current[n] for n in path_to(self.tree, self.tree.starts[self.me.class_name], allowed, node) if goal.get(n) != current[n]}
+        if found:
+            return found
+        options = [n for n in allowed if n not in goal]
         if attribute == "grip":
             return {n: current[n] for n in options if outfit.grips(n)}
         near = connected(self.tree, self.tree.starts[self.me.class_name], current)
@@ -688,7 +712,8 @@ class _Planner:
         """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
         steps, owned = [], self._owned()
         wanted = _wanted(self.data.get("inventory_slots", []), self.me.level)
-        for item in wanted:
+        # Si un hueco cambia de pieza con el nivel, su objetivo es la que toca ahora.
+        for item in sorted(wanted, key=lambda w: (w.start > self.me.level, w.start)):
             entry = item.entry
             place = entry["inventory_id"], entry.get("slot_x") or 0
             slot = SLOTS.get(place) or f"{place[0]}{f' ({place[1] + 1})' if place[1] else ''}"
@@ -698,15 +723,18 @@ class _Planner:
             rows = [line.strip() for line in text.splitlines() if line.strip()]
             # Path of Building pone el nombre de la pieza en las primeras líneas.
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
-            if unique.casefold() in names if unique else titled:
+            known = find_gear(unique) if unique else None
+            wants = [_unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
+            stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
+            owned_already = bool(unique.casefold() in names if unique else titled)
+            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", wants, owned_already))
+            if owned_already:
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
             title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
             level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2])))
             weapon = place[0].startswith(("Weapon", "Offhand"))
-            known = find_gear(unique) if unique else None
-            wants = [_unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
-            base = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None) or slot_base(slot, current)
+            base = stated or slot_base(slot, current)
             search, item_level = None, 0
             if unique and base:
                 search = Item(base[0], "Unique", unique, base[1])

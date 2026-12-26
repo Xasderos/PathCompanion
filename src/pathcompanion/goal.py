@@ -1,0 +1,85 @@
+"""El plan de cada personaje hacia una build, compartido por la ventana y los paneles: solo se rehace si cambia algo."""
+from dataclasses import dataclass
+from pathlib import Path
+
+from pathcompanion import equipment, sync
+from pathcompanion.builds import BuildError, Library, default_folder
+from pathcompanion.plan import Plan, make_plan
+from pathcompanion.pob import Build
+from pathcompanion.settings import load_folder, load_settings
+from pathcompanion.verdict import judge
+
+OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins")
+
+
+@dataclass
+class Found:
+    character: str
+    plan: Plan
+    checks: set[str]  # copia: marcar pasos en un sitio no cambia lo que otro cree estar mostrando
+    data: dict
+    build: str  # nombre del archivo
+    me: Build
+    settings: dict
+    quests: int | None
+
+    def judge(self, item):
+        return judge(item, self.me, self.plan, self.settings["resist_goal"], self.quests)
+
+
+class Plans:
+    def __init__(self, open_db):
+        self._open_db = open_db
+        self._made = {}  # (personaje, build) -> (de qué ha salido, plan)
+
+    def _database(self, work):
+        db = self._open_db()
+        try:
+            return work(db)
+        finally:
+            db.close()
+
+    def goal(self):
+        """Archivo de la build que el personaje activo tiene como objetivo, o ""."""
+        def read(db):
+            character = equipment.active_character(db)
+            return equipment.load_goal(db, character) if character else ""
+
+        return self._database(read)
+
+    def load(self, build="", character=None):
+        """El plan hacia ese archivo o, sin él, hacia el objetivo. Lanza BuildError con el motivo si no se puede."""
+        def read(db):
+            active = character or equipment.active_character(db)
+            if not active:
+                raise BuildError("Add your character in the PathCompanion window first.")
+            name = build or equipment.load_goal(db, active)
+            if not name:
+                raise BuildError("No goal chosen. Open “Builds” in PathCompanion and press the star of a build.")
+            sync.refresh(db, active)
+            return (active, name, load_folder(db) or default_folder(), load_settings(db), *equipment.load_character(db, active),
+                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name))
+
+        active, name, folder, settings, title, me, quests, checks = self._database(read)
+        if not folder:
+            raise BuildError("Choose the builds folder first.")
+        library = Library(folder)
+        path = library.folder / name
+        if not path.exists():
+            raise BuildError(f"“{Path(name).stem}” is no longer in the builds folder. Choose another one in “Builds”.")
+        data = library.load(path).data
+        points, *others = (settings[key] for key in OPTIONS)
+        source = me, points, others, quests, data
+        made = self._made.get((active, name))
+        if not made or made[0] != source:
+            plan = make_plan(me, data, points, quests, *others)
+            made = self._made[active, name] = source, plan
+            # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
+            gone = checks - {step.key for phase in plan.phases for step in phase.steps}
+            for step in gone:
+                self.check(name, step, False, active)
+            checks -= gone
+        return Found(title, made[1], checks, data, name, me, settings, quests)
+
+    def check(self, build, step, done, character=None):
+        self._database(lambda db: equipment.save_check(db, character or equipment.active_character(db), build, step, done))

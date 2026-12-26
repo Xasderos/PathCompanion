@@ -17,7 +17,7 @@ Asigna los atajos en la pestaña «Shortcuts» (solo niri). La app avisa si una 
 
 Si defines un atajo a mano, incluye siempre `repeat=false`: garantiza una sola lectura del portapapeles por pulsación.
 
-Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipado.
+Los ejemplos de abajo usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipado. El panel del plan tiene su propio atajo, «Show or hide the plan».
 
 ## Usar
 
@@ -125,6 +125,24 @@ En «Options», dentro del plan:
 
 En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) y si se proponen piezas intermedias.
 
+### Ver el plan sobre el juego
+
+En «Builds», pulsa la estrella de una build para marcarla como objetivo de tu personaje. Después asigna un atajo a «Show or hide the plan»: muestra u oculta un panel con los pasos, independiente del de los objetos. Los dos pueden estar a la vez.
+
+El panel enseña una fase cada vez, empezando por la primera que tenga algo pendiente. Las flechas cambian de fase, la casilla marca un paso como hecho (también en la ventana) y la flecha de cada paso muestra sus detalles. No se oculta solo. Su posición se elige en «Settings».
+
+### Saber si un objeto mejora el plan
+
+Con una build marcada como objetivo, el panel que sale al inspeccionar un objeto dice si es una mejora para el plan. Sirve igual en la pestaña «Inspect». Tiene en cuenta, por orden:
+
+1. **Si puedes llevarlo** ahora con el resto de tu equipo: nivel, atributos y manos libres. También avisa si dejarías de poder llevarlo todo al seguir el plan.
+2. **Las resistencias elementales** que te faltan para el objetivo.
+3. **Los modificadores que pide la build** en ese hueco, comparados con los de tu pieza.
+
+El resultado es «Upgrade», «Not an upgrade», «Trade-off» (mejora una cosa y empeora otra) o «About the same». En anillos y armas se valora cada hueco. No juzga el daño ni otras defensas: para eso está la tabla. Tampoco valora joyas, frascos ni «charms». Se desactiva en «Settings».
+
+### Cómo se cuentan los puntos
+
 Los puntos se cuentan por conjunto de armas, como en el juego: con cada uno valen las pasivas comunes y las suyas, y lo que gastas en un conjunto no resta a los otros. En cada conjunto se pueden especializar los puntos de misiones (hasta 24) y los que convierta tu ascendencia.
 
 Límites:
@@ -142,7 +160,7 @@ Los datos del árbol son la exportación oficial de GGG, y los de gemas, runas, 
 
 ## Privacidad
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), los pasos del plan que marcas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Search on trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), la build objetivo y los pasos del plan que marcas, las piezas que marcas como equipadas, tus ajustes y la última lista de precios de poe.ninja. De Path of Building solo lee el archivo de la build enlazada, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja para los precios, y no le envía el objeto. «Search on trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
 
 ## Desarrollar
 

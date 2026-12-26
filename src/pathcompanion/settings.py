@@ -17,9 +17,12 @@ DEFAULTS = {
     "phase_points": 10,  # pasivas nuevas por fase del plan
     "resist_goal": 75,   # resistencias elementales que el plan intenta alcanzar antes que nada; 0 para no mirarlas
     "lineage_level": 65, # nivel desde el que el plan propone las gemas de linaje, que no se graban
+    "judge": 1,          # al inspeccionar, decir si el objeto mejora el plan hacia la build objetivo
+    "plan_horizontal": 0, # posición del panel del plan, como la del otro
+    "plan_vertical": 0,
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
 }
-LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
+LIMITS = {"horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "min_percent": (50, 100),
           "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100)}
 
 

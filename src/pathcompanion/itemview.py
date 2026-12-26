@@ -335,7 +335,56 @@ def header(item):
     return box
 
 
-def item_view(item, equipped=None, warning="", entries=None, price=None, trade=None, actions=None):
+def verdict_view(load, resized=lambda: None):
+    """Caja que dice si el objeto mejora el plan. «load» devuelve [Verdict] y puede tardar: se llama con el panel ya a la vista.
+
+    None si no hay veredictos que dar; un texto, si no se ha podido calcular.
+    """
+    box = column(2, "verdict")
+    box.append(label("Checking your plan…", "dim"))
+
+    def fill():
+        found = load()
+        while child := box.get_first_child():
+            box.remove(child)
+        if isinstance(found, str):
+            box.append(label(found, "dim"))
+        elif found:
+            _show_verdicts(box, found)
+        else:
+            box.set_visible(False)
+        resized()
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add(60, fill)
+    return box
+
+
+def _show_verdicts(box, found):
+    first, *others = found
+    marks = {"better": "▲", "worse": "▼", "mixed": "◆", "same": "="}
+
+    def headline(verdict, *classes):
+        color = "mixed" if verdict.blocked and verdict.kind == "better" else verdict.kind
+        return label(f"{marks[verdict.kind]} {verdict.title}", color, *classes)
+
+    box.append(headline(first, "headline"))
+    if first.current:
+        box.append(label(f"{first.slot}, versus {first.current}", "dim"))
+    for text, detail, kind in first.lines:
+        line = row(label(text, *filter(None, [kind]), width=30), label(detail, "dim", width=24))
+        line.get_last_child().set_wrap(True)
+        line.get_last_child().set_xalign(1)
+        line.get_last_child().set_justify(Gtk.Justification.RIGHT)
+        box.append(line)
+    for verdict in others:
+        line = headline(verdict)
+        line.set_label(f"{verdict.slot}: {line.get_label()}")
+        line.set_tooltip_text("\n".join(" · ".join(filter(None, (text, detail))) for text, detail, _ in verdict.lines) or None)
+        box.append(line)
+
+
+def item_view(item, equipped=None, warning="", entries=None, price=None, trade=None, actions=None, verdict=None):
     """entries son los modificadores preparados para buscar; sin ellos, solo se muestran."""
     panel = column(0, "panel")
     panel.append(header(item))
@@ -347,6 +396,8 @@ def item_view(item, equipped=None, warning="", entries=None, price=None, trade=N
         box.append(label(warning, "worse"))
     if price:
         box.append(price)
+    if verdict:
+        box.append(verdict)
 
     if table := stats_table(item, equipped or {}):
         box.append(table)

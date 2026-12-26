@@ -13,7 +13,7 @@ ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
 WEAPONS = {1: ("Weapon 1", "Weapon 2"), 2: ("Weapon 1 Swap", "Weapon 2 Swap"), 3: ("Weapon 1 Set 3", "Weapon 2 Set 3")}
 _ALL_WEAPONS = {slot for slots in WEAPONS.values() for slot in slots}
 _CASTER = {"Wands", "Staves", "Sceptres"}
-_BIG = {"Two Hand Axes", "Two Hand Maces", "Two Hand Swords"}
+BIG = {"Two Hand Axes", "Two Hand Maces", "Two Hand Swords"}
 _BIG_IN_ONE_HAND = "You can wield Two-Handed Axes, Maces and Swords in one hand"
 _RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 _parsed = {}
@@ -211,7 +211,7 @@ class Outfit:
     def _grips(self, index, number, worn):
         both = [worn.get(slot) for slot in WEAPONS[number]]
         # Con un arma a dos manos no cabe nada en la otra mano, salvo que la pasiva lo permita.
-        return not all(both) or not any(w.item_class in _BIG for w in both) or self._total(index, number, worn).grip
+        return not all(both) or not any(w.item_class in BIG for w in both) or self._total(index, number, worn).grip
 
     def _numbers(self, index):
         third = any("w" in self._tree.nodes[n].flags for n in self.states[index].ascendancy)

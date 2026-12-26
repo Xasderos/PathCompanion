@@ -18,8 +18,9 @@ INCLUDE = f'include optional=true "./{OWN_FILE}"'
 ACTIONS = {
     "inspect": "Inspect item",
     "equip": "Save as equipped",
+    "plan": "Show or hide the plan",
     "open": "Open PathCompanion",
-    "hide": "Hide the panel",
+    "hide": "Hide the panels",
 }
 MODIFIERS = ("Mod", "Super", "Ctrl", "Alt", "Shift")
 _ALIASES = {"win": "super", "control": "ctrl", "mod5": "iso_level3_shift"}

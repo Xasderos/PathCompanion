@@ -149,6 +149,25 @@ def save_quest_points(db, character, points):
         db.execute("INSERT INTO plan_option VALUES (?, ?)", (character, points))
 
 
+def load_goal(db, character):
+    """Archivo de la build que el personaje tiene como objetivo, o ""."""
+    row = db.execute("SELECT build FROM plan_goal WHERE character_id = ?", (character,)).fetchone()
+    return row[0] if row else ""
+
+
+def save_goal(db, character, build):
+    db.execute("DELETE FROM plan_goal WHERE character_id = ?", (character,))
+    if build:
+        db.execute("INSERT INTO plan_goal VALUES (?, ?)", (character, build))
+
+
+def rename_build(db, old, new):
+    """Conserva el objetivo y los pasos marcados cuando la app cambia el nombre del archivo."""
+    if old != new:
+        db.execute("UPDATE plan_goal SET build = ? WHERE build = ?", (new, old))
+        db.execute("UPDATE OR REPLACE plan_check SET build = ? WHERE build = ?", (new, old))
+
+
 def list_characters(db):
     """[(id, nombre, clase, nivel, activo, archivo enlazado o None)]"""
     return db.execute("""SELECT c.id, c.name, coalesce(nullif(c.ascendancy, ''), c.class, ''), c.level, c.active, l.path

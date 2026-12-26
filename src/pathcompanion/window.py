@@ -7,8 +7,8 @@ from pathcompanion import equipment, sync
 from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button
-from pathcompanion.plan import make_plan, plan_build
+from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button, verdict_view
+from pathcompanion.plan import plan_build
 from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
@@ -19,8 +19,9 @@ SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots"
 ACTION_HELP = {
     "inspect": "After you copy an item in game with Ctrl+C, compares it with your gear, shows its tiers and prepares the trade search.",
     "equip": "After you copy an item in game with Ctrl+C, saves it as equipped.",
+    "plan": "Shows the steps towards your goal build over the game. Press it again to hide them. Choose the goal under “Builds”.",
     "open": "Shows this window.",
-    "hide": "Dismisses the panel without waiting or using the mouse.",
+    "hide": "Dismisses the item panel or, if there is none, the plan.",
 }
 DISCLAIMER = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
 
@@ -75,7 +76,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._character_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._character_page, "character", "Character", "avatar-default-symbolic")
         self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspect", "system-search-symbolic")
-        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan)
+        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan,
+                                       app.plans.goal, self._set_goal, self._build_renamed)
         self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "view-list-symbolic")
         self._shortcuts_page = Adw.Bin()
         self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic")
@@ -375,51 +377,38 @@ class MainWindow(Adw.ApplicationWindow):
         buttons = save_buttons(equipment.possible_slots(item.item_class) if active else (),
                                lambda slot: self.toast(app.equip(item, text, slot)))
         trade = trade_button(app.market, item, entries, settings) if can_search(item, entries) else None
-        self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons))
+        self._result.set_child(item_view(item, equipped, warning, entries, price_view(app.market, item), trade, buttons,
+                                         verdict_view(lambda: app.judge(item)) if app.can_judge(item) else None))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
     # Plan
 
     def _show_plan(self, path):
+        if self._plan:
+            return
         character = self._database(equipment.active_character)
         if not character:
             self.toast("Add your character under “Character” first: the plan starts from its current state.")
             return
-        state = {}
+        app, name = self.get_application(), Path(path).name
+        shown = []
 
         def load():
-            """Rehace el plan solo si han cambiado el personaje, la build o los ajustes."""
             try:
-                data = self._builds_page.load(path)
+                shown[:] = [app.plans.load(name, character)]
             except BuildError as error:
-                if not state:
+                if not shown:
                     raise
                 self._plan.toast(str(error))
-                return state["shown"]
-
-            def read(db):
-                sync.refresh(db, character)
-                return (*equipment.load_character(db, character), load_settings(db), equipment.load_quest_points(db, character),
-                        equipment.load_checks(db, character, path.name))
-
-            name, build, settings, quests, checks = self._database(read)
-            choices = [settings[key] for key in ("phase_points", "resist_goal", "lineage_level", "stand_ins")]
-            source = (name, build, choices, quests, data)
-            if state.get("source") != source:
-                plan = make_plan(build, data, choices[0], quests, *choices[1:])
-                # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
-                pending = {step.key for phase in plan.phases for step in phase.steps}
-                for step in checks - pending:
-                    self._database(lambda db, step=step: equipment.save_check(db, character, path.name, step, False))
-                state.update(source=source, data=data, lineage=choices[2], plan=plan, shown=(name, plan, checks & pending))
-            return state["shown"]
+            return shown[0].character, shown[0].plan, shown[0].checks
 
         def check(step, done):
-            self._database(lambda db: equipment.save_check(db, character, path.name, step, done))
+            app.plans.check(name, step, done, character)
+            app.refresh_plan()
 
         def export():
-            return self._builds_page.add_data(plan_build(state["plan"], state["data"], state["lineage"]))
+            return self._builds_page.add_data(plan_build(shown[0].plan, shown[0].data, shown[0].settings["lineage_level"]))
 
         def trade(item):
             settings = self._database(load_settings)
@@ -435,6 +424,7 @@ class MainWindow(Adw.ApplicationWindow):
 
             self._database(store)
             self._phase_row.set_value(size)  # la misma opción está en «Ajustes»
+            app.refresh_plan()
 
         def closed(_):
             self._plan = None
@@ -442,12 +432,41 @@ class MainWindow(Adw.ApplicationWindow):
         options = self._database(lambda db: (equipment.load_quest_points(db, character), load_settings(db)["phase_points"], LIMITS["phase_points"]))
 
         try:
-            self._plan = PlanDialog(self._builds_page.load(path)["name"], load, check, export, trade, options, save)
+            load()
+            self._plan = PlanDialog(shown[0].data["name"], load, check, export, trade, options, save)
         except BuildError as error:
             self.toast(str(error))
             return
         self._plan.connect("closed", closed)
         self._plan.present(self)
+
+    # Build objetivo
+
+    def show_goal(self):
+        """Abre el plan de la build objetivo."""
+        self._stack.set_visible_child_name("builds")
+        if goal := self.get_application().plans.goal():
+            self._show_plan(goal)
+
+    def reload_plan(self):
+        if self._plan:
+            self._plan.reload()
+
+    def _set_goal(self, name):
+        def store(db):
+            character = equipment.active_character(db)
+            if not character:
+                return "Add your character under “Character” first."
+            equipment.save_goal(db, character, name)
+            return ""
+
+        problem = self._database(store)
+        self.get_application().refresh_plan()
+        return problem
+
+    def _build_renamed(self, old, new):
+        self._database(lambda db: equipment.rename_build(db, old, new))
+        self.get_application().refresh_plan()
 
     # Carpeta de builds
 
@@ -524,7 +543,11 @@ class MainWindow(Adw.ApplicationWindow):
                        "Repeating the inspect shortcut without copying another item closes the panel."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
              (self._build_folder_row(),)),
+            ("Plan panel", "Shows the steps towards your goal build over the game. Set its shortcut under “Shortcuts”.", (
+                choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),
+                choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]))),
             ("Plan", "How the steps towards a build are ordered. Applies when you open a plan.", (
+                switch("judge", "Judge items against your goal", "When inspecting an item, says whether it is an upgrade for your plan."),
                 self._phase_row,
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),

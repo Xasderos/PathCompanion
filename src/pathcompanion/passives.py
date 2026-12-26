@@ -246,6 +246,13 @@ def connected(tree, start, taken):
     return main
 
 
+def path_to(tree, start, allowed, node):
+    """Pasivas de «allowed» por las que se llega a una, incluida ella; vacío si no se llega."""
+    found = {start: (0, None)}
+    _paths(tree, found, lambda n: 1 if n in allowed else None)
+    return [n for n in _trace(found, node) if n != start] if node in found else []
+
+
 def _paths(tree, found, cost):
     """Completa «found», {pasiva: (coste, anterior)}, con lo que se alcanza desde ella. «cost» devuelve None si no se puede pasar."""
     layers, total = {}, 0

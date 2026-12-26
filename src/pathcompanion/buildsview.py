@@ -43,12 +43,15 @@ def folder_dialog(window, on_path):
 
 
 class BuildsPage(Adw.Bin):
-    def __init__(self, window, folder, choose_folder, plan):
+    def __init__(self, window, folder, choose_folder, plan, goal, set_goal, renamed):
         super().__init__()
         self._window = window
         self._folder = folder
         self._choose_folder = choose_folder
         self._plan = plan
+        self._goal = goal
+        self._set_goal = set_goal
+        self._renamed = renamed
         self._library = None
         self._shown = None
 
@@ -61,7 +64,7 @@ class BuildsPage(Adw.Bin):
                 builds = self._library.builds()
             except BuildError as error:
                 self._library, problem = None, str(error)
-        state = (folder, problem, builds)
+        state = (folder, problem, builds, self._goal())
         if state == self._shown:
             return
         self._shown = state
@@ -76,7 +79,8 @@ class BuildsPage(Adw.Bin):
     def _list(self, builds):
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup(title="Build Planner builds", description=(
-            "Click one to edit it, or “Plan” to bring your character closer to it." if builds else
+            "Click one to edit it, or “Plan” to bring your character closer to it. The star marks your goal: "
+            "the one shown in the plan panel and used to judge items." if builds else
             "The folder is empty. Add a downloaded .build file or create a new build."))
         buttons = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
         for label, action in (("Add file", self._add), ("New", self._create)):
@@ -95,6 +99,9 @@ class BuildsPage(Adw.Bin):
             counts = [f"{len(data[kind])} {LISTS[kind][0].lower()}" for kind in ("passives", "skills") if data.get(kind)]
             row = _row(data["name"], " · ".join(filter(None, (field_text(data, "author"), field_text(data, "ascendancy"), *counts))))
             row.connect("activated", lambda _: self._edit(build.path))
+            is_goal = build.path.name == self._goal()
+            row.add_prefix(_icon_button("starred-symbolic" if is_goal else "non-starred-symbolic", "Stop using it as your goal" if is_goal else "Set as your goal",
+                                        lambda: self._change_goal("" if is_goal else build.path.name, data["name"])))
             plan = Gtk.Button(label="Plan", valign=Gtk.Align.CENTER, tooltip_text="See the steps to bring your character closer to this build")
             plan.connect("clicked", lambda _: self._plan(build.path))
             row.add_suffix(plan)
@@ -120,11 +127,10 @@ class BuildsPage(Adw.Bin):
         self._window.toast(problem or done)
         return problem
 
-    def load(self, path):
-        """Contenido actual de una build de la carpeta."""
-        if not self._library:
-            raise BuildError("Choose the builds folder first.")
-        return self._library.load(path).data
+    def _change_goal(self, name, title):
+        problem = self._set_goal(name)
+        self.reload()
+        self._window.toast(problem or (f"{title} is now your goal" if name else "You have no goal build now"))
 
     def add_data(self, data):
         """Crea una build con ese contenido. Devuelve el resultado para mostrarlo."""
@@ -161,7 +167,7 @@ class BuildsPage(Adw.Bin):
 
     def _rename(self, build):
         self._ask_name("Rename build", "Rename", build.data["name"], lambda name: self._run(
-            lambda library: library.rename(build.path, name), f"Renamed to {name}"))
+            lambda library: self._renamed(build.path.name, library.rename(build.path, name).name), f"Renamed to {name}"))
 
     def _ask_name(self, heading, action, name, accept):
         """Pide un nombre. «accept» devuelve el motivo si no sirve, y entonces se puede corregir."""
@@ -209,7 +215,7 @@ class BuildsPage(Adw.Bin):
         BuildEditor(build, self._save).present(self._window)
 
     def _save(self, build):
-        return self._run(lambda library: library.save(build), "Build saved")
+        return self._run(lambda library: self._renamed(build.path.name, library.save(build).name), "Build saved")
 
 
 class BuildEditor(Adw.Dialog):

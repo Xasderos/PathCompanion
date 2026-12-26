@@ -15,12 +15,15 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
 
 from pathcompanion import equipment
+from pathcompanion.builds import BuildError
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
+from pathcompanion.goal import Plans
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import item_view, message_view, price_view, save_buttons, trade_button
+from pathcompanion.itemview import item_view, message_view, price_view, save_buttons, trade_button, verdict_view
 from pathcompanion.market import Market
 from pathcompanion.net import Client
+from pathcompanion.planpanel import PlanPanel
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
@@ -34,8 +37,10 @@ class Companion(Adw.Application):
         self._read = read
         self._open_db = open_db
         self.market = market or Market(open_db, Client())
-        self._gates = {"inspect": KeyPressGate(), "equip": KeyPressGate()}
+        self.plans = Plans(open_db)
+        self._gates = {command: KeyPressGate() for command in ("inspect", "equip", "plan")}
         self._window = None
+        self._plan = None  # (ventana, panel) del plan, independiente del panel de un objeto
         self._main = None
         self._timer = 0
         self._shown = None  # texto del objeto visible en el panel
@@ -67,8 +72,11 @@ class Companion(Adw.Application):
         elif command == "quit":
             self.quit()
         elif command == "hide":
-            self.hide()
+            self.hide() if self._window else self.hide_plan()
         elif self._gates[command].accept(time.monotonic()):
+            if command == "plan":  # no lee el portapapeles
+                self.toggle_plan()
+                return 0
             item, raw = self._read_item()
             if not item:
                 # El texto que no es un objeto se descarta sin mostrarlo ni guardarlo.
@@ -111,7 +119,8 @@ class Companion(Adw.Application):
         view = item_view(item, equipped, warning, entries, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, item, entries, settings) if can_search(item, entries) else None,
                          save_buttons(equipment.possible_slots(item.item_class) if character else (),
-                                      lambda slot: self.show(message_view(self.equip(item, raw, slot)))))
+                                      lambda slot: self.show(message_view(self.equip(item, raw, slot)))),
+                         verdict_view(lambda: self.judge(item), self._fit_window) if self.can_judge(item) else None)
         self.show(view, lambda: self._open_in_window(raw, entries))
         self._shown = raw
 
@@ -119,6 +128,65 @@ class Companion(Adw.Application):
         # GTK no agranda sola una ventana ya visible cuando crece su contenido.
         if self._window:
             self._window.set_default_size(-1, -1)
+
+    def _settings(self):
+        db = self._open_db()
+        try:
+            return load_settings(db)
+        finally:
+            db.close()
+
+    # Plan
+
+    def can_judge(self, item):
+        return bool(self._settings()["judge"] and equipment.possible_slots(item.item_class) and self.plans.goal())
+
+    def judge(self, item):
+        """[Verdict] del objeto para la build objetivo, o el motivo si no se puede."""
+        try:
+            return self.plans.load().judge(item)
+        except BuildError as error:
+            return str(error)
+
+    def toggle_plan(self):
+        if self._plan:
+            self.hide_plan()
+            return
+        settings = self._settings()
+        panel = PlanPanel(self.plans.load, self._check_step, self._fit_plan)
+        view = self._with_controls(panel, settings["margin"], self._open_plan, self.hide_plan)
+        window = self._layer_window(view, settings["plan_horizontal"], settings["plan_vertical"], settings["margin"])
+        self._plan = window, panel
+        window.present()
+        # Rehacer el plan puede tardar un par de segundos: el panel ya está a la vista.
+        GLib.timeout_add(60, self.refresh_plan)
+
+    def refresh_plan(self):
+        """Pone al día el panel del plan, si está a la vista."""
+        if self._plan:
+            self._plan[1].reload()
+        return GLib.SOURCE_REMOVE
+
+    def hide_plan(self):
+        if self._plan:
+            (window, _), self._plan = self._plan, None
+            window.destroy()
+
+    def _fit_plan(self):
+        if self._plan:
+            self._plan[0].set_default_size(-1, -1)
+
+    def _check_step(self, build, step, done):
+        self.plans.check(build, step, done)
+        if self._main:
+            self._main.reload_plan()
+
+    def _open_plan(self):
+        self.hide_plan()
+        self.activate()
+        self._main.show_goal()
+
+    # Panel de un objeto
 
     def _open_in_window(self, raw, entries):
         self.hide()
@@ -146,31 +214,19 @@ class Companion(Adw.Application):
             db.close()
         if self._main:
             self._main.reload()
+        GLib.idle_add(self.refresh_plan)
         return f"{item.name} saved as equipped in {slot}."
 
     def show(self, content, open_window=None):
         """Con open_window es el panel de un objeto y acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""
         interactive = open_window is not None
         self.hide()
-        db = self._open_db()
-        try:
-            settings = load_settings(db)
-        finally:
-            db.close()
+        settings = self._settings()
         # Los avisos no tienen botón de cerrar, así que se ocultan siempre.
         self._hide_after = settings["hide_after"] if settings["auto_hide"] or not interactive else None
         if interactive:
-            content = self._with_controls(content, settings["margin"], open_window)
-        window = Gtk.Window(application=self, child=content, decorated=False, css_classes=["companion"])
-        Layer.init_for_window(window)
-        Layer.set_namespace(window, "pathcompanion")
-        Layer.set_layer(window, Layer.Layer.OVERLAY)
-        Layer.set_keyboard_mode(window, Layer.KeyboardMode.NONE)
-        for edges, position in (((Layer.Edge.LEFT, None, Layer.Edge.RIGHT), settings["horizontal"]),
-                                ((Layer.Edge.TOP, None, Layer.Edge.BOTTOM), settings["vertical"])):
-            if (edge := edges[position]) is not None:  # sin anclar, el compositor lo centra
-                Layer.set_anchor(window, edge, True)
-                Layer.set_margin(window, edge, settings["margin"])
+            content = self._with_controls(content, settings["margin"], open_window, self.hide)
+        window = self._layer_window(content, settings["horizontal"], settings["vertical"], settings["margin"])
         if interactive:
             self._keep_while_used(window)
         else:
@@ -179,13 +235,27 @@ class Companion(Adw.Application):
         window.present()
         self._start_timer()
 
-    def _with_controls(self, content, margin, open_window):
+    def _layer_window(self, content, horizontal, vertical, margin):
+        """Superficie propia por encima del juego, que nunca recibe el teclado."""
+        window = Gtk.Window(application=self, child=content, decorated=False, css_classes=["companion"])
+        Layer.init_for_window(window)
+        Layer.set_namespace(window, "pathcompanion")
+        Layer.set_layer(window, Layer.Layer.OVERLAY)
+        Layer.set_keyboard_mode(window, Layer.KeyboardMode.NONE)
+        for edges, position in (((Layer.Edge.LEFT, None, Layer.Edge.RIGHT), horizontal),
+                                ((Layer.Edge.TOP, None, Layer.Edge.BOTTOM), vertical)):
+            if (edge := edges[position]) is not None:  # sin anclar, el compositor lo centra
+                Layer.set_anchor(window, edge, True)
+                Layer.set_margin(window, edge, margin)
+        return window
+
+    def _with_controls(self, content, margin, open_window, close):
         heights = [m.get_geometry().height for m in Gdk.Display.get_default().get_monitors()]
         scroll = Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
                                     propagate_natural_height=True, max_content_height=max(200, min(heights, default=720) - 2 * max(margin, 48)))
         view = Gtk.Overlay(child=scroll)
         for icon, text, side, action in (("window-new-symbolic", "Open in the window", Gtk.Align.START, open_window),
-                                         ("window-close-symbolic", "Close", Gtk.Align.END, self.hide)):
+                                         ("window-close-symbolic", "Close", Gtk.Align.END, close)):
             button = Gtk.Button(icon_name=icon, tooltip_text=text, css_classes=["flat", "circular", "corner"], halign=side,
                                 valign=Gtk.Align.START, margin_top=5, margin_start=5, margin_end=5)
             button.connect("clicked", lambda _, action=action: action())

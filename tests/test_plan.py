@@ -7,7 +7,7 @@ from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
 from pathcompanion.passives import Budget, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
-from pathcompanion.plan import make_plan, plan_build
+from pathcompanion.plan import _Planner, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.trade import can_search, prepare
@@ -443,6 +443,21 @@ class WearableTest(unittest.TestCase):
         self.assertEqual([x for x in self.lack(me, plan) if x], [])
         self.assertIn("Giant's Blood", " ".join(plan.notes))
         self.assertFalse([n for n in make_plan(self.person(), build(self.target, ascendancy="Duelist1")).notes if "wear" in n])
+
+    def test_needed_passives_are_not_returned_even_for_a_while(self):
+        me = self.person(Weapon_1=self.rare("Claymore", "+400 to all Attributes"), Weapon_2=self.rare("Claymore"))
+        for skip in range(1, 9):
+            plan = make_plan(me, build(grow(self.start, 93, skip), ascendancy="Duelist1"))
+            self.assertTrue(all(self.blood in s.passives for s in plan.outfit.states), skip)
+        # Si aun así faltara en algún momento, se conserva también el camino que la sostiene.
+        planner = _Planner(me, build(self.target, ascendancy="Duelist1"), 10, None, 0, 65, False)
+        without = {n: 0 for n in self.current if n != self.blood}
+        outfit = planner._outfit([State(70, self.current, frozenset()), State(70, without, frozenset())])
+        problem = outfit.settle(set())
+        self.assertEqual(problem[2], "grip")
+        held = planner._providers(outfit, problem, self.current, {self.blood: 0})
+        self.assertGreater(len(held), 1)
+        self.assertIn(self.blood, connected(TREE, self.start, held | {self.blood: 0}))
 
     def test_new_attribute_passives_say_what_to_choose(self):
         self.current.pop(self.blood)
