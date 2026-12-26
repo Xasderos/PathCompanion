@@ -84,9 +84,9 @@ Condiciones:
 
 El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones. La dirección está en `net.py` y en el verificador.
 
-- Solo para divisas y similares, y para la lista de ligas. Solo los endpoints de economía. Una descarga por lista y hora como máximo; se respeta `Retry-After`.
+- Solo para divisas y similares, para los materiales de las recetas (aprobado el 2026-12-26) y para la lista de ligas. Solo los endpoints de economía. Una descarga por lista y hora como máximo; se respeta `Retry-After`.
 - No se envía el objeto. La app se identifica; el usuario puede añadir un contacto.
-- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona, de buscar en trade sin liga elegida o de abrir los ajustes. Se puede desactivar en «Ajustes».
+- Sin redirecciones ni reintentos en bucle. Cada consulta nace de un objeto que el usuario inspecciona, de desplegar una receta del plan, de buscar en trade sin liga elegida o de abrir los ajustes. Se puede desactivar en «Ajustes».
 
 ## Enlace a la web de trade
 

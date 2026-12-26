@@ -15,15 +15,16 @@ def _plain(row, title, detail):
 class PlanDialog(Adw.Dialog):
     """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
 
-    «trade» crea el botón que busca en trade algo parecido a un objeto. «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas) y «save» guarda las dos primeras.
+    «trade» crea el botón que busca en trade algo parecido a un objeto. «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas) y «save» guarda las dos primeras.
     """
 
-    def __init__(self, build_name, load, check, export, trade, options, save):
+    def __init__(self, build_name, load, check, export, trade, price, options, save):
         super().__init__(title=f"Plan towards {build_name}", content_width=680, content_height=720)
         self._load = load
         self._check = check
         self._export = export
         self._trade = trade
+        self._price = price
         self._shown = None
         self._scroll = Adw.Bin()
         self._toasts = Adw.ToastOverlay(child=self._scroll)
@@ -125,16 +126,37 @@ class PlanDialog(Adw.Dialog):
         for title, detail in step.lines:
             row.add_row(_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail))
         if step.craft:
-            recipe = _plain(Adw.ExpanderRow(subtitle_lines=0), "How to craft it", step.craft.summary)
-            for number, (title, detail) in enumerate(step.craft.steps, 1):
-                recipe.add_row(_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), f"{number}. {title}", detail))
-            row.add_row(recipe)
+            row.add_row(self._recipe(step.craft))
         if step.search:
             button = self._trade(step.search)
             for side in ("top", "bottom", "start", "end"):
                 getattr(button, f"set_margin_{side}")(10)
             row.add_row(Gtk.ListBoxRow(child=button, activatable=False))
         return row
+
+    def _recipe(self, craft):
+        """Los pasos para fabricarla. Los precios se piden al desplegarla, hasta que llegan."""
+        box, rows, shown = Adw.ExpanderRow(subtitle_lines=0), [], [craft]
+
+        def fill(recipe, note=""):
+            shown[:] = [recipe]
+            for old in rows:
+                box.remove(old)
+            _plain(box, "How to craft it", recipe.summary)
+            rows[:] = [_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), f"{number}. {title}", detail)
+                       for number, (title, detail) in enumerate(recipe.steps, 1)]
+            if note:
+                rows.append(_plain(Adw.ActionRow(css_classes=["dimmed"]), note, ""))
+            for new in rows:
+                box.add_row(new)
+
+        def opened(*_):
+            if box.get_expanded() and shown[0] is craft:
+                self._price(craft, fill)
+
+        fill(craft)
+        box.connect("notify::expanded", opened)
+        return box
 
     def _toggle(self, key, done):
         self._check(key, done)

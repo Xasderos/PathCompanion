@@ -20,6 +20,7 @@ _EXCHANGE_HINTS = [
 ]
 _EXCHANGE = ["Currency", "Fragments", "Ritual", "Runes", "Abyss", "Breach", "Delirium", "Essences", "SoulCores",
              "Idols", "Expedition", "Verisium", "UncutGems", "LineageSupportGems"]
+_MATERIALS = ["Currency", "Essences", "Ritual", "Abyss"]  # orbes, esencias, presagios y huesos
 _UNITS = {"divine": "div", "exalted": "ex", "chaos": "chaos"}
 
 
@@ -27,6 +28,28 @@ _UNITS = {"divine": "div", "exalted": "ex", "chaos": "chaos"}
 class Quote:
     price: str
     details: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Prices:
+    """Lo que cuestan los materiales de fabricación."""
+    values: dict[str, float]  # nombre -> precio en «primary»
+    primary: str
+    rates: dict[str, float]
+    source: str  # de dónde y de cuándo son
+
+    @property
+    def base(self):
+        """Lo que se cuenta por cada base blanca, que no sale en poe.ninja: un Exalted Orb."""
+        return 1 / self.rates["exalted"]
+
+    def of(self, *names):
+        """Suma de los precios, o None si falta alguno."""
+        found = [self.values.get(name) for name in names]
+        return None if None in found else sum(found)
+
+    def text(self, value):
+        return money(value, self.primary, self.rates)
 
 
 def exchange_types(item):
@@ -95,6 +118,31 @@ class Market:
         kinds = [("exchange/current", kind) for kind in exchange_types(item)]
         self._league(lambda league: self._search(kinds, league, item, done), done)
         return True
+
+    def materials(self, done):
+        """Llama a done(Prices o mensaje). Devuelve False, sin llamar, si está desactivado."""
+        settings = self._with_db(load_settings)
+        if not settings["online"] or not settings["craft_cost"]:
+            return False
+        self._league(lambda league: self._gather(_MATERIALS, league, {}, 0, done), done)
+        return True
+
+    def _gather(self, kinds, league, values, oldest, done):
+        kind, *rest = kinds
+
+        def loaded(overview, age):
+            if overview is None or "exalted" not in overview["rates"]:
+                done("Could not get prices from poe.ninja.")
+                return
+            values.update((name, value) for name, _, _, value, _ in overview["entries"])
+            if not rest:
+                done(Prices(values, overview["primary"], overview["rates"], f"poe.ninja, {league}, {_age(max(oldest, age))}"))
+            elif age:
+                self._gather(rest, league, values, max(oldest, age), done)
+            else:  # recién descargada: se espacian las peticiones
+                GLib.timeout_add(1000, lambda: self._gather(rest, league, values, oldest, done) and False)
+
+        self._overview("exchange/current", kind, league, loaded)
 
     def leagues(self, done):
         """Llama a done(ligas, segundos desde la descarga); ligas es None si no hay datos."""

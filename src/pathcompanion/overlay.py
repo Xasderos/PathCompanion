@@ -18,7 +18,7 @@ from pathcompanion import equipment
 from pathcompanion.builds import BuildError
 from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import open_database
-from pathcompanion.goal import Plans
+from pathcompanion.goal import Plans, price_recipe
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, message_view, price_view, save_buttons, trade_button, verdict_view
 from pathcompanion.market import Market
@@ -153,7 +153,7 @@ class Companion(Adw.Application):
             self.hide_plan()
             return
         settings = self._settings()
-        panel = PlanPanel(self.plans.load, self._check_step, self._fit_plan)
+        panel = PlanPanel(self.plans.load, self._check_step, lambda recipe, done: price_recipe(self.market, recipe, done), self._fit_plan)
         view = self._with_controls(panel, settings["margin"], self._open_plan, self.hide_plan)
         window = self._layer_window(view, settings["plan_horizontal"], settings["plan_vertical"], settings["margin"])
         self._plan = window, panel

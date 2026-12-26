@@ -2,6 +2,7 @@ import unittest
 
 from pathcompanion.affixes import load_craft, load_data
 from pathcompanion.craft import _find_goal, _Odds, craft, percent
+from pathcompanion.market import Prices
 from pathcompanion.plan import make_plan
 from pathcompanion.pob import Build
 from test_plan import build, steps
@@ -84,6 +85,50 @@ class CraftTest(unittest.TestCase):
     def test_every_base_has_data(self):
         for item_class, bases in load_craft()["bases"].items():
             self.assertEqual(set(bases), set(load_data()["bases"][item_class]))
+
+
+class CostTest(unittest.TestCase):
+    LINES = ["+38% to Fire Resistance", "+92 to maximum Life", "15% increased Rarity of Items found"]
+
+    def prices(self, **changes):
+        values = {f"{tier}{orb}": cost * price for tier, cost in (("", 1), ("Greater ", 3), ("Perfect ", 500)) for orb, price in (
+            ("Orb of Transmutation", 0.2), ("Orb of Augmentation", 0.2), ("Regal Orb", 1), ("Exalted Orb", 1))}
+        values |= {name: 1 for *_, rows in ((0, r) for r in load_craft()["essences"].values()) for name, *_ in rows}
+        values |= {f"Omen of {side} Exaltation": 10 for side in ("Sinistral", "Dextral")}
+        values |= {name.replace("_", " "): value for name, value in changes.items()}
+        return Prices({k: v for k, v in values.items() if v is not None}, "exalted", {"exalted": 1.0}, "test")
+
+    def test_guaranteed_piece_costs_its_materials(self):
+        recipe = craft("Helmets", "Rusted Greathelm", ["+125 to maximum Life"], prices=self.prices())
+        self.assertIn("about 2.2 ex on average, materials included. Uses one base", recipe.summary)
+
+    def test_prices_change_the_recipe(self):
+        dear, cheap = (craft(*RING, self.LINES, prices=self.prices(Omen_of_Sinistral_Exaltation=p, Omen_of_Dextral_Exaltation=p)) for p in (1000, 0))
+        self.assertNotIn("Exaltation", titles(dear))
+        self.assertIn("Exaltation", titles(cheap))
+        self.assertIn("Perfect Exalted Orb", titles(craft(*RING, self.LINES, prices=self.prices(
+            Perfect_Exalted_Orb=0, Perfect_Orb_of_Transmutation=0, Perfect_Orb_of_Augmentation=0))))
+
+    def test_picks_the_cheapest_essence_tier(self):
+        line = ["+20 to maximum Life"]
+        recipe = craft("Helmets", "Rusted Greathelm", line, prices=self.prices(**{"Lesser_Essence_of_the_Body": 50, "Essence_of_the_Body": 50}))
+        self.assertIn("Use Greater Essence of the Body", titles(recipe))
+
+    def test_desecration_always_leaves_a_slot(self):
+        recipe = craft(*RING, ["+92 to maximum Life", "+15% to Lightning and Chaos Resistances"], prices=self.prices())
+        self.assertNotIn("until the item is full", titles(recipe))
+        self.assertIn("Not counting the desecration", recipe.summary)
+
+    def test_missing_prices_and_weights(self):
+        recipe = craft(*RING, self.LINES, prices=Prices({}, "exalted", {"exalted": 1.0}, "test"))
+        self.assertIn("No cost estimate", recipe.summary)
+        self.assertEqual(recipe.steps, craft(*RING, self.LINES).steps)
+        claw = next(iter(load_data()["bases"]["Claws"]))
+        self.assertIn("cannot be estimated", craft("Claws", claw, ["20% increased Attack Speed"], prices=self.prices()).summary)
+
+    def test_request_rebuilds_the_recipe(self):
+        recipe = craft(*RING, self.LINES, False)
+        self.assertEqual(craft(*recipe.request), recipe)
 
 
 class PlanCraftTest(unittest.TestCase):

@@ -2,6 +2,7 @@
 
 Las reglas son las del glosario del propio juego (1.0.1): un modificador Crafted y uno Desecrated por objeto, y qué deja salir el nivel
 mínimo de las monedas Greater y Perfect. Las probabilidades usan los pesos de assets/mods.json, que son estimaciones de la comunidad.
+Sin precios elige la forma con más probabilidades; con ellos (market.Prices), la de menor coste medio.
 """
 import re
 from dataclasses import dataclass, field
@@ -13,8 +14,8 @@ SIDES = ("prefix", "suffix")
 _SIDE_OMEN = {"prefix": "Sinistral", "suffix": "Dextral"}
 _LORD_OMEN = {"Ulaman": "Omen of the Sovereign", "Amanamu": "Omen of the Liege", "Kurgal": "Omen of the Blackblooded"}
 _JEWELLERY = {"Rings", "Amulets"}
-# Nivel mínimo de los modificadores que añaden las Greater. Las Perfect no se recomiendan: cuestan unas cien veces más.
-_MAGIC_FLOOR, _RARE_FLOOR = 44, 35
+# Nivel mínimo de los modificadores que añaden: (Transmutation y Augmentation, Regal y Exalted). Sin precios no se proponen las Perfect.
+_FLOORS = {"": (0, 0), "Greater ": (44, 35), "Perfect ": (70, 50)}
 _GNAWED_LEVEL = 64  # nivel de objeto máximo de los huesos Gnawed
 _ANCIENT_FLOOR = 40
 _HARD = 1 / 200  # con menos probabilidad de completarla a la primera, se avisa de que comprarla suele ser más fácil
@@ -25,6 +26,24 @@ _ENHANCEMENT = re.compile(r"#% increased (armour|evasion rating|energy shield)((
 class Recipe:
     summary: str
     steps: list[tuple[str, str]] = field(default_factory=list)  # (qué hacer, detalle)
+    request: tuple = ()  # argumentos de craft(), para rehacerla con precios
+
+
+@dataclass
+class _Way:
+    """Una forma de hacer la pieza y lo que se espera de ella por cada base que se empieza."""
+    chosen: object  # lo que garantiza la esencia, o None
+    essence: str
+    magic: str  # "", Greater o Perfect
+    rare: str
+    omens: bool  # si los Exalted se dirigen a un lado
+    gate: int  # cuántos lados tienen que acertar en el objeto mágico para seguir
+    level: int
+    odds: object
+    total: float | None = None  # de conseguirlo todo en un intento, sin descartar bases
+    keep: float = 0  # de que la base merezca seguir
+    success: float = 0  # de seguir y completarla
+    cost: float | None = None  # medio hasta completarla
 
 
 @dataclass(eq=False)
@@ -83,18 +102,17 @@ def _find_goal(item_class, base, line):
     return None
 
 
-def _essence_for(goal, item_class):
-    """La esencia más barata que garantiza el modificador sobre un objeto mágico, o ""."""
-    form = template(goal.text)
-    for name, on_rare, mod, _, lines in load_craft()["essences"].get(item_class, []):  # van de Lesser a Greater
+def _essences_for(goal, item_class):
+    """Esencias que garantizan el modificador sobre un objeto mágico, de Lesser a Greater."""
+    form, found = template(goal.text), []
+    for name, on_rare, mod, _, lines in load_craft()["essences"].get(item_class, []):
         if on_rare:
             continue
-        if any(_reaches(line, form, goal.wanted) for line in lines):
-            return name
         # Enhancement mejora las defensas que tenga la base.
-        if "DisplayDefences" in mod and _ENHANCEMENT.fullmatch(form) and values(lines[0])[0][2] >= (goal.wanted or 0):
-            return name
-    return ""
+        defences = "DisplayDefences" in mod and _ENHANCEMENT.fullmatch(form) and values(lines[0])[0][2] >= (goal.wanted or 0)
+        if defences or any(_reaches(line, form, goal.wanted) for line in lines):
+            found.append(name)
+    return found
 
 
 class _Odds:
@@ -123,34 +141,48 @@ class _Odds:
             return None
         return sum(w for g in goals for i, w in self._weights(g.tiers, floor) if i >= g.need) / total
 
-    def all_of(self, side, goals, floors):
-        """Probabilidad de conseguirlos todos, con un modificador nuevo por cada nivel mínimo de «floors»."""
+    def branches(self, side, goals, floors):
+        """[(probabilidad, acierto, éxito, tiradas)] según lo que dé el primer modificador del lado, o None si no hay pesos.
+
+        «floors» es el nivel mínimo de cada modificador nuevo. «éxito» es la probabilidad de acabar con todos los buscados y «tiradas»
+        cuántos más se añaden de media, parando al tenerlos o al ser ya imposible.
+        """
         if not goals:
-            return 1.0
+            return [(1.0, False, 1.0, 0.0)]
         if not self.known(goals):
             return None
 
-        def draw(missing, taken, left):
-            if not missing:
-                return 1.0
-            if len(missing) > len(left):
-                return 0.0
+        def split(missing, taken, left):
             floor, rest = left[0], left[1:]
             total = self._total(side, floor) - sum(w for g in taken for _, w in self._weights(g.tiers, floor))
             if total <= 0:
-                return 0.0
-            result = 0.0
-            other = 1.0
+                return [(1.0, False, 0.0, 0.0)]
+            result, blocked, other = [], 0.0, 1.0
             for goal in missing:
                 weights = self._weights(goal.tiers, floor)
                 hit = sum(w for i, w in weights if i >= goal.need) / total
-                # Si sale con un tier peor, ocupa su sitio y ya no puede salir bien.
-                other -= sum(w for _, w in weights) / total
+                every = sum(w for _, w in weights) / total
+                other -= every
+                blocked += every - hit
                 if hit:
-                    result += hit * draw([g for g in missing if g is not goal], [*taken, goal], rest)
-            return result + max(0.0, other) * draw(missing, taken, rest)
+                    result.append((hit, True, *draw([g for g in missing if g is not goal], [*taken, goal], rest)))
+            # Si sale con un tier peor, ocupa su sitio y ya no puede salir bien.
+            return [*result, (blocked, False, 0.0, 0.0), (max(0.0, other), False, *draw(missing, taken, rest))]
 
-        return draw(list(goals), [], tuple(floors))
+        def draw(missing, taken, left):
+            if not missing:
+                return 1.0, 0.0
+            if len(missing) > len(left):
+                return 0.0, 0.0
+            found = split(missing, taken, left)
+            return sum(p * success for p, _, success, _ in found), 1 + sum(p * draws for p, _, _, draws in found)
+
+        return split(list(goals), [], tuple(floors)) if len(goals) <= len(floors) else [(1.0, False, 0.0, 0.0)]
+
+    def all_of(self, side, goals, floors):
+        """Probabilidad de conseguirlos todos, con un modificador nuevo por cada nivel mínimo de «floors»."""
+        found = self.branches(side, goals, floors)
+        return None if found is None else sum(p * success for p, _, success, _ in found)
 
 
 def _names(goals):
@@ -166,7 +198,88 @@ def _materials(item_class, great):
     return "Incurable Hide" if great else "Scarlet Hide", "Bloodvial of Eldra", "Collarbone" if item_class == "Belts" else "Rib"
 
 
-def craft(item_class, base, lines, exact=True):
+def _measure(way, goals, crafted, prices):
+    """Rellena las probabilidades de «way» y, con precios, su coste medio si se empieza de nuevo en cada fallo."""
+    magic_floor, rare_floor = _FLOORS[way.magic][0], _FLOORS[way.rare][1]
+    sides, room = [], 0
+    for side in SIDES:
+        taken = sum(g is way.chosen or bool(g.source) for g in goals[side])
+        # Uno sale en el objeto mágico y los demás, con el Regal y los Exalted.
+        free = max(0, 2 - taken)
+        room += free
+        pending = [g for g in goals[side] if g is not way.chosen and not g.source]
+        found = way.odds.branches(side, pending, [magic_floor, *[rare_floor] * free] if taken < 3 else [])
+        if found is None:
+            return
+        sides.append(found)
+    way.total = 1.0
+    for found in sides:
+        way.total *= sum(p * success for p, _, success, _ in found)
+    draws = [0.0, 0.0]
+    for (p, hit, success, more), (q, hit2, success2, more2) in [(a, b) for a in sides[0] for b in sides[1]]:
+        # Una base a la que ya no le puede salir todo tampoco se sigue.
+        if hit + hit2 >= way.gate and success * success2:
+            way.keep += p * q
+            way.success += p * q * success * success2
+            draws[0] += p * q * more
+            draws[1] += p * q * success * more2
+    if not prices or not way.success:
+        return
+    of = prices.of
+    start = of("Orb of Transmutation") if not way.gate else of(f"{way.magic}Orb of Transmutation", f"{way.magic}Orb of Augmentation")
+    follow = of(way.essence) if way.essence else of(f"{way.rare}Regal Orb")
+    if crafted and crafted.detail:
+        extra = of(crafted.detail, f"Omen of {_SIDE_OMEN[crafted.side]} Crystallisation")
+        follow = None if None in (follow, extra) else follow + extra
+    exalt = of(f"{way.rare}Exalted Orb")
+    if None in (start, follow, exalt):
+        return
+    if way.omens:
+        targeted = [of(f"Omen of {_SIDE_OMEN[side]} Exaltation") if count else 0 for side, count in zip(SIDES, draws)]
+        if None in targeted:
+            return
+        orbs = sum(count * (exalt + omen) for count, omen in zip(draws, targeted))
+        if not way.chosen and sum(draws):  # el Regal ya es una de las tiradas
+            orbs *= max(0.0, 1 - way.keep / sum(draws))
+    else:
+        orbs = way.keep * max(0, room - (not way.chosen)) * exalt if way.gate else 0
+    way.cost = (prices.base + start + way.keep * follow + orbs) / way.success
+
+
+def _choose(item_class, base, goals, needed, crafted, prices):
+    """La mejor forma: la más barata si se puede calcular; si no, la más probable."""
+    everything = goals["prefix"] + goals["suffix"]
+    # La esencia ocupa el único modificador Crafted: solo si no lo necesita otro.
+    options = [] if crafted else [(g, name) for g in everything if not g.source for name in _essences_for(g, item_class)]
+    reserved = any(g.source == "desecrated" for g in everything)
+    known = {}
+
+    def way(chosen, essence, magic, rare, omens, gate):
+        level = max(needed, _FLOORS[magic][0], _FLOORS[rare][1])
+        odds = known[level] = known.get(level) or _Odds(item_class, base, level)
+        loose = {g.side for g in everything if g is not chosen and not g.source}
+        if gate > len(loose) or not loose and (magic or rare or omens):
+            return None
+        result = _Way(chosen, essence, magic, rare, omens, gate if loose else 0, level, odds)
+        _measure(result, goals, crafted, prices)
+        return result
+
+    if prices:
+        # Para profanar hace falta dejar un hueco en su lado, y eso exige dirigir los Exalted.
+        ways = [way(*option, magic, rare, omens, gate) for option in [*options, (None, "")] for magic in _FLOORS for rare in _FLOORS
+                for omens in ((True,) if reserved else (False, True)) for gate in (1, 2)]
+        ways += [way(*option, "", "", False, 0) for option in [*options, (None, "")]]
+        if priced := [w for w in ways if w and w.cost is not None]:
+            return min(priced, key=lambda w: w.cost)
+    usual = "Greater " if needed >= _FLOORS["Greater "][1] else ""
+    first = {}
+    for goal, name in options:
+        first.setdefault(id(goal), (goal, name))
+    ways = [way(*option, usual, usual, True, 1) or way(*option, "", "", False, 0) for option in first.values() or [(None, "")]]
+    return max(ways, key=lambda w: (w.total or 0, w.chosen.need / len(w.chosen.tiers) if w.chosen else 0, w.chosen.level if w.chosen else 0))
+
+
+def craft(item_class, base, lines, exact=True, prices=None):
     """Receta para una pieza rara, o None si no hay nada que fabricar. «exact»: la build pide esa base, no una parecida."""
     if base not in load_craft()["bases"].get(item_class, {}):
         return None
@@ -188,63 +301,52 @@ def craft(item_class, base, lines, exact=True):
         return None
 
     needed = max(g.level for g in everything)
-    level = max(needed, _MAGIC_FLOOR) if needed >= _RARE_FLOOR else needed
-    odds = _Odds(item_class, base, level)
-    magic_floor, rare_floor = (_MAGIC_FLOOR, _RARE_FLOOR) if level >= _MAGIC_FLOOR else (0, 0)
-    great = "Greater " if rare_floor else ""
     special = {g.source: g for g in everything if g.source}
     crafted = special.get("essence") or special.get("alloy")
-
-    def whole(chosen):
-        """Probabilidad de lo que depende del azar en un solo intento, sin reforjar ni profanar."""
-        result = 1.0
-        for side in SIDES:
-            pending = [g for g in goals[side] if g is not chosen and not g.source]
-            taken = sum(g is chosen or bool(g.source) for g in goals[side])
-            # Uno sale en el objeto mágico y los demás, con Exalted Orbs.
-            chance = odds.all_of(side, pending, [magic_floor, *[rare_floor] * (2 - taken)] if taken < 3 else [])
-            if chance is None:
-                return None
-            result *= chance
-        return result
-
-    # La esencia ocupa el único modificador Crafted: solo si no lo necesita otro.
-    options = [] if crafted else [(g, name) for g in everything if not g.source and (name := _essence_for(g, item_class))]
-    chosen, essence = max(options, key=lambda o: (whole(o[0]) or 0, o[0].need / len(o[0].tiers), o[0].level), default=(None, ""))
+    way = _choose(item_class, base, goals, needed, crafted, prices)
+    level, odds, chosen = way.level, way.odds, way.chosen
     random = {side: [g for g in goals[side] if g is not chosen and not g.source] for side in SIDES}
     loose = random["prefix"] + random["suffix"]
-    recipe = Recipe("")
-    add = lambda title, detail="": recipe.steps.append((title, detail))
+    recipe = Recipe("", request=(item_class, base, lines, exact))
+
+    def add(title, detail="", *materials):
+        if prices and materials and (each := prices.of(*materials)) is not None:
+            detail = f"{detail}{'. ' if detail else ''}Costs {prices.text(each)} each time"
+        recipe.steps.append((title, detail))
 
     add(f"Get a Normal {base}{'' if exact else ' or similar'}, item level {level} or higher",
         " ".join(filter(None, (
-            level > 1 and f"Item level {level} is the lowest that allows every modifier below{' and the Greater orbs' if level > needed else ''}.",
+            level > 1 and f"Item level {level} is the lowest that allows every modifier below{' and the orbs of this recipe' if level > needed else ''}.",
             base.startswith(("Runeforged ", "Runemastered ")) and "This kind of base is made at the Verisium Anvil."))))
-    magic = f"{great}Orb of Transmutation, then {great}Orb of Augmentation"
     if loose:
-        hits = [odds.one_of(side, random[side], magic_floor) if random[side] else 0 for side in SIDES]
-        detail = f"Keep it if it gets any of these; otherwise try another base: {_names(loose)}"
-        if None not in hits:
-            detail += f". Odds per base: {percent(1 - (1 - hits[0]) * (1 - hits[1]))}"
-        add(magic, detail)
+        orbs = f"{way.magic}Orb of Transmutation", f"{way.magic}Orb of Augmentation"
+        wanted = (f"Keep it only if it gets one of these prefixes ({_names(random['prefix'])}) and one of these suffixes ({_names(random['suffix'])})"
+                  if way.gate == 2 else f"Keep it if it gets any of these; otherwise try another base: {_names(loose)}")
+        if len(loose) > 1:
+            wanted += ". Discard it if one of them comes with a lower value: it blocks the good one"
+        add(", then ".join(orbs), wanted + (f". Odds per base: {percent(way.keep)}" if way.total is not None else ""), *orbs)
     else:
-        add("Orb of Transmutation", "Any modifier will do, unless it is the one the next step gives")
+        add("Orb of Transmutation", "Any modifier will do, unless it is the one the next step gives", "Orb of Transmutation")
     if chosen:
-        add(f"Use {essence}", f"Makes it Rare and guarantees {chosen.text}")
+        add(f"Use {way.essence}", f"Makes it Rare and guarantees {chosen.text}", way.essence)
     else:
-        add(f"{great}Regal Orb", "Makes it Rare and adds a random modifier")
+        add(f"{way.rare}Regal Orb", "Makes it Rare and adds a random modifier", f"{way.rare}Regal Orb")
     if crafted:
-        name = crafted.detail or "the Alloy that gives it"
-        add(f"Use {name} with an Omen of {_SIDE_OMEN[crafted.side]} Crystallisation",
-            f"Guarantees {crafted.text}, but removes a random {crafted.side}. Do it while the item has a {crafted.side} you do not want")
-    last = "one slot open for the desecration below" if "desecrated" in special else ""
-    for side in SIDES:
+        name, omen = crafted.detail or "the Alloy that gives it", f"Omen of {_SIDE_OMEN[crafted.side]} Crystallisation"
+        add(f"Use {name} with an {omen}",
+            f"Guarantees {crafted.text}, but removes a random {crafted.side}. Do it while the item has a {crafted.side} you do not want", name, omen)
+    exalt = f"{way.rare}Exalted Orb"
+    per_orb = {side: odds.one_of(side, random[side], _FLOORS[way.rare][1]) for side in SIDES}
+    if loose and not way.omens:
+        add(f"{exalt} until the item is full", f"You need {_names(loose)}. Without omens each orb picks the side by itself, "
+            "but the item ends up with the same three prefixes and three suffixes", exalt)
+    for side in SIDES if way.omens else ():
         if not random[side]:
             continue
-        chance = odds.one_of(side, random[side], rare_floor)
-        add(f"{great}Exalted Orb with an Omen of {_SIDE_OMEN[side]} Exaltation, for the {side}es",
-            f"Until you have {_names(random[side])}" + (f". Odds per orb: {percent(chance)}" if chance is not None else "")
-            + (f". Leave {last}" if last and special["desecrated"].side == side else ""))
+        omen = f"Omen of {_SIDE_OMEN[side]} Exaltation"
+        add(f"{exalt} with an {omen}, for the {side}es",
+            f"Until you have {_names(random[side])}" + (f". Odds per orb: {percent(per_orb[side])}" if per_orb[side] is not None else "")
+            + (". Leave one slot open for the desecration below" if "desecrated" in special and special["desecrated"].side == side else ""), exalt, omen)
     metal, vial, bone = _materials(item_class, level >= 65)
     if loose:
         add(f"Mark what you do not want with {metal} and reforge it at the Reforging Bench",
@@ -260,21 +362,36 @@ def craft(item_class, base, lines, exact=True):
         age = "Ancient" if level > _GNAWED_LEVEL and (cursed or all(g.level >= _ANCIENT_FLOOR for g in random[side])) else \
             "Preserved" if level > _GNAWED_LEVEL else "Gnawed"
         lord = f" and an {_LORD_OMEN[cursed.detail]}" if cursed and cursed.detail and bone != "Rib" else ""
+        omens = [f"Omen of {_SIDE_OMEN[side]} Necromancy", *([_LORD_OMEN[cursed.detail]] if lord else [])]
         add(f"{'Finish' if cursed else 'If a ' + side + ' is still missing, finish'} with an open {side}: {age} {bone} with an Omen of {_SIDE_OMEN[side]} Necromancy{lord}",
             f"Choose one of three modifiers at the Well of Souls{', looking for ' + cursed.text if cursed else ''}. Only one per item. "
-            "If the item is full, a random modifier is lost")
-    add("Divine Orb if the values are low", "Rerolls the numbers, not the modifiers. Never touches fractured ones")
+            "If the item is full, a random modifier is lost", f"{age} {bone}", *omens)
+    add("Divine Orb if the values are low", "Rerolls the numbers, not the modifiers. Never touches fractured ones", "Divine Orb")
     if extra:
         add("Not included", f"They do not fit with the rest on one item, or come from implicits or runes: {_names(extra)}")
 
-    total = whole(chosen)
-    if total is None:
-        recipe.summary = "No odds: the weights for this base have not been measured"
+    apart = [name for source, name in (("bloodforged", "the Bloodmark"), ("desecrated", "the desecration")) if source in special]
+    if way.total is None:
+        recipe.summary = "No odds: the weights for this base have not been measured" + (", so its cost cannot be estimated" if prices else "")
+    elif way.cost is not None:
+        if special.get("alloy"):
+            apart.append("the Alloy")
+        if crafted and random[crafted.side]:
+            apart.append(f"the {crafted.side}es you may lose to it" if crafted.source == "alloy" else f"the {crafted.side}es you may lose to {crafted.detail}")
+        count = 1 / way.success
+        bases = "one base" if count < 1.5 else f"about {float(f'{count:.2g}'):,.0f} bases"
+        recipe.summary = f"Costs about {prices.text(way.cost)} on average, materials included. Uses {bases}, counted at {prices.text(prices.base)} each"
+        if loose:
+            recipe.summary += ", starting over when it fails"
+            apart.append("reforging")
+        if apart:
+            recipe.summary += f". Not counting {' or '.join(apart)}"
     elif not loose:
         recipe.summary = "Little is left to chance: the steps below say what is guaranteed"
     else:
-        apart = " and ".join(name for source, name in (("bloodforged", "the Bloodmark"), ("desecrated", "the desecration")) if source in special)
-        recipe.summary = f"All of it at the first try{', not counting ' + apart if apart else ''}: {percent(total)}"
-        if total < _HARD:
+        recipe.summary = f"All of it at the first try{', not counting ' + ' and '.join(apart) if apart else ''}: {percent(way.total)}"
+        if way.total < _HARD:
             recipe.summary += ". Buying is usually easier, unless you settle for less"
+        if prices and way.success:
+            recipe.summary += ". No cost estimate: poe.ninja has no price for some of the materials"
     return recipe

@@ -4,12 +4,25 @@ from pathlib import Path
 
 from pathcompanion import equipment, sync
 from pathcompanion.builds import BuildError, Library, default_folder
+from pathcompanion.craft import craft
+from pathcompanion.market import Prices
 from pathcompanion.plan import Plan, make_plan
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import judge
 
 OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting")
+
+
+def price_recipe(market, recipe, done):
+    """Llama a done(receta, origen de los precios): la más barata o, si no hay precios, la misma con el motivo. Devuelve False si está desactivado."""
+    def arrived(prices):
+        if isinstance(prices, Prices):
+            done(craft(*recipe.request, prices=prices), prices.source)
+        else:
+            done(recipe, prices)
+
+    return market.materials(arrived)
 
 
 @dataclass

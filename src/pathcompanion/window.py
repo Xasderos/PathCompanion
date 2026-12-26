@@ -6,6 +6,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from pathcompanion import equipment, sync
 from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
+from pathcompanion.goal import price_recipe
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button, verdict_view
 from pathcompanion.plan import plan_build
@@ -433,7 +434,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         try:
             load()
-            self._plan = PlanDialog(shown[0].data["name"], load, check, export, trade, options, save)
+            self._plan = PlanDialog(shown[0].data["name"], load, check, export, trade,
+                                    lambda recipe, done: price_recipe(app.market, recipe, done), options, save)
         except BuildError as error:
             self.toast(str(error))
             return
@@ -553,9 +555,11 @@ class MainWindow(Adw.ApplicationWindow):
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
                 switch("crafting", "Explain how to craft gear", "Adds the crafting steps and their odds to the rare items in the plan."),
+                switch("craft_cost", "Look for the cheapest way to craft",
+                       "When you open a recipe, uses poe.ninja prices to choose it and estimate its cost. Otherwise it is the most likely one."),
                 number("lineage_level", "Level for lineage support gems",
                        "They cannot be engraved from uncut gems. The plan leaves them for last, from this level on."))),
-            ("Prices", "Currency and similar items are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),
+            ("Prices", "Currency, similar items and crafting materials are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),
             ("Trade search", "“Search on trade” opens the official site in your browser. The app does not connect to it.", (
                 number("mark_best", "Modifiers ticked by default", "Starts with the best ones. Too many at once gives few results."),
                 switch("check_others", "Tick implicits, runes and enchantments", "Otherwise they start unticked."),

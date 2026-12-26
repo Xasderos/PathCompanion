@@ -1,8 +1,9 @@
 import unittest
+from unittest.mock import patch
 
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
-from pathcompanion.market import Market, exchange_types, money
+from pathcompanion.market import Market, Prices, exchange_types, money
 from pathcompanion.settings import load_text, save_setting, save_text
 from test_item import BOW, RING
 
@@ -74,6 +75,28 @@ class MarketTest(unittest.TestCase):
         save_setting(self.db, "online", 0)
         self.assertIs(self.price(ORB), False)
         self.assertEqual(self.client.calls, [])
+
+    def test_materials(self):
+        found = []
+        with patch("pathcompanion.market.GLib.timeout_add", lambda _, work: work()):
+            self.assertTrue(self.market.materials(found.append))
+            self.assertEqual(len(self.client.calls), 5)  # las ligas y cuatro listas
+            self.market.materials(found.append)
+        self.assertEqual(len(self.client.calls), 5)
+        self.assertEqual((found[0].text(found[0].of("Exalted Orb")), found[0].of("Exalted Orb", "Unknown")), ("0.99 ex", None))
+        self.assertEqual(found[1].text(found[1].base), "1 ex")
+        for option in ("craft_cost", "online"):
+            save_setting(self.db, option, 0)
+            self.assertIs(self.market.materials(found.append), False)
+            save_setting(self.db, option, 1)
+        self.assertIsInstance(found[1], Prices)
+
+    def test_materials_without_connection(self):
+        found = []
+        save_text(self.db, "league", "Standard")
+        self.client.status = 0
+        self.market.materials(found.append)
+        self.assertEqual(found, ["Could not get prices from poe.ninja."])
 
     def test_trade_league(self):
         found, failed = [], []
