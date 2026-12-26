@@ -109,6 +109,8 @@ class PlanPanel(Gtk.Box):
                 if detail:
                     lines.append(label(detail, "dim", width=WIDTH - 6))
             lines.set_visible(self._open.get(step.key, first))
+            if step.craft:
+                lines.append(self._recipe(step))
             texts.append(lines)
             more = Gtk.Button(icon_name="pan-down-symbolic", tooltip_text="Details", valign=Gtk.Align.START, css_classes=["flat"])
 
@@ -120,6 +122,28 @@ class PlanPanel(Gtk.Box):
             more.connect("clicked", toggle)
             line.append(more)
         return line
+
+    def _recipe(self, step):
+        """Los pasos para fabricarla, plegados hasta que se piden."""
+        key = "craft", step.key
+        box = column(2)
+        steps = column(2)
+        for number, (title, detail) in enumerate(step.craft.steps, 1):
+            steps.append(label(f"{number}. {title}", "affix", width=WIDTH - 6))
+            if detail:
+                steps.append(label(detail, "dim", width=WIDTH - 6))
+        steps.set_visible(self._open.get(key, False))
+        button = Gtk.Button(label="How to craft it", halign=Gtk.Align.START, css_classes=["flat"])
+
+        def toggle(_):
+            self._open[key] = not steps.get_visible()
+            steps.set_visible(self._open[key])
+            self._resized()
+
+        button.connect("clicked", toggle)
+        for child in (button, label(step.craft.summary, "dim", width=WIDTH - 6), steps):
+            box.append(child)
+        return box
 
     def _toggle(self, key, done):
         self._check(self._shown.build, key, done)

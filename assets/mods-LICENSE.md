@@ -1,4 +1,4 @@
-# Origen y licencia de mods.json
+# Origen y licencia de mods.json y craft.json
 
 `mods.json` lo genera `scripts/build_mods.py` y **no comparte licencia con el resto del repositorio**. Reúne:
 
@@ -8,6 +8,10 @@
   [Augur](https://github.com/ShigenoTV/Augur). Solo se conservan los valores de cada modificador y los de las bases con al menos el 85% medido.
 - **Identificadores de los filtros de trade**: `TradeSiteStats.lua` de
   [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2).
+
+`craft.json` lo genera `scripts/build_craft.py` con las mismas reservas: los modificadores de esencias, profanación, Bloodmarks y
+aleaciones salen de repoe-fork y de `Essence.lua`, `ModVeiled.lua` y `ModBloodmarked.lua` de Path of Building. No contiene pesos.
+No se usan datos de Craft of Exile, que no publica una API ni una licencia para reutilizarlos.
 
 Los pesos exigen mantener esta atribución, no permiten uso comercial y obligan a compartir igual los datos derivados.
 Los pesos son estimaciones de la comunidad: no salen de los archivos del juego y GGG no los publica.

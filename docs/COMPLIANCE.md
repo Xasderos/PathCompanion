@@ -109,7 +109,7 @@ Condiciones:
 
 ## Datos de modificadores
 
-`assets/mods.json` se genera a mano con `scripts/build_mods.py` y viaja con la app, que no descarga nada para usarlo. Procede de repoe-fork, PoE2DB y Path of Building; licencias en `assets/mods-LICENSE.md`. Nosotros no extraemos nada de los archivos del juego. GGG no publica estos datos ni los pesos, así que hay que revisar su redistribución antes de publicar la app.
+`assets/mods.json` y `assets/craft.json` se generan a mano con `scripts/build_mods.py` y `scripts/build_craft.py`, y viajan con la app, que no descarga nada para usarlos. Las recetas para fabricar piezas son solo texto: la app no aplica monedas ni actúa en el juego. Procede de repoe-fork, PoE2DB y Path of Building; licencias en `assets/mods-LICENSE.md`. Nosotros no extraemos nada de los archivos del juego. GGG no publica estos datos ni los pesos, así que hay que revisar su redistribución antes de publicar la app.
 
 ## API oficial: requisitos antes de escribir código que contacte con GGG
 

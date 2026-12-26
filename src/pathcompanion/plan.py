@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathcompanion.affixes import template
 from pathcompanion.attributes import ATTRIBUTES, Outfit, State, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
+from pathcompanion.craft import Recipe, craft
 from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, Budget, Move, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
@@ -31,6 +32,7 @@ class Step:
     ascending: list[int] = field(default_factory=list)  # pasivas de ascendencia que asigna
     level: int = 0  # si hay que esperar a un nivel posterior al actual
     search: Item | None = None  # objeto de muestra para buscar parecidos en trade
+    craft: Recipe | None = None  # cómo fabricarla
     until: int = 0  # en una pieza intermedia, último nivel antes de la definitiva
 
 
@@ -113,17 +115,17 @@ def gem_name(gem_id):
     return gem.name if gem else entry_title({"id": gem_id})
 
 
-def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False):
+def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
     quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
     arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
     piezas intermedias."""
-    return _Planner(character, data, size, quests, goal, lineage, stand_ins).plan()
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting).plan()
 
 
 class _Planner:
-    def __init__(self, character, data, size, quests, goal, lineage, stand_ins):
-        self.goal, self.lineage, self.stand_ins = goal, lineage, stand_ins
+    def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False):
+        self.goal, self.lineage, self.stand_ins, self.crafting = goal, lineage, stand_ins, crafting
         self.tree = load_tree()
         self.me = character
         self.data = data
@@ -620,7 +622,8 @@ class _Planner:
                 change = ", ".join(f"{e} {value:+.0f}%" for e, value in piece.change.items() if round(value))
                 wearing = f"Wearing {piece.item.name}" if piece.item else "Empty slot"
                 steps.append((now, Step(f"resist:{piece.slot}:{piece.base}:{piece.wanted}", f"{piece.slot}: one with more resistances", f"{change} · {wearing}",
-                                        piece.wanted, search=piece.search)))
+                                        piece.wanted, search=piece.search,
+                                        craft=self._craft(piece.search.item_class, piece.base, piece.lines, False))))
             left = [f"{e} at {goal - value:.0f}%" for e, value in need.items() if value > 2]
             if steps and left:
                 self.notes.append(f"The resistance steps still leave {' and '.join(left)}: look for more in the pieces you replace later.")
@@ -736,7 +739,7 @@ class _Planner:
             level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2])))
             weapon = place[0].startswith(("Weapon", "Offhand"))
             base = stated or slot_base(slot, current)
-            search, item_level = None, 0
+            search, item_level, recipe = None, 0, None
             if unique and base:
                 search = Item(base[0], "Unique", unique, base[1])
             elif base and not slot.startswith(("Flask", "Charm")):
@@ -744,9 +747,10 @@ class _Planner:
                 level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
                 usable = [settle(row) for row in wants if needed_tier(*base, row)]
                 search = search_for(*base, usable) if usable else None
+                recipe = self._craft(*base, [settle(row) for row in wants], bool(stated))
             step = Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (
                 wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
-                self._lost_resistances(wants, current, level) + self._compare(wants, current), entry, search=search)
+                self._lost_resistances(wants, current, level) + self._compare(wants, current), entry, search=search, craft=recipe)
             effort = max(level, item_level)
             change = slot, *(base or ("", "")), wants
             steps.append((effort, level, step, weapon, change))
@@ -755,10 +759,13 @@ class _Planner:
                         *base, wants, current, self.me.level, lambda *new: self.outfit.lack(self.outfit.worn | {slot: wear(slot, *new)}))):
                 steps.append((0, self.me.level, Step(
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
-                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, until=level - 1), weapon, (slot, base[0], easier.base, easier.lines)))
+                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1), weapon, (slot, base[0], easier.base, easier.lines)))
         if wanted:
             self.progress.append(("Gear", len(owned), len(wanted)))
         return self._fit_gear(steps)
+
+    def _craft(self, item_class, base, lines, exact):
+        return craft(item_class, base, lines, exact) if self.crafting else None
 
     def _owned(self):
         """Huecos que ya tienen la pieza de la build."""

@@ -552,6 +552,7 @@ class MainWindow(Adw.ApplicationWindow):
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
+                switch("crafting", "Explain how to craft gear", "Adds the crafting steps and their odds to the rare items in the plan."),
                 number("lineage_level", "Level for lineage support gems",
                        "They cannot be engraved from uncut gems. The plan leaves them for last, from this level on."))),
             ("Prices", "Currency and similar items are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),

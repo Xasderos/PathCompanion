@@ -46,6 +46,12 @@ def load_data():
     return json.loads((ROOT / "assets" / "mods.json").read_text("utf-8"))
 
 
+@functools.cache
+def load_craft():
+    """Esencias y modificadores que no salen al azar (ver scripts/build_craft.py)."""
+    return json.loads((ROOT / "assets" / "craft.json").read_text("utf-8"))
+
+
 def values(line):
     """[(valor o None, mínimo, máximo)] de cada número de una línea, del juego o de los datos."""
     result = []

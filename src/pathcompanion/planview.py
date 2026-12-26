@@ -117,13 +117,18 @@ class PlanDialog(Adw.Dialog):
         return group
 
     def _step(self, step, done):
-        row = _plain(Adw.ExpanderRow(subtitle_lines=2) if step.lines or step.search else Adw.ActionRow(subtitle_lines=3), step.title, step.detail)
+        row = _plain(Adw.ExpanderRow(subtitle_lines=2) if step.lines or step.search or step.craft else Adw.ActionRow(subtitle_lines=3), step.title, step.detail)
         box = Gtk.CheckButton(active=done, valign=Gtk.Align.CENTER, tooltip_text="Done")
         box.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {step.title}"])
         box.connect("toggled", lambda box: self._toggle(step.key, box.get_active()))
         row.add_prefix(box)
         for title, detail in step.lines:
             row.add_row(_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail))
+        if step.craft:
+            recipe = _plain(Adw.ExpanderRow(subtitle_lines=0), "How to craft it", step.craft.summary)
+            for number, (title, detail) in enumerate(step.craft.steps, 1):
+                recipe.add_row(_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), f"{number}. {title}", detail))
+            row.add_row(recipe)
         if step.search:
             button = self._trade(step.search)
             for side in ("top", "bottom", "start", "end"):

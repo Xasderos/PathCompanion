@@ -125,6 +125,18 @@ En «Options», dentro del plan:
 
 En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) y si se proponen piezas intermedias.
 
+### Fabricar una pieza en vez de comprarla
+
+Las piezas raras del plan llevan, además del botón de trade, «How to craft it»: la receta para fabricarla, también en el panel sobre el juego. Dice qué base y nivel de objeto buscar, qué esencia usar, con qué orbes y presagios («omens») completar cada lado, cómo corregir los fallos en la Reforging Bench y cuándo profanar. Entre las esencias que sirven, elige la que da más probabilidades de completar la pieza. Si un modificador solo sale de una esencia Perfect, la profanación, un Bloodmark o una aleación, lo indica.
+
+- «All of it at the first try» es la probabilidad de conseguir todo lo que depende del azar en una sola pasada, sin contar reforja, profanación ni Bloodmark. Por debajo de 1 entre 200 avisa de que comprar suele ser más fácil.
+- **No cuenta precios**: elige por probabilidad, no por coste. Tampoco recomienda orbes Perfect, que son mucho más caros.
+- Los pesos son estimaciones de la comunidad. Si faltan para esa base, como en varias armas, la receta sale sin probabilidades.
+- No aprovecha la pieza que ya llevas: siempre parte de una base nueva. No fabrica únicos, joyas, frascos ni «charms».
+- La Reforging Bench y los Bloodmarks llegaron con la versión 1.0. Los datos son de la 1.0.1.
+
+Se desactiva en «Settings» con «Explain how to craft gear».
+
 ### Ver el plan sobre el juego
 
 En «Builds», pulsa la estrella de una build para marcarla como objetivo de tu personaje. Después asigna un atajo a «Show or hide the plan»: muestra u oculta un panel con los pasos, independiente del de los objetos. Los dos pueden estar a la vez.
@@ -174,4 +186,4 @@ El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana
 
 `./scripts/test` pasa el verificador de cumplimiento y los tests. Normas: [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
 
-Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py`. Para el árbol y las gemas, las de `scripts/build_tree.py`.
+Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py`.

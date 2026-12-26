@@ -9,7 +9,7 @@ from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import judge
 
-OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins")
+OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting")
 
 
 @dataclass
