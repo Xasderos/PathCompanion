@@ -30,6 +30,7 @@ from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
 from pathcompanion.trade import Search, can_search, prepare
 from pathcompanion.tray import show_tray_icon
+from pathcompanion.window import MainWindow
 
 APPLICATION_ID = "io.github.pathcompanion"
 if IS_WORKTREE:  # con el mismo nombre, las órdenes llegarían a la app abierta por el usuario
@@ -111,7 +112,6 @@ class Companion(Adw.Application):
 
     def do_activate(self):
         if not self._main:
-            from pathcompanion.window import MainWindow
             self._main = MainWindow(self, self._open_db)
             self._main.connect("close-request", self._forget_main)
         self._main.present()

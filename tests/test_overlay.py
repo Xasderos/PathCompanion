@@ -1,8 +1,9 @@
+import ast
 import unittest
 import unittest.mock
 from types import SimpleNamespace
 
-from pathcompanion.db import open_database
+from pathcompanion.db import ROOT, open_database
 from pathcompanion.overlay import Companion
 from pathcompanion.settings import save_setting
 from test_item import BOW, RING
@@ -18,6 +19,18 @@ class FakeCompanion(Companion):
 
     def inspect(self, item, raw):
         self.show(None, lambda: None)
+
+
+class ImportTest(unittest.TestCase):
+    def test_modules_load_at_startup(self):
+        # La app es residente: un módulo cargado tarde, tras una actualización, no encajaría con los que ya tiene en memoria.
+        for path in (ROOT / "src/pathcompanion").glob("*.py"):
+            if path.name == "__main__.py":
+                continue
+            tree = ast.parse(path.read_text())
+            late = [node.lineno for function in ast.walk(tree) if isinstance(function, (ast.FunctionDef, ast.Lambda))
+                    for node in ast.walk(function) if isinstance(node, (ast.Import, ast.ImportFrom))]
+            self.assertEqual(late, [], path.name)
 
 
 class ShortcutTest(unittest.TestCase):
