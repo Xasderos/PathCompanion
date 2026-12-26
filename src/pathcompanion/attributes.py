@@ -160,7 +160,7 @@ class Outfit:
         self.coming = []  # [Coming]
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
         self._cache, self._effects, self._nodes = {}, {}, {}
-        self._slack = {}
+        self._slack, self._baseline = {}, {}
         self._slack = {(number, i): lack for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
         self._loose_grip = {number for number in WEAPONS if not self._grips(0, number, self.worn)}
 
@@ -211,13 +211,17 @@ class Outfit:
         return total
 
     def has(self, index, number, worn=None):
-        total = self._total(index, number, self.worn if worn is None else worn)
+        return self._having(self._total(index, number, self.worn if worn is None else worn))
+
+    def _having(self, total):
         return tuple(int((b + f) * (1 + i / 100) * total.more + 0.5) for b, f, i in zip(self._base, total.flat, total.increased))
 
     def needs(self, index, number, worn=None):
         """[(qué lo exige, los tres atributos)]"""
         worn = self.worn if worn is None else worn
-        total = self._total(index, number, worn)
+        return self._needing(self._total(index, number, worn), number, worn)
+
+    def _needing(self, total, number, worn):
         general = 1 + total.needs.get("all", 0) / 100
         found = [("skill gems", tuple(int(n * general) for n in gem)) for gem in self._gems] + [("support gems", self._supports)]
         for slot, piece in worn.items():
@@ -233,8 +237,9 @@ class Outfit:
         return number < 3 or any(slot in self.worn for slot in WEAPONS[3])
 
     def _lack(self, index, number, worn):
-        have = self.has(index, number, worn)
-        needs = [n for _, n in self.needs(index, number, worn)]
+        total = self._total(index, number, worn)
+        have = self._having(total)
+        needs = [n for _, n in self._needing(total, number, worn)]
         return [max(0, max(n[i] for n in needs) - have[i] - self._slack.get((number, i), 0)) for i in range(3)]
 
     def _grips(self, index, number, worn):
@@ -269,6 +274,14 @@ class Outfit:
                     worst["grip"] = 1
         return worst
 
+    def shortage(self):
+        """({atributo: lo que ya falta al empezar}, [piezas y gemas que lo exigen]). Descuenta las pasivas de atributo sin uno conocido."""
+        slack, self._slack = self._slack, {}
+        lacking = {a: n for a, n in self.lack(self._first, 0, 0, True).items() if a != "grip"}
+        names = self.unmet(self._first) if lacking else []
+        self._slack = slack
+        return lacking, names
+
     def unmet(self, worn, index=0):
         """Las piezas y gemas que no se podrían usar en un estado."""
         found = {}
@@ -299,7 +312,11 @@ class Outfit:
         """
         worse, better = [], []
         if self.coming:
-            for (coming, before), (_, after) in zip(self._ahead(self.worn, slot), self._ahead(trial, slot)):
+            # Se prueban muchas piezas seguidas contra el mismo equipo: lo actual solo se calcula cuando cambia.
+            source = dict(self.worn), list(self.coming), len(self.choices), len(self.bonus)
+            if slot not in self._baseline or self._baseline[slot][0] != source:
+                self._baseline[slot] = source, self._ahead(self.worn, slot)
+            for (coming, before), (_, after) in zip(self._baseline[slot][1], self._ahead(trial, slot)):
                 change = {a: after.get(a, 0) - before.get(a, 0) for a in before | after}
                 if more := {a: n for a, n in change.items() if n > 0}:
                     worse.append((coming, more))

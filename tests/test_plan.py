@@ -622,6 +622,22 @@ class WearableTest(unittest.TestCase):
         self.assertEqual(runes("+31 to Strength\n+19 to Dexterity"), [])  # justo los 42 que exige
         self.assertEqual(len(runes("+31 to Strength\n+31 to Dexterity")), 1)
 
+    def test_what_already_cannot_be_used_comes_first(self):
+        self.current = {n: 0 for n in connected(TREE, self.start, {n: 0 for n in self.current if n not in self.open})}
+        self.open = []
+        me = self.person(Helmet=self.rare("Decorated Helm"))
+        plan = make_plan(me, build({}, ascendancy="Duelist1"), goal=75)
+        lacking, names = plan.outfit.shortage()
+        self.assertIn("Strength", lacking)
+        self.assertEqual(names, ["Helmet (Old Decorated Helm)"])
+        self.assertEqual(plan.phases[0].title, "Wear all your gear")
+        self.assertIn("Old Decorated Helm", plan.phases[0].steps[0].detail)
+        # Al conseguirlo desaparece, y sin conocer las pasivas no se puede saber.
+        me.equipment["Belt"] = self.rare("Long Belt", "+60 to all Attributes")
+        self.assertNotIn("Wear all your gear", [p.title for p in make_plan(me, build({}, ascendancy="Duelist1"), goal=75).phases])
+        me = Build("Duelist", "", 70, {"Helmet": self.rare("Decorated Helm")}, {}, [])
+        self.assertNotIn("Wear all your gear", [p.title for p in make_plan(me, build({}, ascendancy="Duelist1"), goal=75).phases])
+
     def test_the_order_of_the_gear_keeps_it_wearable(self):
         """Primero la pieza que da los atributos y después la que los exige, aunque sea más fácil o sea un arma."""
         helmet = {"inventory_id": "Helm1", "additional_text": "Decorated Helm\n+10 to maximum Life"}

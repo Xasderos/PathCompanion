@@ -158,7 +158,8 @@ class GoalDataTest(unittest.TestCase):
         build.equipment = {slot: parse_pob_item(raw) for slot, raw in build.equipment.items()}
         plan = make_plan(build, data)
         self.assertEqual({name: done for name, done, total in plan.progress if done != total}, {"Gear": 2})  # los frascos no se comparan
-        self.assertEqual([s.title.partition(":")[0] for p in plan.phases for s in p.steps], ["Flask 1"])
+        self.assertEqual([s.title.partition(":")[0] for p in plan.phases for s in p.steps],
+                         ["Get +85 Intelligence to use what you wear", "Flask 1"])  # una Ranger no llega a lo que exige Spark a nivel 20
 
     def test_empty(self):
         with self.assertRaisesRegex(PobError, "empty"):

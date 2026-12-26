@@ -197,8 +197,9 @@ class _Planner:
         price = self._respec_price(now)
         lost = self.tree.ascendancy_factor * self._cost(self.returned_ascendancy) + len(current) - len(start_tree)
         title, detail = self._ascendancy_title()
-        # Primero lo que más protege y menos cuesta; lo más difícil, al final.
-        phases = [Phase("Elemental resistances", resist_detail, ready(resists), now, start_tree),
+        # Primero, poder llevarlo todo; después lo que más protege y menos cuesta; lo más difícil, al final.
+        phases = [Phase("Wear all your gear", "Everything after this counts on it.", self._shortage_steps(), now, start_tree),
+                  Phase("Elemental resistances", resist_detail, ready(resists), now, start_tree),
                   Phase("Skills and weapons", "Get these before touching the tree.", ready(skills) + ready(weapons), now, start_tree),
                   Phase(title, detail, ready(ascending), now, start_tree, gold=lost * price)]
         chunks = self._chunks(respec)
@@ -524,6 +525,17 @@ class _Planner:
             self.help[index][attribute] += amount
         if early := self.help.pop(1, None):
             ascending.insert(0, (min((level for level, _ in ascending), default=now), self._attribute_step(early)))
+
+    def _shortage_steps(self):
+        """Lo que ya no puede usar con lo que lleva. El resto del plan no se lo exige, porque la app puede no interpretar algún efecto."""
+        lacking, names = self.outfit.shortage() if self.me.passives else ({}, [])
+        if not lacking:
+            return []
+        step = self._attribute_step(lacking)
+        step.key = f"shortage:{step.title}"
+        step.title = f"Get {_listed(lacking)} to use what you wear"
+        step.detail = f"Needed for {', '.join(names)}. If the game does not show it in red, tick this step: some effects are not counted"
+        return [step]
 
     def _attribute_step(self, lacking):
         text = _listed(lacking)
