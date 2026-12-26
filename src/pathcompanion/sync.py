@@ -22,9 +22,9 @@ def find_build(name, root=POB_DATA):
     if len(found) == 1:
         return found[0].resolve()
     if found:
-        raise PobError("Hay varias builds con ese nombre. Indica el archivo:\n" + "\n".join(map(str, found)))
-    raise PobError(f"No hay ninguna build guardada como «{name}» en Path of Building. "
-                   "Guárdala con ese nombre o indica el archivo.")
+        raise PobError("There are several builds with that name. Specify the file:\n" + "\n".join(map(str, found)))
+    raise PobError(f"No build is saved as “{name}” in Path of Building. "
+                   "Save it under that name or specify the file.")
 
 
 def link(db, name, path):
@@ -51,7 +51,7 @@ def refresh(db, character):
             link(db, name, Path(path))
     except PobError:
         # PoB puede estar escribiendo el archivo: se reintenta en la próxima consulta.
-        return "No se ha podido leer la build de Path of Building. Se usa el último equipo guardado."
+        return "The Path of Building build could not be read. Using the last saved gear."
     return ""
 
 
@@ -60,5 +60,5 @@ def _stamp(path):
     try:
         info = path.stat()
     except OSError:
-        raise PobError(f"No se encuentra {path}") from None
+        raise PobError(f"Cannot find {path}") from None
     return info.st_mtime_ns, info.st_size

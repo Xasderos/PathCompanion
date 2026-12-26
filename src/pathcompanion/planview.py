@@ -19,7 +19,7 @@ class PlanDialog(Adw.Dialog):
     """
 
     def __init__(self, build_name, load, check, export, options, save):
-        super().__init__(title=f"Plan hacia {build_name}", content_width=680, content_height=720)
+        super().__init__(title=f"Plan towards {build_name}", content_width=680, content_height=720)
         self._load = load
         self._check = check
         self._export = export
@@ -28,10 +28,10 @@ class PlanDialog(Adw.Dialog):
         self._toasts = Adw.ToastOverlay(child=self._scroll)
         view = Adw.ToolbarView(content=self._toasts)
         header = Adw.HeaderBar()
-        whole = Gtk.Button(label="Guardar .build", tooltip_text="Crea una sola build con todas las fases, para seguirlas en el planificador del juego")
+        whole = Gtk.Button(label="Save .build", tooltip_text="Creates a single build with every phase, to follow in the game's Build Planner")
         whole.connect("clicked", lambda _: self.toast(self._export()))
         header.pack_end(whole)
-        header.pack_start(Gtk.MenuButton(label="Opciones", popover=self._options(*options, save)))
+        header.pack_start(Gtk.MenuButton(label="Options", popover=self._options(*options, save)))
         self._banner = Adw.Banner(use_markup=False)
         view.add_top_bar(header)
         view.add_top_bar(self._banner)
@@ -49,14 +49,14 @@ class PlanDialog(Adw.Dialog):
             self._scroll.set_child(self._page(*state))
 
     def _options(self, quests, size, limits, save):
-        done = Adw.SwitchRow(title="Misiones hechas", subtitle="Cuenta con todos los puntos de pasivas que dan hasta cada nivel.",
+        done = Adw.SwitchRow(title="Quests done", subtitle="Counts every passive point they give up to each level.",
                              active=quests is None)
         points = Adw.SpinRow.new_with_range(0, MAX_QUEST_POINTS, 1)
-        points.set_title("Puntos de misiones que tienes")
-        points.set_subtitle("Son los que se pueden especializar en cada conjunto de armas. El plan no contará con más.")
+        points.set_title("Quest points you have")
+        points.set_subtitle("These are the ones each weapon set can specialise. The plan will not count on more.")
         points.set_value(quests or 0)
         phase = Adw.SpinRow.new_with_range(*limits, 1)
-        phase.set_title("Pasivas por fase")
+        phase.set_title("Passives per phase")
         phase.set_value(size)
         points.set_visible(quests is not None)
 
@@ -87,15 +87,15 @@ class PlanDialog(Adw.Dialog):
 
     def _page(self, character, plan, checks):
         page = Adw.PreferencesPage()
-        summary = Adw.PreferencesGroup(title="Progreso", description=(
-            "El plan se rehace cuando el personaje cambia en Path of Building. Marca los pasos que completes mientras tanto."))
+        summary = Adw.PreferencesGroup(title="Progress", description=(
+            "The plan is rebuilt when the character changes in Path of Building. Tick the steps you complete meanwhile."))
         page.add(summary)
         for name, done, total in plan.progress:
             row = _plain(Adw.ActionRow(), name, "")
             bar = Gtk.ProgressBar(fraction=done / total if total else 1, valign=Gtk.Align.CENTER, width_request=180)
             bar.update_property([Gtk.AccessibleProperty.LABEL], [name])
             row.add_suffix(bar)
-            row.add_suffix(Gtk.Label(label=f"{done} de {total}", css_classes=["number"], width_chars=10, xalign=1))
+            row.add_suffix(Gtk.Label(label=f"{done} of {total}", css_classes=["number"], width_chars=10, xalign=1))
             summary.add(row)
         for note in plan.notes:
             row = _plain(Adw.ActionRow(title_lines=0), note, "")
@@ -105,7 +105,7 @@ class PlanDialog(Adw.Dialog):
             page.add(self._phase(number, phase, checks))
         if not plan.phases:
             done = Adw.PreferencesGroup()
-            done.add(_plain(Adw.ActionRow(), "No queda nada pendiente", f"{character} ya tiene todo lo que la build indica y se puede comprobar."))
+            done.add(_plain(Adw.ActionRow(), "Nothing left to do", f"{character} already has everything the build specifies that can be checked."))
             page.add(done)
         return page
 
@@ -117,8 +117,8 @@ class PlanDialog(Adw.Dialog):
 
     def _step(self, step, done):
         row = _plain(Adw.ExpanderRow(subtitle_lines=2) if step.lines else Adw.ActionRow(subtitle_lines=3), step.title, step.detail)
-        box = Gtk.CheckButton(active=done, valign=Gtk.Align.CENTER, tooltip_text="Hecho")
-        box.update_property([Gtk.AccessibleProperty.LABEL], [f"Hecho: {step.title}"])
+        box = Gtk.CheckButton(active=done, valign=Gtk.Align.CENTER, tooltip_text="Done")
+        box.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {step.title}"])
         box.connect("toggled", lambda box: self._toggle(step.key, box.get_active()))
         row.add_prefix(box)
         for title, detail in step.lines:

@@ -77,7 +77,7 @@ class ItemTest(unittest.TestCase):
 
     def test_totals(self):
         item = parse_item(RING)
-        self.assertEqual(item.totals, {"Vida": 40, "Res. elemental": 67, "Res. caos": 12})
+        self.assertEqual(item.totals, {"Life": 40, "Elemental Res.": 67, "Chaos Res.": 12})
         self.assertEqual(item.open_affixes, (2, 0))
         self.assertIsNone(item.dps)
 

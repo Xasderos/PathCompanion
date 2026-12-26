@@ -38,7 +38,7 @@ def _migrate(db, directory):
             row = db.execute("SELECT sha256 FROM schema_migration WHERE name = ?", (file.name,)).fetchone()
             if row:
                 if row[0] != digest:
-                    raise RuntimeError(f"La migración {file.name} cambió después de aplicarse; crea una nueva.")
+                    raise RuntimeError(f"Migration {file.name} changed after it was applied; create a new one.")
                 continue
             for statement in _statements(sql):
                 db.execute(statement)

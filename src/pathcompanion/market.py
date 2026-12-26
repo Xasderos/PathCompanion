@@ -65,12 +65,12 @@ def money(value, primary, rates):
 
 def _number(value):
     text = f"{value:.0f}" if value >= 100 else f"{value:.1f}" if value >= 1 else f"{value:.2g}"
-    return text.removesuffix(".0").replace(".", ",")
+    return text.removesuffix(".0")
 
 
 def _age(seconds):
     minutes = int(max(0, seconds) // 60)
-    return "ahora mismo" if minutes < 1 else f"hace {minutes} min" if minutes < 60 else f"hace {minutes // 60} h"
+    return "just now" if minutes < 1 else f"{minutes} min ago" if minutes < 60 else f"{minutes // 60} h ago"
 
 
 class Market:
@@ -105,12 +105,12 @@ class Market:
             found(chosen)
             return
         # La primera de la lista es la liga actual.
-        self.leagues(lambda names, _age: found(names[0]) if names else failed("No se ha podido consultar poe.ninja."))
+        self.leagues(lambda names, _age: found(names[0]) if names else failed("Could not reach poe.ninja."))
 
     def trade_league(self, found, failed):
         """Llama a found(liga) para el enlace de trade. Sin conexión, usa la última lista descargada."""
         def missing(_=None):
-            failed("Elige tu liga en «Ajustes» para buscar en trade.")
+            failed("Choose your league in “Settings” to search on trade.")
 
         if self._with_db(load_settings)["online"]:
             self._league(found, missing)
@@ -125,11 +125,11 @@ class Market:
 
         def loaded(overview, age):
             if overview is None:
-                done("No se ha podido consultar poe.ninja.")
+                done("Could not reach poe.ninja.")
             elif entry := find_entry(overview, item):
                 done(self._quote(entry, overview, item, league, age))
             elif not rest:
-                done(f"Sin precio en poe.ninja para {league}.")
+                done(f"No price on poe.ninja for {league}.")
             elif age:
                 self._search(rest, league, item, done)
             else:  # recién descargada: se espacian las peticiones
@@ -148,9 +148,9 @@ class Market:
         details = []
         stack = re.match(r"[\d,]+", next((v for k, v in item.properties if k == "Stack Size"), ""))
         if stack and (count := int(stack[0].replace(",", ""))) > 1:
-            details.append(f"Los {count}: {money(value * count, *units)}")
+            details.append(f"All {count}: {money(value * count, *units)}")
         if listings:
-            details.append(f"{listings} en venta")
+            details.append(f"{listings} listed")
         details.append(f"poe.ninja, {league}, {_age(age)}")
         return Quote(money(value, *units), details)
 

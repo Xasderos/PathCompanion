@@ -14,9 +14,9 @@ cat > "$data/applications/$id.desktop" <<END
 [Desktop Entry]
 Type=Application
 Name=PathCompanion
-Comment=Compara objetos de Path of Exile 2 con tu equipo
+Comment=Compare Path of Exile 2 items with your gear
 Exec="$root/pathcompanion"
 Icon=$id
 Categories=Game;
 END
-echo "PathCompanion añadido al menú de aplicaciones"
+echo "PathCompanion added to the application menu"

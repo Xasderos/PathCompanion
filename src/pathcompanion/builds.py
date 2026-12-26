@@ -43,13 +43,13 @@ class Build:
 
 def parse(raw):
     if len(raw) > MAX_FILE:
-        raise BuildError("El archivo es demasiado grande.")
+        raise BuildError("The file is too large.")
     try:
         data = json.loads(raw.decode("utf-8-sig"), parse_constant=_reject)
     except (ValueError, RecursionError):
-        raise BuildError("No es un archivo .build válido.") from None
+        raise BuildError("Not a valid .build file.") from None
     if not isinstance(data, dict):
-        raise BuildError("No es un archivo .build válido.")
+        raise BuildError("Not a valid .build file.")
     for kind in ("passives", "skills", "inventory_slots"):
         _expand(data, kind)
     for skill in data.get("skills", []):
@@ -71,21 +71,21 @@ def _expand(owner, kind):
     if isinstance(entries, list) and kind != "inventory_slots":
         entries = owner[kind] = [{"id": e} if isinstance(e, str) else e for e in entries]
     if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
-        raise BuildError(f"No es un archivo .build válido: «{kind}» no tiene el formato esperado.")
+        raise BuildError(f"Not a valid .build file: “{kind}” does not have the expected format.")
 
 
 def check(data):
     """Comprueba lo imprescindible: el nombre y el identificador de cada elemento."""
     if not isinstance(data.get("name"), str) or not data["name"].strip():
-        raise BuildError("La build no tiene nombre.")
+        raise BuildError("The build has no name.")
     lists = [(kind, data.get(kind, [])) for kind in ("passives", "skills", "inventory_slots")]
     lists += [("support_skills", skill.get("support_skills", [])) for skill in data.get("skills", [])]
     for kind, entries in lists:
         key = FIELDS[kind][0]
         if not all(isinstance(e.get(key), str) and e[key].strip() for e in entries):
-            raise BuildError({"passives": "Hay una pasiva sin identificador.", "skills": "Hay una habilidad sin identificador.",
-                              "support_skills": "Hay una gema de asistencia sin identificador.",
-                              "inventory_slots": "Hay una pieza de equipo sin hueco."}[kind])
+            raise BuildError({"passives": "There is a passive without an identifier.", "skills": "There is a skill without an identifier.",
+                              "support_skills": "There is a support gem without an identifier.",
+                              "inventory_slots": "There is an item without a slot."}[kind])
 
 
 def field_text(owner, key):
@@ -104,14 +104,14 @@ def set_field(owner, key, text):
         found = re.fullmatch(r"(\d{1,3})(?:\s*-\s*(\d{1,3}))?", value, re.ASCII)
         levels = [int(n) for n in found.groups() if n] if found else []
         if not levels or levels != sorted(levels) or levels[-1] > 100:
-            raise BuildError("escribe un nivel o un rango, como 1-30")
+            raise BuildError("enter a level or a range, such as 1-30")
         value = levels if len(levels) == 2 else levels[0]
     elif key in ("weapon_set", "slot_x", "slot_y") and value:
         if not re.fullmatch(r"\d{1,3}", value, re.ASCII) or key == "weapon_set" and int(value) > 2:
-            raise BuildError("escribe 0, 1 o 2" if key == "weapon_set" else "escribe un número")
+            raise BuildError("escribe 0, 1 o 2" if key == "weapon_set" else "enter a number")
         value = int(value)
     elif key == "additional_text" and not _balanced(value):
-        raise BuildError("las llaves { } no están emparejadas")
+        raise BuildError("the braces { } are not balanced")
     if value == "" and key not in ("name", "id", "inventory_id"):
         owner.pop(key, None)
     else:
@@ -132,7 +132,7 @@ def entry_title(entry):
     name = str(entry.get("id") or entry.get("inventory_id") or "").rsplit("/", 1)[-1]
     if name.startswith(("SkillGem", "SupportGem")):
         name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name.removeprefix("SkillGem").removeprefix("SupportGem"))
-    return name or "Sin identificador"
+    return name or "No identifier"
 
 
 def plain_text(entry):
@@ -144,8 +144,8 @@ def entry_summary(entry):
     levels = field_text(entry, "level_interval")
     text = plain_text(entry).partition("\n")[0]
     supports = len(entry.get("support_skills", []))
-    return " · ".join(filter(None, (field_text(entry, "unique_name"), levels and f"Nivel {levels}",
-                                    supports and f"{supports} de asistencia", text[:100])))
+    return " · ".join(filter(None, (field_text(entry, "unique_name"), levels and f"Level {levels}",
+                                    supports and f"{supports} {'support' if supports == 1 else 'supports'}", text[:100])))
 
 
 def file_stem(name):
@@ -154,7 +154,7 @@ def file_stem(name):
     while len(stem.encode("utf-8", "replace")) > 180:
         stem = stem[:-1].rstrip(" .")
     if not stem:
-        raise BuildError("Escribe un nombre que sirva para el archivo.")
+        raise BuildError("Enter a name that works as a file name.")
     return f"{stem}_" if _RESERVED.fullmatch(stem) else stem
 
 
@@ -177,14 +177,14 @@ def valid_folder(path):
     """Solo se acepta la carpeta que documenta GGG, para no tocar nunca otra por error. La crea si falta."""
     folder = Path(path).expanduser().resolve()
     if folder.name.casefold() != FOLDER_NAME.casefold():
-        raise BuildError(f"Elige la carpeta llamada «{FOLDER_NAME}».")
+        raise BuildError(f"Choose the folder named “{FOLDER_NAME}”.")
     try:
         folder.mkdir(exist_ok=True)  # sin crear las superiores: si faltan, el juego no está ahí
     except FileNotFoundError:
-        raise BuildError("No se puede crear BuildPlanner porque falta la carpeta que la contiene. "
-                         "Si acabas de instalar el juego, ábrelo una vez.") from None
+        raise BuildError("BuildPlanner cannot be created because its parent folder is missing. "
+                         "If you have just installed the game, open it once.") from None
     except OSError:
-        raise BuildError("No se puede crear la carpeta BuildPlanner.") from None
+        raise BuildError("The BuildPlanner folder cannot be created.") from None
     return folder
 
 
@@ -192,7 +192,7 @@ def _trash(path):
     try:
         Gio.File.new_for_path(str(path)).trash(None)
     except GLib.Error:
-        raise BuildError("No se ha podido mover a la papelera. No se ha borrado nada.") from None
+        raise BuildError("Could not move it to the bin. Nothing was deleted.") from None
 
 
 class Library:
@@ -217,9 +217,9 @@ class Library:
     def add(self, source):
         source = Path(source)
         if source.suffix.lower() != ".build":
-            raise BuildError("Elige un archivo .build.")
+            raise BuildError("Choose a .build file.")
         if source.resolve().parent == self.folder:
-            raise BuildError("Ese archivo ya está en la carpeta.")
+            raise BuildError("That file is already in the folder.")
         raw = _read(source)
         parse(raw)
         stem = file_stem(source.stem)
@@ -241,7 +241,7 @@ class Library:
         base = data["name"]
 
         def copy_name(n):
-            return f"{base} (copia)" if n == 1 else f"{base} (copia {n})"
+            return f"{base} (copy)" if n == 1 else f"{base} (copy {n})"
 
         names = {b.data["name"].casefold() for b in self.builds() if b.data}
         number = next(n for n in range(1, 10_000) if copy_name(n).casefold() not in names
@@ -260,7 +260,7 @@ class Library:
         raw = _dump(build.data)
         current = self.load(build.path)
         if current.stamp != build.stamp:
-            raise BuildError("El archivo ha cambiado fuera de la aplicación. Vuelve a abrirlo para no perder esos cambios.")
+            raise BuildError("The file has changed outside the app. Open it again so those changes are not lost.")
         target = build.path
         if current.data["name"] != build.data["name"]:
             target = self._target(build.data["name"], build.path)
@@ -271,7 +271,7 @@ class Library:
             os.replace(temporary, target)
         except OSError:
             temporary.unlink(missing_ok=True)
-            raise BuildError("No se ha podido guardar la build.") from None
+            raise BuildError("The build could not be saved.") from None
         return target
 
     def delete(self, path):
@@ -283,11 +283,11 @@ class Library:
             return [f for f in self.folder.iterdir()
                     if f.suffix.lower() == ".build" and f.is_file() and not f.is_symlink()]
         except OSError:
-            raise BuildError("No se puede leer la carpeta.") from None
+            raise BuildError("The folder cannot be read.") from None
 
     def _own(self, path):
         if path.parent != self.folder or path.suffix.lower() != ".build" or path.is_symlink():
-            raise BuildError("Ese archivo no es una build de la carpeta elegida.")
+            raise BuildError("That file is not a build in the chosen folder.")
 
     def _taken(self, stem, ignore=None):
         # Windows no distingue mayúsculas en los nombres de archivo.
@@ -295,12 +295,12 @@ class Library:
             return any(f.stem.casefold() == stem.casefold() for f in self.folder.iterdir()
                        if f != ignore and f.suffix.lower() == ".build")
         except OSError:
-            raise BuildError("No se puede leer la carpeta.") from None
+            raise BuildError("The folder cannot be read.") from None
 
     def _target(self, name, current=None):
         stem = file_stem(name)
         if self._taken(stem, current):
-            raise BuildError("Ya hay un archivo con ese nombre.")
+            raise BuildError("There is already a file with that name.")
         return self.folder / f"{stem}.build"
 
     def _free(self, stem):
@@ -312,7 +312,7 @@ class Library:
             os.replace(temporary, target)
         except OSError:
             temporary.unlink(missing_ok=True)
-            raise BuildError("No se ha podido guardar la build.") from None
+            raise BuildError("The build could not be saved.") from None
         return target
 
     def _temporary(self, raw):
@@ -322,7 +322,7 @@ class Library:
             path.write_bytes(raw)
         except OSError:
             path.unlink(missing_ok=True)
-            raise BuildError("No se ha podido escribir en la carpeta.") from None
+            raise BuildError("Could not write to the folder.") from None
         return path
 
 
@@ -335,7 +335,7 @@ def _dump(data):
     try:
         return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     except UnicodeEncodeError:
-        raise BuildError("La build contiene caracteres no válidos.") from None
+        raise BuildError("The build contains invalid characters.") from None
 
 
 def _read(path):
@@ -343,12 +343,12 @@ def _read(path):
         with open(path, "rb") as source:
             return source.read(MAX_FILE + 1)
     except OSError:
-        raise BuildError(f"No se puede leer {path.name}.") from None
+        raise BuildError(f"Cannot read {path.name}.") from None
 
 
 def _stamp(path):
     try:
         info = path.stat()
     except OSError:
-        raise BuildError(f"No se encuentra {path.name}.") from None
+        raise BuildError(f"Cannot find {path.name}.") from None
     return info.st_mtime_ns, info.st_size

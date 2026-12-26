@@ -46,22 +46,22 @@ def parse_build(text):
     else:
         xml = _decode(text)
     if len(xml) > MAX_XML or "<!DOCTYPE" in xml or "<!ENTITY" in xml:
-        raise PobError("El contenido no es una exportación válida de Path of Building.")
+        raise PobError("The content is not a valid Path of Building export.")
     try:
         root = ElementTree.fromstring(xml)
     except ElementTree.ParseError:
-        raise PobError("El contenido no es una exportación válida de Path of Building.") from None
+        raise PobError("The content is not a valid Path of Building export.") from None
     if root.tag == "PathOfBuilding":
-        raise PobError("Es una build de PoE1. De momento solo se admite PoE2.")
+        raise PobError("This is a PoE1 build. Only PoE2 is supported for now.")
     info, items = root.find("Build"), root.find("Items")
     if root.tag != "PathOfBuilding2" or info is None or items is None:
-        raise PobError("El contenido no es una exportación de Path of Building para PoE2.")
+        raise PobError("The content is not a Path of Building export for PoE2.")
     try:
         level = int(info.get("level", ""))
     except ValueError:
         level = 0
     if not 1 <= level <= 100:
-        raise PobError("La exportación no indica un nivel válido.")
+        raise PobError("The export has no valid level.")
 
     by_id = {node.get("id"): (node.text or "").strip() for node in items.findall("Item")}
     sets = items.findall("ItemSet")
@@ -111,30 +111,30 @@ def _skills(node):
 def read_build_file(path):
     # Settings.xml contiene la sesión de PoB: no se abre nunca.
     if path.suffix.lower() != ".xml" or path.name.lower() == "settings.xml":
-        raise PobError("Indica el archivo .xml de una build guardada en Path of Building.")
+        raise PobError("Specify the .xml file of a build saved in Path of Building.")
     try:
         with open(path, encoding="utf-8") as source:
             text = source.read(MAX_XML + 1)
     except (OSError, UnicodeDecodeError):
-        raise PobError(f"No se puede leer {path}") from None
+        raise PobError(f"Cannot read {path}") from None
     return parse_build(text)
 
 
 def _decode(code):
     code = "".join(code.split())
     if not code or len(code) > MAX_CODE or not re.fullmatch(r"[A-Za-z0-9_+/=-]+", code):
-        raise PobError("Eso no parece un código de Path of Building.")
+        raise PobError("That does not look like a Path of Building code.")
     code = code.rstrip("=").replace("-", "+").replace("_", "/")
     try:
         inflater = zlib.decompressobj()
         data = inflater.decompress(base64.b64decode(code + "=" * (-len(code) % 4)), MAX_XML)
         if not inflater.eof:
-            raise PobError("El código está incompleto o es demasiado grande.")
+            raise PobError("The code is incomplete or too large.")
         return data.decode("utf-8")
     except (ValueError, zlib.error) as error:
         if isinstance(error, PobError):
             raise
-        raise PobError("El código está dañado o incompleto.") from None
+        raise PobError("The code is damaged or incomplete.") from None
 
 
 def parse_pob_item(raw):

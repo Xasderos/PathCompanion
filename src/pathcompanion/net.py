@@ -17,7 +17,7 @@ class Client:
     def request(self, url, done, contact=""):
         """Llama a done(estado HTTP, JSON o None, segundos de Retry-After). Estado 0: sin conexión."""
         if not url.startswith(NINJA):
-            raise ValueError("Dirección no autorizada")
+            raise ValueError("Address not allowed")
         message = Soup.Message.new("GET", url)
         message.add_flags(Soup.MessageFlags.NO_REDIRECT)
         agent = "PathCompanion/0.1 (personal desktop app" + (f"; contact: {contact})" if contact else ")")

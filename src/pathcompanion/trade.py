@@ -223,12 +223,12 @@ def build_link(query, league):
 def open_link(link, window, failed):
     """Abre el navegador del usuario. Solo se llama al pulsar el botón."""
     if not link.startswith(SITE):
-        raise ValueError("Dirección no autorizada")
+        raise ValueError("Address not allowed")
 
     def finished(launcher, result):
         try:
             launcher.launch_finish(result)
         except GLib.Error:
-            failed("No se ha podido abrir el navegador.")
+            failed("Could not open the browser.")
 
     Gtk.UriLauncher(uri=link).launch(window, None, finished)

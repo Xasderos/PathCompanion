@@ -4,16 +4,16 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from pathcompanion.builds import FIELDS, GENERAL, BuildError, Library, entry_summary, entry_title, field_text, set_field, snapshot
 
 LABELS = {
-    "name": "Nombre", "author": "Autor", "ascendancy": "Ascendencia (identificador)", "link": "Enlace", "description": "Descripción",
-    "id": "Identificador del juego", "inventory_id": "Hueco (por ejemplo, Helm1, Weapon1 o Ring1)", "unique_name": "Objeto único",
-    "level_interval": "Niveles (por ejemplo, 1-30)", "weapon_set": "Conjunto de armas (0, 1 o 2)",
-    "slot_x": "Posición horizontal en el hueco", "slot_y": "Posición vertical en el hueco", "additional_text": "Notas",
+    "name": "Name", "author": "Author", "ascendancy": "Ascendancy (identifier)", "link": "Link", "description": "Description",
+    "id": "Game identifier", "inventory_id": "Slot (for example, Helm1, Weapon1 or Ring1)", "unique_name": "Unique item",
+    "level_interval": "Levels (for example, 1-30)", "weapon_set": "Weapon set (0, 1 or 2)",
+    "slot_x": "Horizontal position in the slot", "slot_y": "Vertical position in the slot", "additional_text": "Notes",
 }
-LISTS = {"passives": ("Pasivas", "Pasiva"), "skills": ("Habilidades", "Habilidad"),
-         "support_skills": ("Gemas de asistencia", "Gema de asistencia"), "inventory_slots": ("Equipo", "Pieza de equipo")}
+LISTS = {"passives": ("Passives", "Passive"), "skills": ("Skills", "Skill"),
+         "support_skills": ("Support gems", "Support gem"), "inventory_slots": ("Gear", "Item")}
 MULTILINE = {"description", "additional_text"}
-FOLDER_HELP = ("El juego lee los archivos .build de Documents/My Games/Path of Exile 2/BuildPlanner, "
-               "dentro del prefijo de Proton. No se ha podido usar automáticamente.")
+FOLDER_HELP = ("The game reads .build files from Documents/My Games/Path of Exile 2/BuildPlanner, "
+               "inside the Proton prefix. It could not be used automatically.")
 
 
 def _row(title, subtitle=""):
@@ -39,7 +39,7 @@ def folder_dialog(window, on_path):
         if file.get_path():
             on_path(file.get_path())
 
-    Gtk.FileDialog(title="Elegir la carpeta BuildPlanner").select_folder(window, None, chosen)
+    Gtk.FileDialog(title="Choose the BuildPlanner folder").select_folder(window, None, chosen)
 
 
 class BuildsPage(Adw.Bin):
@@ -68,18 +68,18 @@ class BuildsPage(Adw.Bin):
         self.set_child(self._list(builds) if self._library else self._setup(problem))
 
     def _setup(self, problem):
-        button = Gtk.Button(label="Elegir carpeta", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
+        button = Gtk.Button(label="Choose folder", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
         button.connect("clicked", lambda _: self._choose_folder())
-        return Adw.StatusPage(icon_name="folder-symbolic", title="Elige tu carpeta de builds", child=button,
-                              description=f"{problem} {FOLDER_HELP} También puedes pegar la ruta en «Ajustes».".strip())
+        return Adw.StatusPage(icon_name="folder-symbolic", title="Choose your builds folder", child=button,
+                              description=f"{problem} {FOLDER_HELP} You can also paste the path in “Settings”.".strip())
 
     def _list(self, builds):
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title="Builds del planificador", description=(
-            "Pulsa una para modificarla, o «Planificar» para acercar a ella tu personaje." if builds else
-            "La carpeta está vacía. Añade un archivo .build descargado o crea una build nueva."))
+        group = Adw.PreferencesGroup(title="Build Planner builds", description=(
+            "Click one to edit it, or “Plan” to bring your character closer to it." if builds else
+            "The folder is empty. Add a downloaded .build file or create a new build."))
         buttons = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
-        for label, action in (("Añadir archivo", self._add), ("Nueva", self._create)):
+        for label, action in (("Add file", self._add), ("New", self._create)):
             button = Gtk.Button(label=label)
             button.connect("clicked", lambda _, action=action: action())
             buttons.append(button)
@@ -95,16 +95,16 @@ class BuildsPage(Adw.Bin):
             counts = [f"{len(data[kind])} {LISTS[kind][0].lower()}" for kind in ("passives", "skills") if data.get(kind)]
             row = _row(data["name"], " · ".join(filter(None, (field_text(data, "author"), field_text(data, "ascendancy"), *counts))))
             row.connect("activated", lambda _: self._edit(build.path))
-            plan = Gtk.Button(label="Planificar", valign=Gtk.Align.CENTER, tooltip_text="Ver los pasos para acercar tu personaje a esta build")
+            plan = Gtk.Button(label="Plan", valign=Gtk.Align.CENTER, tooltip_text="See the steps to bring your character closer to this build")
             plan.connect("clicked", lambda _: self._plan(build.path))
             row.add_suffix(plan)
-            row.add_suffix(_icon_button("edit-copy-symbolic", "Duplicar", lambda: self._duplicate(build.path)))
-            row.add_suffix(_icon_button("document-edit-symbolic", "Renombrar", lambda: self._rename(build)))
+            row.add_suffix(_icon_button("edit-copy-symbolic", "Duplicate", lambda: self._duplicate(build.path)))
+            row.add_suffix(_icon_button("document-edit-symbolic", "Rename", lambda: self._rename(build)))
         else:
             row = _row(build.path.name, build.problem)
             row.set_activatable(False)
             row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
-        row.add_suffix(_icon_button("user-trash-symbolic", "Eliminar", lambda: self._delete(build)))
+        row.add_suffix(_icon_button("user-trash-symbolic", "Delete", lambda: self._delete(build)))
         return row
 
     def _run(self, work, done):
@@ -112,7 +112,7 @@ class BuildsPage(Adw.Bin):
         problem = ""
         try:
             if not self._library:
-                raise BuildError("Elige primero la carpeta de builds.")
+                raise BuildError("Choose the builds folder first.")
             work(self._library)
         except BuildError as error:
             problem = str(error)
@@ -123,22 +123,22 @@ class BuildsPage(Adw.Bin):
     def load(self, path):
         """Contenido actual de una build de la carpeta."""
         if not self._library:
-            raise BuildError("Elige primero la carpeta de builds.")
+            raise BuildError("Choose the builds folder first.")
         return self._library.load(path).data
 
     def add_data(self, data):
         """Crea una build con ese contenido. Devuelve el resultado para mostrarlo."""
         try:
             if not self._library:
-                raise BuildError("Elige primero la carpeta de builds.")
+                raise BuildError("Choose the builds folder first.")
             path = self._library.add_data(data)
         except BuildError as error:
             return str(error)
         self.reload()
-        return f"Se ha creado {path.name}"
+        return f"{path.name} created"
 
     def _add(self):
-        builds = Gtk.FileFilter(name="Builds de Path of Exile 2")
+        builds = Gtk.FileFilter(name="Path of Exile 2 builds")
         builds.add_pattern("*.build")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(builds)
@@ -149,27 +149,27 @@ class BuildsPage(Adw.Bin):
             except GLib.Error:
                 return  # cancelado
             if file.get_path():
-                self._run(lambda library: library.add(file.get_path()), "Build añadida")
+                self._run(lambda library: library.add(file.get_path()), "Build added")
 
-        Gtk.FileDialog(title="Añadir build", filters=filters).open(self._window, None, chosen)
+        Gtk.FileDialog(title="Add build", filters=filters).open(self._window, None, chosen)
 
     def _create(self):
-        self._ask_name("Nueva build", "Crear", "", lambda name: self._run(lambda library: library.create(name), f"{name} se ha creado"))
+        self._ask_name("New build", "Create", "", lambda name: self._run(lambda library: library.create(name), f"{name} created"))
 
     def _duplicate(self, path):
-        self._run(lambda library: library.duplicate(path), "Build duplicada")
+        self._run(lambda library: library.duplicate(path), "Build duplicated")
 
     def _rename(self, build):
-        self._ask_name("Renombrar build", "Renombrar", build.data["name"], lambda name: self._run(
-            lambda library: library.rename(build.path, name), f"Ahora se llama {name}"))
+        self._ask_name("Rename build", "Rename", build.data["name"], lambda name: self._run(
+            lambda library: library.rename(build.path, name), f"Renamed to {name}"))
 
     def _ask_name(self, heading, action, name, accept):
         """Pide un nombre. «accept» devuelve el motivo si no sirve, y entonces se puede corregir."""
-        entry = Adw.EntryRow(title="Nombre", text=name, activates_default=True)
+        entry = Adw.EntryRow(title="Name", text=name, activates_default=True)
         box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
         box.append(entry)
         dialog = Adw.AlertDialog(heading=heading, extra_child=box, default_response="accept", close_response="cancel")
-        dialog.add_response("cancel", "Cancelar")
+        dialog.add_response("cancel", "Cancel")
         dialog.add_response("accept", action)
         dialog.set_response_appearance("accept", Adw.ResponseAppearance.SUGGESTED)
 
@@ -190,13 +190,13 @@ class BuildsPage(Adw.Bin):
 
     def _delete(self, build):
         name = build.data["name"] if build.data else build.path.name
-        dialog = Adw.AlertDialog(heading=f"¿Eliminar {name}?", close_response="cancel",
-                                 body=f"El archivo «{build.path.name}» se moverá a la papelera y dejará de aparecer en el juego.")
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("delete", "Eliminar")
+        dialog = Adw.AlertDialog(heading=f"Delete {name}?", close_response="cancel",
+                                 body=f"“{build.path.name}” will be moved to the bin and will no longer appear in the game.")
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.connect("response", lambda _, response: response == "delete" and self._run(
-            lambda library: library.delete(build.path), f"{name} está en la papelera"))
+            lambda library: library.delete(build.path), f"{name} moved to the bin"))
         dialog.present(self._window)
 
     def _edit(self, path):
@@ -209,21 +209,21 @@ class BuildsPage(Adw.Bin):
         BuildEditor(build, self._save).present(self._window)
 
     def _save(self, build):
-        return self._run(lambda library: library.save(build), "Build guardada")
+        return self._run(lambda library: library.save(build), "Build saved")
 
 
 class BuildEditor(Adw.Dialog):
     """Edita una copia en memoria: el archivo solo cambia al pulsar «Guardar»."""
 
     def __init__(self, build, save):
-        super().__init__(title="Modificar build", content_width=560, content_height=640)
+        super().__init__(title="Edit build", content_width=560, content_height=640)
         self._build = build
         self._save_build = save
         self._original = snapshot(build.data)
         self._invalid = {}  # campo no válido -> cómo recuperar su valor anterior
         self._navigation = Adw.NavigationView()
         self._navigation.connect("popped", self._popped)
-        self._save_button = Gtk.Button(label="Guardar", halign=Gtk.Align.CENTER, margin_top=10, margin_bottom=10,
+        self._save_button = Gtk.Button(label="Save", halign=Gtk.Align.CENTER, margin_top=10, margin_bottom=10,
                                        css_classes=["pill", "suggested-action"])
         self._save_button.connect("clicked", lambda _: self._save())
         self._toasts = Adw.ToastOverlay(child=self._navigation)
@@ -243,7 +243,7 @@ class BuildEditor(Adw.Dialog):
         # Al salir de una página con un campo no válido, ese campo vuelve al valor que tenía al abrirla.
         for widget in [w for w in self._invalid if w.is_ancestor(page)]:
             self._invalid.pop(widget)()
-            self._toast("Se ha descartado un valor no válido")
+            self._toast("An invalid value was discarded")
         self._changed()
 
     def _toast(self, text):
@@ -259,9 +259,9 @@ class BuildEditor(Adw.Dialog):
             self.force_close()
 
     def _confirm_close(self):
-        dialog = Adw.AlertDialog(heading="¿Descartar los cambios?", body="La build se quedará como estaba.", close_response="cancel")
-        dialog.add_response("cancel", "Seguir editando")
-        dialog.add_response("discard", "Descartar")
+        dialog = Adw.AlertDialog(heading="Discard changes?", body="The build will stay as it was.", close_response="cancel")
+        dialog.add_response("cancel", "Keep editing")
+        dialog.add_response("discard", "Discard")
         dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.connect("response", lambda _, response: response == "discard" and self.force_close())
         dialog.present(self)
@@ -272,14 +272,14 @@ class BuildEditor(Adw.Dialog):
             content.add(group)
         view = Adw.ToolbarView(content=content)
         view.add_top_bar(Adw.HeaderBar())
-        return Adw.NavigationPage(title=title or "Sin nombre", child=view)
+        return Adw.NavigationPage(title=title or "Untitled", child=view)
 
     def _general_page(self):
         data = self._build.data
-        contents = Adw.PreferencesGroup(title="Contenido")
+        contents = Adw.PreferencesGroup(title="Contents")
         for kind in ("passives", "skills", "inventory_slots"):
             contents.add(self._list_row(data, kind))
-        return self._page("Modificar build", *self._fields(data, GENERAL), contents)
+        return self._page("Edit build", *self._fields(data, GENERAL), contents)
 
     def _list_row(self, owner, kind, changed=lambda: None):
         row = _row(LISTS[kind][0])
@@ -316,7 +316,7 @@ class BuildEditor(Adw.Dialog):
                 self._navigation.push(self._entry_page(entry, kind, update))
 
             row.connect("activated", lambda _: open_entry())
-            row.add_suffix(_icon_button("user-trash-symbolic", f"Quitar {entry_title(entry)}", remove))
+            row.add_suffix(_icon_button("user-trash-symbolic", f"Remove {entry_title(entry)}", remove))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             group.add(row)
             return open_entry
@@ -331,7 +331,7 @@ class BuildEditor(Adw.Dialog):
 
         for entry in owner.get(kind, []):
             add_row(entry)
-        button = Gtk.Button(label="Añadir", valign=Gtk.Align.CENTER)
+        button = Gtk.Button(label="Add", valign=Gtk.Align.CENTER)
         button.connect("clicked", lambda _: add_entry())
         group.set_title(singular if len(owner.get(kind, [])) == 1 else plural)
         group.set_header_suffix(button)
@@ -391,7 +391,7 @@ class BuildEditor(Adw.Dialog):
         view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False,
                             top_margin=12, bottom_margin=12, left_margin=12, right_margin=12)
         view.update_property([Gtk.AccessibleProperty.LABEL], [LABELS[key]])
-        hint = "Admite el formato del juego, como <red>{texto}." if key == "additional_text" else ""
+        hint = "Supports the game's formatting, such as <red>{text}." if key == "additional_text" else ""
         group.set_description(GLib.markup_escape_text(hint))
         buffer = view.get_buffer()
         original = {key: owner[key]} if key in owner else {}
@@ -399,7 +399,7 @@ class BuildEditor(Adw.Dialog):
 
         def edited(_):
             problem = self._store(view, owner, key, buffer.get_text(*buffer.get_bounds(), False), changed, original)
-            group.set_description(GLib.markup_escape_text(f"No se puede guardar: {problem}." if problem else hint))
+            group.set_description(GLib.markup_escape_text(f"Cannot save: {problem}." if problem else hint))
 
         buffer.connect("changed", edited)
         group.add(Gtk.ScrolledWindow(child=view, height_request=120, css_classes=["card", "paste"]))

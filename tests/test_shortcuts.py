@@ -62,7 +62,7 @@ class ShortcutsTest(unittest.TestCase):
         self.assertEqual([b.combo for b in state.for_action("equip")], ["Mod+Shift+X"])
         self.assertFalse(state.for_action("inspect")[0].repeats)
         self.assertEqual(state.problem("Mod+X", "inspect"), "")
-        self.assertIn("Inspeccionar", state.problem("Mod+X", "equip"))
+        self.assertIn("Inspect", state.problem("Mod+X", "equip"))
         self.save({"inspect": "Mod+F5"})
         self.save({"equip": None})
         state = self.load()

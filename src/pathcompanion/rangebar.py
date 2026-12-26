@@ -53,7 +53,7 @@ class RangeBar(Gtk.DrawingArea):
         found = self._found
         self.update_property(
             [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.VALUE_MIN, Gtk.AccessibleProperty.VALUE_MAX, Gtk.AccessibleProperty.VALUE_NOW],
-            [f"Mínimo: {found.text}", float(found.low), float(found.high), float(found.low if found.minimum is None else found.minimum)])
+            [f"Minimum: {found.text}", float(found.low), float(found.high), float(found.low if found.minimum is None else found.minimum)])
 
     def _move(self, which, value):
         move_limit(self._found, which, value)

@@ -1,14 +1,14 @@
 import sys
 
-USAGE = """Uso: pathcompanion [orden]
-  open                       abre la ventana principal (por defecto)
-  inspect                    muestra el objeto copiado, lo compara con tu equipo y prepara la búsqueda en trade
-  equip [hueco]              guarda el objeto copiado como equipado (p. ej. "Ring 2")
-  link <nombre> [archivo]    enlaza una build guardada en Path of Building y la mantiene al día
-  import <nombre>            importa una sola vez desde un código de Path of Building copiado
-  hide                       oculta el panel
-  quit                       cierra la aplicación
-  migrate                    crea o actualiza la base de datos"""
+USAGE = """Usage: pathcompanion [command]
+  open                       opens the main window (default)
+  inspect                    shows the copied item, compares it with your gear and prepares the trade search
+  equip [slot]               saves the copied item as equipped (e.g. "Ring 2")
+  link <name> [file]         links a build saved in Path of Building and keeps it up to date
+  import <name>              imports once from a copied Path of Building code
+  hide                       hides the panel
+  quit                       closes the app
+  migrate                    creates or updates the database"""
 ARGUMENTS = {"open": (0, 0), "inspect": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
 
 
@@ -27,7 +27,7 @@ def main():
     try:
         from pathcompanion.overlay import Companion
     except (OSError, ImportError, ValueError) as error:
-        print(f"Falta un componente del sistema: {error}\nInstálalo con: sudo pacman -S gtk4-layer-shell", file=sys.stderr)
+        print(f"A system component is missing: {error}\nInstall it with: sudo pacman -S gtk4-layer-shell", file=sys.stderr)
         return 1
     return Companion().run([sys.argv[0], command, *rest])
 
@@ -35,7 +35,7 @@ def main():
 def migrate():
     from pathcompanion.db import DEFAULT_PATH, open_database
     open_database().close()
-    print(f"Base de datos lista: {DEFAULT_PATH}")
+    print(f"Database ready: {DEFAULT_PATH}")
     return 0
 
 
@@ -76,12 +76,12 @@ def link_character(name, file=None):
         print(error, file=sys.stderr)
         return 1
     report(name, build)
-    print(f"Enlazado con {path}")
+    print(f"Linked to {path}")
     return 0
 
 
 def report(name, build):
-    print(f"{name}: {build.ascendancy or build.class_name}, nivel {build.level}, {len(build.equipment)} piezas.")
+    print(f"{name}: {build.ascendancy or build.class_name}, level {build.level}, {len(build.equipment)} items.")
     for slot, raw in build.equipment.items():
         lines = raw.splitlines()
         print(f"  {slot}: {lines[1].strip() if len(lines) > 1 else '?'}")

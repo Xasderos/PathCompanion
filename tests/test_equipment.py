@@ -62,7 +62,7 @@ class PobTest(unittest.TestCase):
     def test_item(self):
         ring = parse_pob_item(parse_build(XML).equipment["Ring 1"])
         self.assertEqual((ring.name, ring.base, ring.level, ring.flags), ("Old Grasp", "Ruby Ring", 80, ["Corrupted"]))
-        self.assertEqual(ring.totals, {"Vida": 60, "Res. elemental": 25, "Res. caos": 5})
+        self.assertEqual(ring.totals, {"Life": 60, "Elemental Res.": 25, "Chaos Res.": 5})
         self.assertTrue(ring.approximate)
 
 
@@ -78,7 +78,7 @@ class EquipmentTest(unittest.TestCase):
 
     def test_compare(self):
         self.assertEqual(equipment.compare(parse_item(RING), self.load()["Ring 1"]),
-                         {"Vida": -20, "Res. elemental": 42, "Res. caos": 7})
+                         {"Life": -20, "Elemental Res.": 42, "Chaos Res.": 7})
         self.assertIsNone(equipment.compare(parse_item(BOW), self.load()["Weapon 1"])["DPS"])
 
     def test_equip_from_game_gives_dps(self):
@@ -98,7 +98,7 @@ class EquipmentTest(unittest.TestCase):
     def test_one_hand_ignores_shield(self):
         wand = parse_item(BOW.replace("Item Class: Bows", "Item Class: Wands"))
         shield = parse_item("Item Class: Shields\nRarity: Normal\nTest Shield\n--------\nArmour: 1,100 (augmented)")
-        self.assertEqual(shield.defences["Armadura"], 1100)
+        self.assertEqual(shield.defences["Armour"], 1100)
         equipped = {"Weapon 1": wand, "Weapon 2": shield}
         self.assertEqual(equipment.slots_to_compare(wand, equipped), ["Weapon 1"])
         self.assertEqual(equipment.slots_to_compare(shield, equipped), ["Weapon 2"])

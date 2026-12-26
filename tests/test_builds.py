@@ -108,8 +108,8 @@ class BuildsTest(unittest.TestCase):
         path = self.library.add(self.source)
         self.library.duplicate(path)
         self.library.duplicate(path)
-        self.assertEqual([b.data["name"] for b in self.library.builds()], ["Asesina", "Asesina (copia 2)", "Asesina (copia)"])
-        self.assertEqual(self.names(), ["Asesina (copia 2).build", "Asesina (copia).build", "guia.build"])
+        self.assertEqual([b.data["name"] for b in self.library.builds()], ["Asesina", "Asesina (copy 2)", "Asesina (copy)"])
+        self.assertEqual(self.names(), ["Asesina (copy 2).build", "Asesina (copy).build", "guia.build"])
 
     def test_add_data_never_overwrites(self):
         for name in ("Fase 1.build", "Fase 1 (2).build"):
@@ -179,7 +179,7 @@ class BuildsTest(unittest.TestCase):
     def test_readable_names(self):
         data = parse(json.dumps(SAMPLE).encode())
         self.assertEqual(entry_title(data["skills"][0]), "Explosive Grenade")
-        self.assertEqual(entry_summary(data["skills"][0]), "Nivel 1-30 · 1 de asistencia")
+        self.assertEqual(entry_summary(data["skills"][0]), "Level 1-30 · 1 support")
         self.assertEqual(entry_summary(data["inventory_slots"][0]), "Vida")
         self.assertEqual(file_stem("CON"), "CON_")
         self.assertLessEqual(len(file_stem("ñ" * 500).encode()), 180)

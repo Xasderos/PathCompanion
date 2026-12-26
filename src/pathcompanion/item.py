@@ -45,7 +45,7 @@ class Item:
 
     @property
     def defences(self):
-        names = {"Armour": "Armadura", "Evasion": "Evasión", "Evasion Rating": "Evasión", "Energy Shield": "Escudo de energía"}
+        names = {"Armour": "Armour", "Evasion": "Evasion", "Evasion Rating": "Evasion", "Energy Shield": "Energy Shield"}
         result = dict.fromkeys(names.values(), 0)
         for key, value in self.properties:
             if key in names and (number := re.match(_NUMBER, value)):
@@ -90,19 +90,19 @@ class Item:
     @property
     def totals(self):
         """Sumas de vida y resistencias de todos los modificadores."""
-        result = {"Vida": 0.0, "Res. elemental": 0.0, "Res. caos": 0.0}
+        result = {"Life": 0.0, "Elemental Res.": 0.0, "Chaos Res.": 0.0}
         for line in (line for m in self.modifiers for line in m.lines):
             line = plain_line(line)
             if match := re.fullmatch(r"([+-]\d+) to maximum Life", line):
-                result["Vida"] += float(match[1])
+                result["Life"] += float(match[1])
             elif match := re.fullmatch(r"([+-]\d+(?:\.\d+)?)% to (.+?) Resistances?", line):
                 value, target = float(match[1]), match[2]
                 names = set(target.split(" and "))
                 if target == "all Elemental":
-                    result["Res. elemental"] += 3 * value
+                    result["Elemental Res."] += 3 * value
                 elif names <= _ELEMENTS | {"Chaos"}:
-                    result["Res. elemental"] += value * len(names & _ELEMENTS)
-                    result["Res. caos"] += value * ("Chaos" in names)
+                    result["Elemental Res."] += value * len(names & _ELEMENTS)
+                    result["Chaos Res."] += value * ("Chaos" in names)
         return {k: v for k, v in result.items() if v}
 
 

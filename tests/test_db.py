@@ -41,5 +41,5 @@ class DatabaseTest(unittest.TestCase):
         second.write_text("CREATE TABLE b (id INTEGER);")
         open_database(self.path, self.dir).close()
         first.write_text("CREATE TABLE a (id TEXT);")
-        with self.assertRaisesRegex(RuntimeError, "cambió después"):
+        with self.assertRaisesRegex(RuntimeError, "changed after"):
             open_database(self.path, self.dir)

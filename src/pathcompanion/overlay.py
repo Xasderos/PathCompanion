@@ -72,7 +72,7 @@ class Companion(Adw.Application):
             item, raw = self._read_item()
             if not item:
                 # El texto que no es un objeto se descarta sin mostrarlo ni guardarlo.
-                self.show(message_view("No hay ningún objeto copiado. Pon el cursor encima y pulsa Ctrl+C en el juego."))
+                self.show(message_view("No item copied. Hover over one in game and press Ctrl+C."))
             elif command == "inspect":
                 self.inspect(item, raw)
             else:
@@ -128,25 +128,25 @@ class Companion(Adw.Application):
     def equip(self, item, raw, slot=None):
         options = equipment.possible_slots(item.item_class)
         if not options:
-            return "Ese tipo de objeto no se compara, así que no se guarda."
+            return "That kind of item is not compared, so it is not saved."
         if slot and slot not in options:
-            return f"{item.name} no puede ir en {slot}."
+            return f"{item.name} cannot go in {slot}."
         db = self._open_db()
         try:
             character = equipment.active_character(db)
             if not character:
-                return "Primero añade tu personaje en la ventana de PathCompanion."
+                return "Add your character in the PathCompanion window first."
             # Antes de guardar, para que un cambio pendiente de PoB no pise esta pieza después.
             refresh(db, character)
             slot = slot or equipment.slot_to_replace(item, equipment.load_equipment(db, character))
             if not slot:
-                return f"Puede ir en {' o '.join(options)}. Inspecciónalo y elige el hueco en el panel."
+                return f"It can go in {' or '.join(options)}. Inspect it and choose the slot in the panel."
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
         if self._main:
             self._main.reload()
-        return f"{item.name} guardado como equipado en {slot}."
+        return f"{item.name} saved as equipped in {slot}."
 
     def show(self, content, open_window=None):
         """Con open_window es el panel de un objeto y acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""
@@ -184,8 +184,8 @@ class Companion(Adw.Application):
         scroll = Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
                                     propagate_natural_height=True, max_content_height=max(200, min(heights, default=720) - 2 * max(margin, 48)))
         view = Gtk.Overlay(child=scroll)
-        for icon, text, side, action in (("window-new-symbolic", "Abrir en la ventana", Gtk.Align.START, open_window),
-                                         ("window-close-symbolic", "Cerrar", Gtk.Align.END, self.hide)):
+        for icon, text, side, action in (("window-new-symbolic", "Open in the window", Gtk.Align.START, open_window),
+                                         ("window-close-symbolic", "Close", Gtk.Align.END, self.hide)):
             button = Gtk.Button(icon_name=icon, tooltip_text=text, css_classes=["flat", "circular", "corner"], halign=side,
                                 valign=Gtk.Align.START, margin_top=5, margin_start=5, margin_end=5)
             button.connect("clicked", lambda _, action=action: action())

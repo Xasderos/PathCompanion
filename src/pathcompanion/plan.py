@@ -57,7 +57,7 @@ class _Wanted:
 
     @property
     def until(self):
-        return f"Hasta el nivel {self.end}" if self.end < MAX_LEVEL else ""
+        return f"Until level {self.end}" if self.end < MAX_LEVEL else ""
 
 
 def _wanted(entries, level=0):
@@ -77,13 +77,13 @@ def _count(number, one, many):
 
 
 def _pool(weapon_set):
-    return f"del conjunto de armas {weapon_set}" if weapon_set else "comunes"
+    return f"weapon set {weapon_set}" if weapon_set else "shared"
 
 
 def _gold(amount):
-    """Cantidad redondeada para leerla de un vistazo: 48 300."""
+    """Cantidad redondeada para leerla de un vistazo: 48,300."""
     step = 10 ** max(0, len(str(amount)) - 3)
-    return f"{round(amount / step) * step:,}".replace(",", "\u202f")
+    return f"{round(amount / step) * step:,}"
 
 
 def gem_name(gem_id):
@@ -117,7 +117,7 @@ class _Planner:
         current, current_ascendancy = self._split(self.me.passives)
         target, target_ascendancy = self._split(self._target_passives())
         if not self.me.passives and target:
-            self.notes.append("No se conocen las pasivas del personaje, y el plan parte de cero. Vuelve a importarlo desde Path of Building.")
+            self.notes.append("The character's passives are unknown, so the plan starts from scratch. Import it again from Path of Building.")
         self._check_class(target_ascendancy)
         ascending = self._ascendancy_steps(current_ascendancy, target_ascendancy)
         # Los puntos y conjuntos de armas que da la ascendencia son los de la que se va a tener.
@@ -137,26 +137,26 @@ class _Planner:
         price = self._respec_price(now)
         lost = self.tree.ascendancy_factor * self._cost(self.returned_ascendancy) + len(current) - len(start_tree)
         title, detail = self._ascendancy_title()
-        phases = [Phase("Habilidades y armas", "Consíguelas antes de tocar el árbol.", ready(skills) + ready(weapons), now, start_tree),
+        phases = [Phase("Skills and weapons", "Get these before touching the tree.", ready(skills) + ready(weapons), now, start_tree),
                   Phase(title, detail, ready(ascending), now, start_tree, gold=lost * price)]
         chunks = self._chunks(respec)
         for chunk in chunks:
-            number = f" ({len(phases) - 1} de {len(chunks)})" if len(chunks) > 1 else ""
-            phases.append(self._tree_phase(f"Reasigna pasivas{number}", chunk, "Con tu nivel actual."))
+            number = f" ({len(phases) - 1} of {len(chunks)})" if len(chunks) > 1 else ""
+            phases.append(self._tree_phase(f"Reassign passives{number}", chunk, "At your current level."))
         tree_now = respec[-1].taken if respec else start_tree
-        phases.append(Phase("Resto del equipo", "Cambia cada pieza cuando tengas una mejor.", ready(others), now, tree_now))
+        phases.append(Phase("Rest of the gear", "Swap each piece when you have a better one.", ready(others), now, tree_now))
         growth = [self._tree_phase("", chunk, "") for chunk in self._chunks(later)]
         self._add_later(growth, [s for s in (*skills, *weapons, *ascending, *others) if s[0] > now], tree_now)
         phases += growth
         last = phases[-1]
-        phases.append(Phase("Últimos ajustes", "", unused, last.level, last.passives))
+        phases.append(Phase("Finishing touches", "", unused, last.level, last.passives))
         for phase in phases:
             if phase.gold:
-                place = self._levels(phase.moves[0].level, phase.level).lower() if phase.moves else f"nivel {now}"
-                phase.detail = f"{phase.detail} Lo que devuelves cuesta unos {_gold(phase.gold)} de oro ({place}).".strip()
+                place = self._levels(phase.moves[0].level, phase.level).lower() if phase.moves else f"level {now}"
+                phase.detail = f"{phase.detail} Refunds cost about {_gold(phase.gold)} gold ({place}).".strip()
         if total := sum(p.gold for p in phases):
-            self.notes.append(f"Devolver pasivas costará en total unos {_gold(total)} de oro. El precio de cada una sube con el nivel, "
-                              f"y cada una de ascendencia vale por {self.tree.ascendancy_factor}.")
+            self.notes.append(f"Refunding passives will cost about {_gold(total)} gold in total. The price of each one rises with level, "
+                              f"and each ascendancy point costs {self.tree.ascendancy_factor} times as much.")
         ascendancy = self.wanted_ascendancy if self.same_class and self.wanted_ascendancy else self.ascendancy
         kept = sorted(current_ascendancy - self.returned_ascendancy)
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept)
@@ -184,7 +184,7 @@ class _Planner:
             self.starts[node] = item.start
             self.texts[node] = plain_text(item.entry)
         if unknown:
-            self.notes.append(f"{_count(len(unknown), 'pasiva', 'pasivas')} sin reconocer, fuera del plan: "
+            self.notes.append(f"{_count(len(unknown), 'passive', 'passives')} not recognised, left out of the plan: "
                               f"{', '.join(unknown[:5])}{'…' if len(unknown) > 5 else ''}")
         return found
 
@@ -204,12 +204,12 @@ class _Planner:
         if passives is not self.me.passives:
             for node in anointed:
                 if node not in self.me.passives:
-                    self.notes.append(f"«{self.tree.nodes[node].name}» no está en el árbol: se consigue ungiendo el amuleto.")
+                    self.notes.append(f"{self.tree.nodes[node].name} is not on the tree: you get it by anointing the amulet.")
         return main, ascendancy
 
     def _line(self, node, weapon_set=0):
         name, stats = self.tree.text(node, self.ascendancy, self.me.class_name)
-        where = f"Conjunto de armas {weapon_set}" if weapon_set else ""
+        where = f"Weapon set {weapon_set}" if weapon_set else ""
         return name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
 
     def _cost(self, nodes):
@@ -223,20 +223,20 @@ class _Planner:
         mine = self.me.class_name
         self.same_class = True
         if mine not in self.tree.starts:
-            self.warning = "No se reconoce la clase de tu personaje: el plan no incluye las pasivas ni la ascendencia."
+            self.warning = "Your character's class is not recognised: the plan leaves out passives and ascendancy."
             self.same_class = False
         elif not self.wanted_ascendancy:
-            self.warning = f"La build no indica su clase. Comprueba que sea para {mine} antes de seguir el plan."
+            self.warning = f"The build does not state its class. Check that it is for {mine} before following the plan."
         elif (wanted := self.tree.ascendancies[self.wanted_ascendancy][1]) != mine:
-            self.warning = (f"Esta build es para {wanted} y tu personaje es {mine}. La clase no se puede cambiar: "
-                            "el plan solo se acerca a su árbol, sin la ascendencia. Para seguirla entera necesitas otro personaje.")
+            self.warning = (f"This build is for {wanted} and your character is {mine}. Class cannot be changed: "
+                            "the plan only gets closer to its tree, without the ascendancy. To follow it fully you need another character.")
             self.same_class = False
 
     def _ascendancy_title(self):
         name, new = (self.tree.ascendancies.get(i, ("", ""))[0] for i in (self.ascendancy, self.wanted_ascendancy))
         if not new or self.ascendancy == self.wanted_ascendancy:
-            return "Ascendencia", ""
-        return ("Cambia de ascendencia", f"De {name} a {new}.") if name else ("Elige tu ascendencia", f"La de la build es {new}.")
+            return "Ascendancy", ""
+        return ("Change ascendancy", f"From {name} to {new}.") if name else ("Choose your ascendancy", f"The build uses {new}.")
 
     def _ascendancy_steps(self, current, target):
         new = self.wanted_ascendancy
@@ -245,7 +245,7 @@ class _Planner:
         name = self.tree.ascendancies[new][0]
         target = {n for n in target if self.tree.nodes[n].ascendancy == new}
         if target:
-            self.progress.append(("Ascendencia", self._cost(current & target), self._cost(target)))
+            self.progress.append(("Ascendancy", self._cost(current & target), self._cost(target)))
         points, now = self._cost(current), self.me.level
         first = max(now, TRIAL_LEVELS[0])
         steps = []  # (nivel, paso)
@@ -253,21 +253,21 @@ class _Planner:
             self.returned_ascendancy = set(current)
             if self.ascendancy:
                 steps.append((now, Step(
-                    f"trial:{new}", "Supera una prueba de ascendencia",
-                    "Mejor una de la misma categoría que la última que te dio puntos: con una inferior puede no salir la opción de cambiar.")))
+                    f"trial:{new}", "Complete an ascendancy trial",
+                    "Preferably of the same tier as the last one that gave you points: a lower one may not offer the change.")))
                 if current:
                     steps.append((now, Step(
-                        f"ascend-clear:{sorted(current)}", f"Devuelve {_count(points, 'punto', 'puntos')} de {self.me.ascendancy}",
-                        "Todos. Hazlo al terminar la prueba, con el personaje que hay junto al altar, para no superarla sin tus bonificaciones.",
+                        f"ascend-clear:{sorted(current)}", f"Refund {_count(points, 'point', 'points')} of {self.me.ascendancy}",
+                        "All of them. Do it after the trial, with the NPC next to the altar, so you do not run it without your bonuses.",
                         [self._line(n) for n in sorted(current)])))
-                steps.append((now, Step(f"ascend:{new}", f"Elige {name} en el altar",
-                                        "Con ningún punto asignado aparece «Change». Conservas los puntos ganados.")))
+                steps.append((now, Step(f"ascend:{new}", f"Choose {name} at the altar",
+                                        "“Change” appears once no points are allocated. You keep the points you earned.")))
             else:
-                steps += [(first, Step(f"trial:{new}", "Supera tu primera prueba de ascendencia")),
-                          (first, Step(f"ascend:{new}", f"Elige {name} en el altar"))]
+                steps += [(first, Step(f"trial:{new}", "Complete your first ascendancy trial")),
+                          (first, Step(f"ascend:{new}", f"Choose {name} at the altar"))]
         elif target and (surplus := sorted(current - target)):
             self.returned_ascendancy = set(surplus)
-            steps.append((now, Step(f"ascend-out:{surplus}", f"Devuelve {_count(self._cost(surplus), 'punto', 'puntos')} de ascendencia", "",
+            steps.append((now, Step(f"ascend-out:{surplus}", f"Refund {_count(self._cost(surplus), 'ascendancy point', 'ascendancy points')}", "",
                                     [self._line(n) for n in surplus])))
         if missing := target - current:
             # Desde el inicio hacia fuera, que es como se pueden asignar.
@@ -281,10 +281,10 @@ class _Planner:
                 trial = 0 if spent <= points else min((spent + 1) // 2, len(TRIAL_LEVELS))
                 groups.setdefault(trial, []).append(node)
             for trial, nodes in groups.items():
-                detail = f"Los da la {trial}.ª prueba, que se suele superar hacia el nivel {TRIAL_LEVELS[trial - 1]}." if trial else ""
+                detail = f"From trial {trial}, usually completed around level {TRIAL_LEVELS[trial - 1]}." if trial else ""
                 cost = self._cost(nodes)
                 steps.append((max(now, TRIAL_LEVELS[trial - 1]) if trial else now, Step(
-                    f"ascend-in:{nodes}", f"Asigna {_count(cost, 'punto', 'puntos')} de {name}" if cost else f"Elige las opciones de {name}", detail,
+                    f"ascend-in:{nodes}", f"Allocate {_count(cost, 'point', 'points')} of {name}" if cost else f"Choose the {name} options", detail,
                     [self._line(n) for n in nodes], ascending=nodes)))
         return steps
 
@@ -301,28 +301,28 @@ class _Planner:
             # Al dejar la ascendencia que da el tercer conjunto, sus pasivas también se pierden.
             current = {n: s for n, s in current.items() if n not in lost}
             ascending.insert(min(1, len(ascending)), (now, Step(
-                f"out:{sorted(lost)}", f"Devuelve {_count(len(lost), 'pasiva', 'pasivas')} {_pool(3)}", "Ese conjunto solo existe con los puntos de ascendencia que vas a cambiar.",
+                f"out:{sorted(lost)}", f"Refund {len(lost)} {_pool(3)} {'passive' if len(lost) == 1 else 'passives'}", "That set only exists with the ascendancy points you are about to change.",
                 [self._line(n, s) for n, s in lost.items()])))
         if over := sum(s > budget.sets for s in target.values()):
-            self.notes.append(f"La build tiene {_count(over, 'pasiva', 'pasivas')} de un tercer conjunto de armas, que su ascendencia no da.")
+            self.notes.append(f"The build has {_count(over, 'passive', 'passives')} in a third weapon set, which its ascendancy does not give.")
         route = plan_route(self.tree, start, now, current, target, order, unlocked, budget)
         numbers = sorted({0, *target.values()})
         self.progress[:0] = [
-            ("Pasivas" if len(numbers) == 1 else f"Pasivas {_pool(number)}",
+            ("Passives" if len(numbers) == 1 else f"{_pool(number).capitalize()} passives",
              sum(current.get(n) == s for n, s in target.items() if s == number), sum(s == number for s in target.values()))
             for number in numbers if number in target.values()]
         free = {n: points for n, points in budget.free(current, now).items() if points}
         if free and current:
-            parts = [f"{points} {_pool(n)}" if n else f"{points} para cualquier pasiva" for n, points in free.items()]
-            self.notes.append(f"Puntos de pasivas sin gastar con los que cuenta el plan: {', '.join(parts)}." + (
-                " Suponen las misiones hechas: si no, cámbialo en «Opciones»." if self.quests is None else ""))
+            parts = [f"{points} for {_pool(n)}" if n else f"{points} for any passive" for n, points in free.items()]
+            self.notes.append(f"Unspent passive points the plan counts on: {', '.join(parts)}." + (
+                " This assumes quests are done: if not, change it in “Options”." if self.quests is None else ""))
         if route.links:
-            self.notes.append(f"Se añaden {_count(len(route.links), 'pasiva', 'pasivas')} de enlace que la build no incluye.")
+            self.notes.append(f"Adds {_count(len(route.links), 'connecting passive', 'connecting passives')} that the build does not include.")
         if route.left:
-            self.notes.append(f"{_count(len(route.left), 'pasiva de la build se queda', 'pasivas de la build se quedan')} fuera: "
-                              "no caben en los puntos comunes o en los de su conjunto de armas a nivel 100, o no se pueden alcanzar.")
+            self.notes.append(f"{_count(len(route.left), 'passive of the build is', 'passives of the build are')} left out: "
+                              "they do not fit in the shared or weapon set points at level 100, or cannot be reached.")
         if route.spare:
-            self.notes.append(f"Conservas {_count(len(route.spare), 'pasiva', 'pasivas')} que la build no usa, porque te sobran puntos.")
+            self.notes.append(f"You keep {_count(len(route.spare), 'passive', 'passives')} the build does not use, because you have points to spare.")
         return route.moves, current
 
     def _chunks(self, moves):
@@ -341,18 +341,18 @@ class _Planner:
             # Cada conjunto de armas tiene sus puntos. Las comunes van las últimas, porque pueden sostener a las otras.
             for number in sorted(set(removed.values()), key=lambda s: (not s, s)):
                 pool = [n for n, s in removed.items() if s == number]
-                one, many = ("pasiva común", "pasivas comunes") if not number else (f"pasiva {_pool(number)}", f"pasivas {_pool(number)}")
-                steps.append(Step(f"out:{number}:{sorted(pool)}", f"Devuelve {_count(len(pool), one, many)}",
+                one, many = ("shared passive", "shared passives") if not number else (f"{_pool(number)} passive", f"{_pool(number)} passives")
+                steps.append(Step(f"out:{number}:{sorted(pool)}", f"Refund {_count(len(pool), one, many)}",
                                   ", ".join(dict.fromkeys(self._line(n)[0] for n in pool)), [self._line(n) for n in pool]))
             if self.tree.nodes[move.goal].is_goal:
                 name = self._line(move.goal)[0]
-                steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Llega a {name}", self._price(move.added),
+                steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Reach {name}", self._price(move.added),
                                   [self._line(n, s) for n, s in move.added.items()]))
             else:  # las pequeñas sueltas van juntas al final de la fase
                 loose.update(move.added)
         if loose:
             names = ", ".join(dict.fromkeys(self._line(n)[0] for n in loose))
-            steps.append(Step(f"in:{sorted(loose)}", f"Completa {_count(len(loose), 'pasiva pequeña', 'pasivas pequeñas')}", f"{self._price(loose)} · {names}",
+            steps.append(Step(f"in:{sorted(loose)}", f"Fill in {_count(len(loose), 'small passive', 'small passives')}", f"{self._price(loose)} · {names}",
                               [self._line(n, s) for n, s in loose.items()]))
         first, last = moves[0].level, moves[-1].level
         gold = sum(len(m.removed) * self._respec_price(m.level) for m in moves)
@@ -363,8 +363,8 @@ class _Planner:
         """Puntos que cuesta, por conjunto de armas si no son todos comunes."""
         sets = list(added.values())
         if not any(sets):
-            return _count(len(sets), "punto común", "puntos comunes")
-        return " y ".join(f"{sets.count(n)} {_pool(n) if n else 'común' if sets.count(n) == 1 else 'comunes'}" for n in sorted(set(sets)))
+            return _count(len(sets), "shared point", "shared points")
+        return " and ".join(f"{sets.count(n)} {_pool(n)}" for n in sorted(set(sets)))
 
     def _all_removed(self, moves):
         """Todo lo que se devuelve en la fase, si se puede hacer de una vez al empezarla; si no, None."""
@@ -378,7 +378,7 @@ class _Planner:
 
     @staticmethod
     def _levels(first, last):
-        return f"Nivel {first}" if first == last else f"Niveles {first} a {last}"
+        return f"Level {first}" if first == last else f"Levels {first} to {last}"
 
     def _add_later(self, phases, waiting, tree):
         """Reparte lo que exige más nivel del actual entre las fases que llegan a él, o crea las que falten."""
@@ -388,7 +388,7 @@ class _Planner:
                 phase = Phase(self._levels(level, level), "", [], level, phases[-1].passives if phases else tree)
                 phases.append(phase)
             step.level = level
-            step.detail = " · ".join(filter(None, (f"Desde el nivel {level}", step.detail)))
+            step.detail = " · ".join(filter(None, (f"From level {level}", step.detail)))
             phase.steps.append(step)
 
     # Habilidades
@@ -411,25 +411,25 @@ class _Planner:
             detail = " · ".join(filter(None, (item.until, plain_text(item.entry).partition("\n")[0])))
             key = f"skill:{name}:{','.join(names)}"
             if not same:
-                steps.append((level, Step(key, f"Consigue {name}", detail, [(s, note) for s, note, _ in supports], item.entry)))
+                steps.append((level, Step(key, f"Get {name}", detail, [(s, note) for s, note, _ in supports], item.entry)))
                 continue
             gems = max(same)[1]
-            missing = [(f"Añade {s}", " · ".join(filter(None, (start > self.me.level and f"Desde el nivel {start}", note))))
+            missing = [(f"Add {s}", " · ".join(filter(None, (start > self.me.level and f"From level {start}", note))))
                        for s, note, start in supports if s not in gems]
-            surplus = [(f"Quita {g}", "") for g in gems if g not in names] if missing else []
+            surplus = [(f"Remove {g}", "") for g in gems if g not in names] if missing else []
             if missing:
-                summary = f"{_count(len(missing), 'gema de asistencia', 'gemas de asistencia')} por añadir"
-                steps.append((level, Step(key, f"Ajusta {name}", " · ".join(filter(None, (summary, detail))), missing + surplus, item.entry)))
+                summary = f"{_count(len(missing), 'support gem', 'support gems')} to add"
+                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, detail))), missing + surplus, item.entry)))
         if not wanted:
             return steps, []
-        self.progress.append(("Habilidades", have, len(wanted)))
+        self.progress.append(("Skills", have, len(wanted)))
         if self.me.passives and not self.me.skills:
-            self.notes.append("El personaje importado no tiene gemas: todas las habilidades aparecen como pendientes.")
+            self.notes.append("The imported character has no gems: every skill shows as pending.")
         extra = list(dict.fromkeys(n for n, _ in mine if n not in used))
         if not extra:
             return steps, []
-        return steps, [Step(f"unused:{','.join(extra)}", "Retira las habilidades que la build no usa",
-                            "El formato .build no admite metagemas: compruébalo antes de quitar una.", [(n, "") for n in extra])]
+        return steps, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
+                            "The .build format does not support meta gems: check before removing one.", [(n, "") for n in extra])]
 
     # Equipo
 
@@ -450,13 +450,13 @@ class _Planner:
             if unique.casefold() in names if unique else titled:
                 have += 1
                 continue
-            wearing = f"Llevas {current.name}" if current else "Hueco vacío"
-            title = f"{slot}: {unique or (rows[0] if rows else 'pieza sin indicaciones')}"
+            wearing = f"Wearing {current.name}" if current else "Empty slot"
+            title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
             level = max(item.start, *(gear_level(name) for name in (unique, *rows[:2])))
             steps.append((level, Step(f"gear:{slot}:{item.start}:{unique or text}", title, " · ".join(filter(None, (wearing, item.until))),
                                            self._compare(rows if unique else rows[1:], current), entry), place[0].startswith(("Weapon", "Offhand"))))
         if wanted:
-            self.progress.append(("Equipo", have, len(wanted)))
+            self.progress.append(("Gear", have, len(wanted)))
         return steps
 
     @staticmethod
@@ -468,7 +468,7 @@ class _Planner:
             head, dot, rest = row.partition(". ")
             row = rest if dot and head.isdigit() else row  # listas numeradas
             line = mine.get(template(row))
-            found.append((row, f"Ahora: {line}" if line else ""))
+            found.append((row, f"Now: {line}" if line else ""))
         return found
 
 
@@ -501,7 +501,7 @@ def plan_build(plan, data):
     taken = {node: (weapon_set, now, "") for node, weapon_set in plan.passives.items()}
     ascended = [(node, now, "") for node in plan.ascended]
     for number, phase in enumerate(plan.phases, 1):
-        label = f"Fase {number}: {phase.title}"
+        label = f"Phase {number}: {phase.title}"
         for move in phase.moves:
             for node in (*move.removed, *(n for n in move.added if n in taken)):
                 if node in taken:
@@ -516,7 +516,7 @@ def plan_build(plan, data):
             ascended += [(node, step.level or now, label) for node in step.ascending]
             if step.entry:
                 steps[id(step.entry)] = step.level or now, label
-        details = [not phase.title.startswith("Nivel") and f"nivel {level}", returned and f"devuelve {returned} pasivas", phase.gold and f"unos {_gold(phase.gold)} de oro"]
+        details = [not phase.title.startswith("Level") and f"level {level}", returned and f"refund {returned} passives", phase.gold and f"about {_gold(phase.gold)} gold"]
         details = ", ".join(filter(None, details))
         summary.append(f"{label} ({details})" if details else label)
     for node, (weapon_set, start, note) in taken.items():
@@ -533,7 +533,7 @@ def plan_build(plan, data):
             entry["level_interval"] = [min(max(level, item.start), item.end), item.end]
         return entry
 
-    result = {"name": f"{data['name']} · plan", "description": "\n".join(("Plan creado por PathCompanion.", *summary)),
+    result = {"name": f"{data['name']} · plan", "description": "\n".join(("Plan created by PathCompanion.", *summary)),
               "passives": sorted(passives, key=lambda p: p["id"])}
     if plan.ascendancy:
         result["ascendancy"] = plan.ascendancy

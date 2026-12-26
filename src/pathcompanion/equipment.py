@@ -62,7 +62,7 @@ def compare(item, current):
 
 
 def metrics(item):
-    return {"DPS": item.dps[2] if item.dps else None, "Vida": 0, "Res. elemental": 0, "Res. caos": 0,
+    return {"DPS": item.dps[2] if item.dps else None, "Life": 0, "Elemental Res.": 0, "Chaos Res.": 0,
             **item.totals, **item.defences}
 
 

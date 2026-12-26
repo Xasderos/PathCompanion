@@ -149,7 +149,7 @@ class PlanTest(unittest.TestCase):
                      inventory_slots=[{"inventory_id": "Helm1", "additional_text": "<rgb(1,2,3)>{<b>{Old Crown\nIron Hat}}\n+31 to maximum Life"}])
         plan = make_plan(self.me, data)
         self.assertEqual(plan.phases, [])
-        self.assertEqual(plan.progress, [("Pasivas", 40, 40), ("Habilidades", 1, 1), ("Equipo", 1, 1)])
+        self.assertEqual(plan.progress, [("Passives", 40, 40), ("Skills", 1, 1), ("Gear", 1, 1)])
 
     def test_skills_follow_levels(self):
         plan = make_plan(self.me, build({}, skills=[
@@ -157,29 +157,29 @@ class PlanTest(unittest.TestCase):
             {"id": GEMS + "SkillGemSlicingWinds", "level_interval": [50, 100]},
             {"id": GEMS + "SkillGemRendingDash", "level_interval": [1, 20]}]))
         self.assertEqual([(p.title, [s.title for s in p.steps]) for p in plan.phases], [
-            ("Habilidades y armas", ["Ajusta Earthquake"]), ("Nivel 50", ["Consigue Slicing Winds"]),
-            ("Últimos ajustes", ["Retira las habilidades que la build no usa"])])
-        self.assertEqual([line[0] for line in steps(plan)[0].lines], ["Añade Impaling Blade I", "Quita Heightened Charges"])
+            ("Skills and weapons", ["Adjust Earthquake"]), ("Level 50", ["Get Slicing Winds"]),
+            ("Finishing touches", ["Remove the skills the build does not use"])])
+        self.assertEqual([line[0] for line in steps(plan)[0].lines], ["Add Impaling Blade I", "Remove Heightened Charges"])
         self.assertEqual(steps(plan)[2].lines, [("Shroud", "")])
 
     def test_gear(self):
         plan = make_plan(self.me, build({}, inventory_slots=[
             {"inventory_id": "Helm1", "additional_text": "Any Helmet\n1. +60 to maximum Life\n2. +30% to Fire Resistance"},
             {"inventory_id": "Weapon1", "unique_name": "Widowhail"}, {"inventory_id": "Raro9"}]))
-        self.assertEqual([p.title for p in plan.phases], ["Habilidades y armas", "Resto del equipo", "Últimos ajustes"][:2])
+        self.assertEqual([p.title for p in plan.phases], ["Skills and weapons", "Rest of the gear", "Finishing touches"][:2])
         self.assertEqual([(s.title, s.detail) for s in steps(plan)], [
-            ("Weapon 1: Widowhail", "Hueco vacío"), ("Helmet: Any Helmet", "Llevas Old Crown"), ("Raro9: pieza sin indicaciones", "Hueco vacío")])
-        self.assertEqual(steps(plan)[1].lines, [("+60 to maximum Life", "Ahora: +31 to maximum Life"), ("+30% to Fire Resistance", "")])
+            ("Weapon 1: Widowhail", "Empty slot"), ("Helmet: Any Helmet", "Wearing Old Crown"), ("Raro9: no details given", "Empty slot")])
+        self.assertEqual(steps(plan)[1].lines, [("+60 to maximum Life", "Now: +31 to maximum Life"), ("+30% to Fire Resistance", "")])
 
     def test_ascendancy_has_its_own_phase(self):
         notable = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger1"]].near) if TREE.nodes[n].ascendancy)
         old = next(n for n in sorted(TREE.nodes[TREE.starts["Ranger3"]].near) if TREE.nodes[n].ascendancy)
         data = build(self.passives | {notable: 0})
         for ascendancy, passives, title, expected in (
-                ("", {}, "Elige tu ascendencia", ["Supera tu primera prueba de ascendencia", "Elige Deadeye en el altar", "Asigna 1 punto de Deadeye"]),
-                ("Pathfinder", {old: 0}, "Cambia de ascendencia", ["Supera una prueba de ascendencia", "Devuelve 1 punto de Pathfinder",
-                                                                  "Elige Deadeye en el altar", "Asigna 1 punto de Deadeye"]),
-                ("Deadeye", {}, "Ascendencia", ["Asigna 1 punto de Deadeye"])):
+                ("", {}, "Choose your ascendancy", ["Complete your first ascendancy trial", "Choose Deadeye at the altar", "Allocate 1 point of Deadeye"]),
+                ("Pathfinder", {old: 0}, "Change ascendancy", ["Complete an ascendancy trial", "Refund 1 point of Pathfinder",
+                                                                  "Choose Deadeye at the altar", "Allocate 1 point of Deadeye"]),
+                ("Deadeye", {}, "Ascendancy", ["Allocate 1 point of Deadeye"])):
             with self.subTest(title):
                 plan = make_plan(Build("Ranger", ascendancy, 30, {}, self.passives | passives), data)
                 self.assertEqual([(p.title, [s.title for s in p.steps]) for p in plan.phases], [(title, expected)])
@@ -195,12 +195,12 @@ class PlanTest(unittest.TestCase):
             if not known:
                 del data["ascendancy"]
             plan = make_plan(Build("Monk", "", 30, {}, {}), data)
-            self.assertIn("es para Ranger y tu personaje es Monk", plan.warning)
+            self.assertIn("is for Ranger and your character is Monk", plan.warning)
             self.assertFalse([s for s in steps(plan) if "ascend" in s.key])
         data = build(self.passives)
         del data["ascendancy"]
-        self.assertIn("no indica su clase", make_plan(self.me, data).warning)
-        self.assertIn("No se reconoce la clase", make_plan(Build("Nada", "", 30, {}, {}), data).warning)
+        self.assertIn("does not state its class", make_plan(self.me, data).warning)
+        self.assertIn("class is not recognised", make_plan(Build("Nada", "", 30, {}, {}), data).warning)
 
     def test_weapon_sets_are_shown_apart(self):
         start = TREE.starts["Duelist"]
@@ -210,11 +210,11 @@ class PlanTest(unittest.TestCase):
         me = Build("Duelist", "Master at Arms", 40, {}, common | {third: 0} | {n: 3 for n in ends[:2]})
         data = build(common | {ends[2]: 2} | {third: 0}, ascendancy="Duelist1")
         plan = make_plan(me, data)
-        self.assertEqual(plan.progress[:2], [("Pasivas comunes", 30, 30), ("Pasivas del conjunto de armas 2", 0, 1)])
-        self.assertIn("1 del conjunto de armas 2" if not TREE.nodes[ends[2]].is_goal else "punto", steps(plan)[0].detail)
+        self.assertEqual(plan.progress[:2], [("Shared passives", 30, 30), ("Weapon set 2 passives", 0, 1)])
+        self.assertIn("1 weapon set 2" if not TREE.nodes[ends[2]].is_goal else "point", steps(plan)[0].detail)
         # Knight no tiene tercer conjunto: sus pasivas se devuelven en la fase de ascendencia.
         plan = make_plan(me, build(common, ascendancy="Duelist2"))
-        self.assertEqual(plan.phases[0].steps[1].title, "Devuelve 2 pasivas del conjunto de armas 3")
+        self.assertEqual(plan.phases[0].steps[1].title, "Refund 2 weapon set 3 passives")
         self.assertEqual(plan.passives, common)
 
     def test_quest_points(self):
@@ -225,7 +225,7 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(make_plan(me, build(target), quests=10).phases[-1].level, 84)
         # Nunca se cuenta con menos puntos que los ya gastados.
         me.passives = target
-        self.assertEqual([p for p in make_plan(me, build(target), quests=0).phases if "pasivas" in p.title], [])
+        self.assertEqual([p for p in make_plan(me, build(target), quests=0).phases if "passives" in p.title], [])
 
     def test_keys_survive_and_unknown_ids_are_reported(self):
         target = grow(TREE.starts["Ranger"], 90, 1)
@@ -257,12 +257,12 @@ class PlanTest(unittest.TestCase):
         for level in range(30, 101):
             self.assertEqual(shown(level), next((m.taken for m in reversed(moves) if m.level <= level), plan.passives))
         self.assertEqual(shown(100), target)
-        self.assertTrue(all("Fase " in e["additional_text"] for e in result["passives"] if TREE.by_id[e["id"]] not in plan.passives))
+        self.assertTrue(all("Phase " in e["additional_text"] for e in result["passives"] if TREE.by_id[e["id"]] not in plan.passives))
         self.assertEqual(result["skills"][0]["level_interval"], [90, 100])
         data["skills"][0]["level_interval"] = [50, 100]  # dentro de una fase que acaba más tarde
         self.assertEqual(plan_build(make_plan(self.me, data), data)["skills"][0]["level_interval"], [50, 100])
-        self.assertIn("Fase 1", result["skills"][1]["additional_text"])
-        self.assertIn("de oro", result["description"])
+        self.assertIn("Phase 1", result["skills"][1]["additional_text"])
+        self.assertIn(" gold", result["description"])
         self.assertEqual(data["skills"][1], {"id": GEMS + "SkillGemRendingDash"})  # la build original no cambia
 
     def test_respec_gold_follows_the_level(self):
@@ -274,7 +274,7 @@ class PlanTest(unittest.TestCase):
             plan = make_plan(self.me, build(target))
             for phase in plan.phases:
                 self.assertEqual(phase.gold, sum(len(m.removed) * TREE.respec[m.level - 1] for m in phase.moves))
-                self.assertEqual("de oro" in phase.detail, bool(phase.gold))
+                self.assertEqual(" gold" in phase.detail, bool(phase.gold))
             prices.append(sum(p.gold for p in plan.phases))
         self.assertGreater(prices[0], 0)
         self.assertEqual((TREE.respec[29], TREE.respec[89], len(TREE.respec)), (470, 5081, 100))
@@ -288,7 +288,7 @@ class PlanTest(unittest.TestCase):
         data = build(self.passives | dict.fromkeys(nodes, 0))
         plan = make_plan(Build("Ranger", "Deadeye", 30, {}, self.passives | dict.fromkeys(nodes[:1], 0)), data)
         self.assertEqual([(p.level, s.title) for p in plan.phases for s in p.steps],
-                         [(30, "Asigna 1 punto de Deadeye"), (45, "Asigna 2 puntos de Deadeye"), (65, "Asigna 2 puntos de Deadeye")])
+                         [(30, "Allocate 1 point of Deadeye"), (45, "Allocate 2 points of Deadeye"), (65, "Allocate 2 points of Deadeye")])
         found = {p["id"]: p.get("level_interval") for p in plan_build(plan, data)["passives"]}
         self.assertEqual([found[TREE.nodes[n].id] for n in nodes], [None, None, [45, 100], [45, 100], [65, 100], [65, 100]])
         # Cambiar de ascendencia cuesta cinco veces más por punto.
@@ -299,7 +299,7 @@ class PlanTest(unittest.TestCase):
     def test_gear_waits_for_its_level(self):
         self.assertEqual(gear_level("Choir of the Storm"), 55)
         plan = make_plan(self.me, build({}, inventory_slots=[{"inventory_id": "Amulet1", "unique_name": "Choir of the Storm"}]))
-        self.assertEqual([(p.title, p.steps[0].detail) for p in plan.phases][0], ("Nivel 55", "Desde el nivel 55 · Hueco vacío"))
+        self.assertEqual([(p.title, p.steps[0].detail) for p in plan.phases][0], ("Level 55", "From level 55 · Empty slot"))
 
 
 class StoredTest(unittest.TestCase):

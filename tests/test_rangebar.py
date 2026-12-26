@@ -39,7 +39,7 @@ class RangeBarTest(unittest.TestCase):
 
     def test_text(self):
         self.assertEqual([range_text(f) for f in (life(), life(20), life(20, 30), life(None, 30))],
-                         ["cualquiera", "desde 20 · T2", "20 a 30", "hasta 30"])
+                         ["any", "from 20 · T2", "20 to 30", "up to 30"])
 
     def test_tier_quality(self):
         self.assertEqual([tier_quality(t, 8) for t in (1, 4, 5, 8)], ["top", "good", None, None])

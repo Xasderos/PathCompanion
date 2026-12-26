@@ -39,12 +39,12 @@ class MarketTest(unittest.TestCase):
 
     def test_uses_current_league_and_cache(self):
         quote = self.price(ORB)
-        self.assertEqual(quote.price, "0,99 ex")
-        self.assertIn("poe.ninja, Liga X, ahora mismo", quote.details)
+        self.assertEqual(quote.price, "0.99 ex")
+        self.assertIn("poe.ninja, Liga X, just now", quote.details)
         self.assertEqual(len(self.client.calls), 2)
         self.assertIn("league=Liga%20X&type=Currency", self.client.calls[1][0])
         self.time += 3500
-        self.assertIn("poe.ninja, Liga X, hace 58 min", self.price(ORB).details)
+        self.assertIn("poe.ninja, Liga X, 58 min ago", self.price(ORB).details)
         self.assertEqual(len(self.client.calls), 2)
         self.time += 200
         self.price(ORB)
@@ -53,14 +53,14 @@ class MarketTest(unittest.TestCase):
     def test_chosen_league_and_stack(self):
         save_text(self.db, "league", "Standard")
         quote = self.price(ORB)
-        self.assertEqual((quote.price, quote.details[0]), ("0,99 ex", "Los 1200: 4 div"))
+        self.assertEqual((quote.price, quote.details[0]), ("0.99 ex", "All 1200: 4 div"))
         self.assertEqual(len(self.client.calls), 1)
 
     def test_errors_pause_and_keep_old_prices(self):
         self.price(ORB)
         self.time += 4000
         self.client.status = 503
-        self.assertEqual(self.price(ORB).price, "0,99 ex")
+        self.assertEqual(self.price(ORB).price, "0.99 ex")
         calls = len(self.client.calls)
         self.price(ORB)
         self.assertEqual(len(self.client.calls), calls)

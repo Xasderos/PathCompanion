@@ -16,10 +16,10 @@ LAUNCHER = ROOT / "pathcompanion"
 OWN_FILE = "cfg/pathcompanion.kdl"
 INCLUDE = f'include optional=true "./{OWN_FILE}"'
 ACTIONS = {
-    "inspect": "Inspeccionar objeto",
-    "equip": "Guardar como equipado",
-    "open": "Abrir PathCompanion",
-    "hide": "Ocultar el panel",
+    "inspect": "Inspect item",
+    "equip": "Save as equipped",
+    "open": "Open PathCompanion",
+    "hide": "Hide the panel",
 }
 MODIFIERS = ("Mod", "Super", "Ctrl", "Alt", "Shift")
 _ALIASES = {"win": "super", "control": "ctrl", "mod5": "iso_level3_shift"}
@@ -68,7 +68,7 @@ def _tokens(text):
     while position < len(text):
         match = _TOKEN.match(text, position)
         if not match:
-            raise ShortcutError("La configuración de niri contiene algo que no se puede interpretar.")
+            raise ShortcutError("The niri configuration contains something that cannot be parsed.")
         position = match.end()
         kind = match.lastgroup
         if kind == "comment":
@@ -76,7 +76,7 @@ def _tokens(text):
             while depth:
                 mark = re.compile(r"/\*|\*/").search(text, position)
                 if not mark:
-                    raise ShortcutError("La configuración de niri tiene un comentario sin cerrar.")
+                    raise ShortcutError("The niri configuration has an unclosed comment.")
                 depth += 1 if mark[0] == "/*" else -1
                 position = mark.end()
         elif kind == "text":
@@ -91,7 +91,7 @@ def parse_kdl(text):
     tokens = list(_tokens(text))
     nodes, index = _nodes(tokens, 0)
     if index != len(tokens):
-        raise ShortcutError("La configuración de niri tiene llaves desparejadas.")
+        raise ShortcutError("The niri configuration has unbalanced braces.")
     return nodes
 
 
@@ -115,7 +115,7 @@ def _nodes(tokens, index):
 
 def _node(tokens, index):
     if index >= len(tokens) or tokens[index][0] not in ("word", "value"):
-        raise ShortcutError("La configuración de niri contiene algo que no se puede interpretar.")
+        raise ShortcutError("The niri configuration contains something that cannot be parsed.")
     node = Node(tokens[index][1])
     index += 1
     ignored = False
@@ -130,7 +130,7 @@ def _node(tokens, index):
         if kind == "brace":
             children, index = _nodes(tokens, index)
             if index >= len(tokens):
-                raise ShortcutError("La configuración de niri tiene llaves desparejadas.")
+                raise ShortcutError("The niri configuration has unbalanced braces.")
             index += 1
             if not ignored:
                 node.children = children
@@ -174,7 +174,7 @@ class Shortcuts:
             nodes = parse_kdl(path.read_text("utf-8"))
         except (OSError, UnicodeDecodeError):
             if required:
-                raise ShortcutError(f"No se puede leer {path}") from None
+                raise ShortcutError(f"Cannot read {path}") from None
             return
         for node in nodes:
             if node.name == "include" and node.args:
@@ -214,16 +214,16 @@ class Shortcuts:
     def problem(self, combo, action):
         """Motivo por el que no se puede usar la combinación, o ""."""
         if not _COMBO.fullmatch(combo):
-            return "Esa tecla no se puede usar."
+            return "That key cannot be used."
         modifiers, key = self.normalize(combo)
         if not modifiers - {"shift"} and not re.fullmatch(r"f\d{1,2}", key):
-            return "Añade Super, Ctrl o Alt, o usa una tecla de función."
+            return "Add Super, Ctrl or Alt, or use a function key."
         if (modifiers, key) in map(self.normalize, _RESERVED):
-            return f"{combo} hace falta para copiar y pegar."
+            return f"{combo} is needed for copy and paste."
         for bind in self.binds:
             if self.normalize(bind.combo) == (modifiers, key) and not (bind.action == action and self.is_own(bind)):
                 owner = ACTIONS[bind.action] if bind.action else bind.description
-                return f"{combo} ya se usa para: {owner}"
+                return f"{combo} is already used for: {owner}"
         return ""
 
     def save(self, changes, check=None):
@@ -231,7 +231,7 @@ class Shortcuts:
         own = {b.action: b.combo for b in self.binds if b.action and self.is_own(b)} | changes
         combos = [c for c in own.values() if c]
         if len({self.normalize(c) for c in combos}) != len(combos):
-            raise ShortcutError("Dos acciones no pueden compartir atajo.")
+            raise ShortcutError("Two actions cannot share a shortcut.")
         for action, combo in changes.items():
             if combo and (problem := self.problem(combo, action)):
                 raise ShortcutError(problem)
@@ -245,7 +245,7 @@ class Shortcuts:
                 if not backup.exists():
                     shutil.copy2(self.config, backup)
                 text = before[self.config].decode("utf-8")
-                _write(self.config, f"{text.rstrip()}\n\n// Atajos de PathCompanion\n{INCLUDE}\n")
+                _write(self.config, f"{text.rstrip()}\n\n// PathCompanion shortcuts\n{INCLUDE}\n")
             if error := (check or _validate)():
                 raise ShortcutError(error)
         except (OSError, ShortcutError) as error:
@@ -256,7 +256,7 @@ class Shortcuts:
                     _write(path, content.decode("utf-8"))
             if isinstance(error, ShortcutError):
                 raise
-            raise ShortcutError(f"No se ha podido guardar: {error}") from None
+            raise ShortcutError(f"Could not save: {error}") from None
         self.__init__(self.config)
 
 
@@ -265,7 +265,7 @@ def _render(own):
     # repeat=false es obligatorio: una lectura del portapapeles por pulsación.
     lines = [f'    {own[a]} repeat=false hotkey-overlay-title="PathCompanion: {title}" {{ spawn "{command}" "{a}"; }}'
              for a, title in ACTIONS.items() if own.get(a)]
-    return "\n".join(["// Archivo gestionado por PathCompanion: edita los atajos desde la aplicación.", "binds {", *lines, "}", ""])
+    return "\n".join(["// File managed by PathCompanion: edit the shortcuts from the app.", "binds {", *lines, "}", ""])
 
 
 def _write(path, text):
@@ -285,5 +285,5 @@ def _validate():
     try:
         result = subprocess.run(["niri", "validate"], capture_output=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
-        return "No se ha podido comprobar la configuración con niri. No se ha cambiado nada."
-    return "" if result.returncode == 0 else "niri no acepta la configuración resultante. No se ha cambiado nada."
+        return "Could not check the configuration with niri. Nothing was changed."
+    return "" if result.returncode == 0 else "niri does not accept the resulting configuration. Nothing was changed."

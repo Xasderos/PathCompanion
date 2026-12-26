@@ -17,10 +17,10 @@ from pathcompanion.trade import can_search, prepare
 
 SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
 ACTION_HELP = {
-    "inspect": "Tras copiar un objeto con Ctrl+C en el juego, lo compara con tu equipo, muestra sus tiers y prepara la búsqueda en trade.",
-    "equip": "Tras copiar un objeto con Ctrl+C en el juego, lo guarda en tu equipo.",
-    "open": "Muestra esta ventana.",
-    "hide": "Quita el panel sin esperar ni usar el ratón.",
+    "inspect": "After you copy an item in game with Ctrl+C, compares it with your gear, shows its tiers and prepares the trade search.",
+    "equip": "After you copy an item in game with Ctrl+C, saves it as equipped.",
+    "open": "Shows this window.",
+    "hide": "Dismisses the panel without waiting or using the mouse.",
 }
 DISCLAIMER = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
 
@@ -73,13 +73,13 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._stack = Adw.ViewStack()
         self._character_page = Adw.Bin()
-        self._stack.add_titled_with_icon(self._character_page, "character", "Personaje", "avatar-default-symbolic")
-        self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspeccionar", "system-search-symbolic")
+        self._stack.add_titled_with_icon(self._character_page, "character", "Character", "avatar-default-symbolic")
+        self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspect", "system-search-symbolic")
         self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan)
         self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "view-list-symbolic")
         self._shortcuts_page = Adw.Bin()
-        self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Atajos", "preferences-desktop-keyboard-shortcuts-symbolic")
-        self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Ajustes", "preferences-system-symbolic")
+        self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic")
+        self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Settings", "preferences-system-symbolic")
 
         for name, handler in (("link", self._choose_build), ("import", self._import_code),
                               ("remove", self._confirm_remove), ("about", self._about)):
@@ -89,7 +89,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=self._stack, policy=Adw.ViewSwitcherPolicy.WIDE))
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._menu(), primary=True,
-                                       tooltip_text="Menú principal"))
+                                       tooltip_text="Main menu"))
         self._toasts = Adw.ToastOverlay(child=self._stack)
         view = Adw.ToolbarView(content=self._toasts)
         view.add_top_bar(header)
@@ -109,13 +109,13 @@ class MainWindow(Adw.ApplicationWindow):
     def _menu():
         menu = Gio.Menu()
         characters = Gio.Menu()
-        characters.append("Enlazar build de Path of Building", "win.link")
-        characters.append("Importar código de Path of Building", "win.import")
-        characters.append("Quitar personaje", "win.remove")
+        characters.append("Link Path of Building build", "win.link")
+        characters.append("Import Path of Building code", "win.import")
+        characters.append("Remove character", "win.remove")
         menu.append_section(None, characters)
         general = Gio.Menu()
-        general.append("Acerca de PathCompanion", "win.about")
-        general.append("Salir", "app.quit")
+        general.append("About PathCompanion", "win.about")
+        general.append("Quit", "app.quit")
         menu.append_section(None, general)
         return menu
 
@@ -152,10 +152,10 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _welcome(self):
         buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
-        buttons.append(Gtk.Button(label="Enlazar build guardada", action_name="win.link", css_classes=["pill", "suggested-action"]))
-        buttons.append(Gtk.Button(label="Importar un código", action_name="win.import", css_classes=["pill"]))
-        return Adw.StatusPage(icon_name="avatar-default-symbolic", title="Añade tu personaje", child=buttons,
-                              description="Importa tu personaje en Path of Building, guarda la build y enlázala aquí.")
+        buttons.append(Gtk.Button(label="Link saved build", action_name="win.link", css_classes=["pill", "suggested-action"]))
+        buttons.append(Gtk.Button(label="Import a code", action_name="win.import", css_classes=["pill"]))
+        return Adw.StatusPage(icon_name="avatar-default-symbolic", title="Add your character", child=buttons,
+                              description="Import your character in Path of Building, save the build and link it here.")
 
     def _character_view(self, characters, warning, equipped, exact):
         page = Adw.PreferencesPage()
@@ -163,39 +163,39 @@ class MainWindow(Adw.ApplicationWindow):
         page.add(group)
         active = next((c for c in characters if c[4]), None)
 
-        selector = Adw.ComboRow(title="Personaje activo", model=Gtk.StringList.new([c[1] for c in characters]))
+        selector = Adw.ComboRow(title="Active character", model=Gtk.StringList.new([c[1] for c in characters]))
         selector.set_selected(characters.index(active) if active else Gtk.INVALID_LIST_POSITION)
         selector.connect("notify::selected", lambda row, _: self._activate(characters[row.get_selected()][0]))
         group.add(selector)
         if not active:
             return page
         _, _, class_name, level, _, path = active
-        group.add(text_row(class_name or "Clase desconocida", f"Nivel {level}"))
+        group.add(text_row(class_name or "Unknown class", f"Level {level}"))
         if path:
-            source = text_row("Sincronizado con Path of Building", warning or path.replace(str(Path.home()), "~", 1))
+            source = text_row("Synced with Path of Building", warning or path.replace(str(Path.home()), "~", 1))
             if warning:
                 source.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
         else:
-            source = text_row("Importado una vez", "Enlaza la build guardada para mantener el equipo al día.", activatable=True)
+            source = text_row("Imported once", "Link the saved build to keep your gear up to date.", activatable=True)
             source.set_action_name("win.link")
             source.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         group.add(source)
 
-        gear = Adw.PreferencesGroup(title="Equipo", description="Elige una pieza para ver sus detalles.")
+        gear = Adw.PreferencesGroup(title="Gear", description="Choose a piece to see its details.")
         page.add(gear)
         order = {slot: index for index, slot in enumerate(SLOT_ORDER)}
         for slot in sorted(equipped, key=lambda s: (order.get(s, len(order)), s)):
             item = equipped[slot]
             row = text_row(item.name, " · ".join(filter(None, (slot, item.base))), activatable=True)
             if slot in exact:
-                row.add_suffix(Gtk.Label(label="Copiado del juego", css_classes=["dimmed", "caption"]))
+                row.add_suffix(Gtk.Label(label="Copied from the game", css_classes=["dimmed", "caption"]))
             elif slot.startswith("Weapon 1"):
-                row.add_suffix(Gtk.Label(label="Falta el DPS", css_classes=["warning", "caption"]))
+                row.add_suffix(Gtk.Label(label="DPS missing", css_classes=["warning", "caption"]))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.connect("activated", lambda _, item=item, slot=slot: self._show_item(item, slot))
             gear.add(row)
         if not equipped:
-            gear.set_description("La build no tiene ninguna pieza equipada.")
+            gear.set_description("The build has no equipped items.")
         return page
 
     def _activate(self, character):
@@ -226,11 +226,11 @@ class MainWindow(Adw.ApplicationWindow):
         active = next((c for c in self._shown[0] if c[4]), None)
         if not active:
             return
-        dialog = Adw.AlertDialog(heading=f"¿Quitar a {active[1]}?", body=(
-            "Se borran de esta aplicación el personaje y su equipo guardado. "
-            "No cambia nada en el juego ni en Path of Building."))
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("remove", "Quitar")
+        dialog = Adw.AlertDialog(heading=f"Remove {active[1]}?", body=(
+            "This deletes the character and its saved gear from this app. "
+            "Nothing changes in the game or in Path of Building."))
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("remove", "Remove")
         dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
 
         def answered(_, response):
@@ -244,7 +244,7 @@ class MainWindow(Adw.ApplicationWindow):
 
             self._database(remove)
             self.reload()
-            self.toast(f"{active[1]} se ha quitado")
+            self.toast(f"{active[1]} removed")
 
         dialog.connect("response", answered)
         dialog.present(self)
@@ -253,11 +253,11 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _choose_build(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        dialog = self._dialog("Enlazar build", box)
+        dialog = self._dialog("Link build", box)
         builds = sync.list_builds()
-        group = Adw.PreferencesGroup(title="Builds guardadas", description=(
-            "El personaje tendrá el nombre de la build." if builds else
-            "No hay ninguna. En Path of Building, importa tu personaje y guarda la build con su nombre."))
+        group = Adw.PreferencesGroup(title="Saved builds", description=(
+            "The character takes the name of the build." if builds else
+            "There are none. In Path of Building, import your character and save the build under its name."))
         for path in builds:
             folder = path.parent.name
             row = text_row(path.stem, "" if folder == "Builds" else folder, activatable=True)
@@ -265,12 +265,12 @@ class MainWindow(Adw.ApplicationWindow):
             row.connect("activated", lambda _, path=path: self._link(path, dialog))
             group.add(row)
         box.append(group)
-        other = Gtk.Button(label="Elegir otro archivo", halign=Gtk.Align.CENTER, css_classes=["pill"])
+        other = Gtk.Button(label="Choose another file", halign=Gtk.Align.CENTER, css_classes=["pill"])
         other.connect("clicked", lambda _: self._choose_file(dialog))
         box.append(other)
 
     def _choose_file(self, dialog):
-        xml = Gtk.FileFilter(name="Builds de Path of Building")
+        xml = Gtk.FileFilter(name="Path of Building builds")
         xml.add_pattern("*.xml")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(xml)
@@ -283,7 +283,7 @@ class MainWindow(Adw.ApplicationWindow):
             if file.get_path():
                 self._link(Path(file.get_path()), dialog)
 
-        Gtk.FileDialog(title="Elegir build", filters=filters).open(self, None, chosen)
+        Gtk.FileDialog(title="Choose build", filters=filters).open(self, None, chosen)
 
     def _link(self, path, dialog):
         try:
@@ -297,15 +297,15 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.close()
         self._stack.set_visible_child_name("character")
         self.reload()
-        self.toast(f"{name}: {len(build.equipment)} piezas importadas")
+        self.toast(f"{name}: {len(build.equipment)} items imported")
 
     def _import_code(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        dialog = self._dialog("Importar código", box)
+        dialog = self._dialog("Import code", box)
         parsed = []
-        name = Adw.EntryRow(title="Nombre del personaje")
+        name = Adw.EntryRow(title="Character name")
         status = Gtk.Label(xalign=0, wrap=True, css_classes=["dimmed"])
-        button = Gtk.Button(label="Importar", sensitive=False, halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
+        button = Gtk.Button(label="Import", sensitive=False, halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
 
         def update(*_):
             button.set_sensitive(bool(parsed and name.get_text().strip()))
@@ -317,7 +317,7 @@ class MainWindow(Adw.ApplicationWindow):
                 try:
                     build = parse_build(text)
                     parsed.append(build)
-                    status.set_label(f"{build.ascendancy or build.class_name}, nivel {build.level}, {len(build.equipment)} piezas")
+                    status.set_label(f"{build.ascendancy or build.class_name}, level {build.level}, {len(build.equipment)} items")
                 except PobError as error:
                     status.set_label(str(error))
             update()
@@ -336,7 +336,7 @@ class MainWindow(Adw.ApplicationWindow):
         button.connect("clicked", save)
         entry = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
         entry.append(name)
-        for widget in (entry, paste_box("Pega aquí el código con Ctrl+V", pasted)[0], status, button):
+        for widget in (entry, paste_box("Paste the code here with Ctrl+V", pasted)[0], status, button):
             box.append(widget)
 
     # Inspeccionar
@@ -344,7 +344,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_inspect_page(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=24, margin_bottom=24,
                       margin_start=18, margin_end=18)
-        paste, self._paste_view = paste_box("Copia un objeto en el juego con Ctrl+C y pégalo aquí con Ctrl+V", self._inspect)
+        paste, self._paste_view = paste_box("Copy an item in game with Ctrl+C and paste it here with Ctrl+V", self._inspect)
         self._result = Adw.Bin()
         box.append(paste)
         box.append(self._result)
@@ -361,7 +361,7 @@ class MainWindow(Adw.ApplicationWindow):
         item = parse_item(text)
         if not item:
             self._result.set_child(Gtk.Label(
-                label="Ese texto no es un objeto copiado del juego en inglés.", wrap=True, css_classes=["dimmed"]))
+                label="That text is not an item copied from the English game client.", wrap=True, css_classes=["dimmed"]))
             return
 
         def load(db):
@@ -384,7 +384,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _show_plan(self, path):
         character = self._database(equipment.active_character)
         if not character:
-            self.toast("Añade antes tu personaje en «Personaje»: el plan parte de su estado actual.")
+            self.toast("Add your character under “Character” first: the plan starts from its current state.")
             return
         state = {}
 
@@ -463,9 +463,9 @@ class MainWindow(Adw.ApplicationWindow):
         self._builds_page.reload()
 
     def _build_folder_row(self):
-        self._folder_row = Adw.EntryRow(title="Carpeta BuildPlanner", show_apply_button=True, text=self._build_folder())
+        self._folder_row = Adw.EntryRow(title="BuildPlanner folder", show_apply_button=True, text=self._build_folder())
         self._folder_row.connect("apply", lambda row: self._set_build_folder(row.get_text()))
-        browse = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"], tooltip_text="Elegir carpeta")
+        browse = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"], tooltip_text="Choose folder")
         browse.connect("clicked", lambda _: self.choose_build_folder())
         self._folder_row.add_suffix(browse)
         return self._folder_row
@@ -496,37 +496,37 @@ class MainWindow(Adw.ApplicationWindow):
             row.connect("notify::selected", lambda row, _: save(key, row.get_selected()))
             return row
 
-        theme = switch("system_theme", "Usar el tema del sistema",
-                       "El panel y la ventana siguen los colores del escritorio. Si no, usan los propios, inspirados en Path of Exile.")
+        theme = switch("system_theme", "Use system theme",
+                       "The panel and window follow your desktop colours. Otherwise they use their own, inspired by Path of Exile.")
         theme.connect("notify::active", lambda *_: self.get_application().reload_theme())
-        self._phase_row = number("phase_points", "Pasivas por fase del plan", "Con menos, el plan tiene más fases y cada una es más corta.")
+        self._phase_row = number("phase_points", "Passives per plan phase", "Fewer passives means more, shorter phases.")
         page = Adw.PreferencesPage()
         for title, description, rows in (
-            ("Apariencia", "", (theme,)),
-            ("Posición del panel", "Los cambios se aplican la próxima vez que inspecciones un objeto.", (
-                choice("horizontal", "Horizontal", ["Izquierda", "Centro", "Derecha"]),
-                choice("vertical", "Vertical", ["Arriba", "Centro", "Abajo"]),
-                number("margin", "Distancia al borde", "En píxeles. No se aplica en el centro.", 4))),
-            ("Cierre del panel", "", (
-                switch("auto_hide", "Ocultar automáticamente",
-                       "Si lo desactivas, el panel se queda hasta que lo cierres. Los avisos se ocultan siempre."),
-                number("hide_after", "Segundos hasta ocultarse",
-                       "También se aplica a los avisos. La cuenta se detiene con el ratón encima del panel."),
-                switch("toggle", "Cerrar con el mismo atajo",
-                       "Repetir el atajo de inspeccionar sin copiar otro objeto cierra el panel."))),
-            ("Builds", "Carpeta de la que el juego lee los archivos .build. Déjala vacía para usar la predeterminada. Si no existe, se crea.",
+            ("Appearance", "", (theme,)),
+            ("Panel position", "Changes apply the next time you inspect an item.", (
+                choice("horizontal", "Horizontal", ["Left", "Centre", "Right"]),
+                choice("vertical", "Vertical", ["Top", "Centre", "Bottom"]),
+                number("margin", "Distance from the edge", "In pixels. Does not apply when centred.", 4))),
+            ("Closing the panel", "", (
+                switch("auto_hide", "Hide automatically",
+                       "When off, the panel stays until you close it. Messages always hide."),
+                number("hide_after", "Seconds until hidden",
+                       "Also applies to messages. The countdown pauses while the mouse is over the panel."),
+                switch("toggle", "Close with the same shortcut",
+                       "Repeating the inspect shortcut without copying another item closes the panel."))),
+            ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
              (self._build_folder_row(), self._phase_row)),
-            ("Precios", "Las divisas y similares se consultan en poe.ninja. No se envía el objeto.", self._price_rows(switch)),
-            ("Búsqueda en trade", "El botón «Buscar en trade» abre la web oficial en tu navegador. La aplicación no se conecta a ella.", (
-                number("mark_best", "Modificadores marcados de entrada", "Empieza por los mejores. Con muchos a la vez apenas hay resultados."),
-                switch("check_others", "Marcar implícitos, runas y encantamientos", "Si no, empiezan desmarcados."),
-                switch("min_from_value", "Buscar desde el valor del objeto",
-                       "Si no, cada modificador se busca desde el mínimo de su tier. En ambos casos puedes ajustarlo con la barra."),
-                switch("unique_from_value", "Buscar los únicos desde tu tirada",
-                       "Si no, desde el mínimo de su rango, que cumplen todas las copias."),
-                number("min_percent", "Parte del valor que se pide (%)",
-                       "Solo al buscar desde el valor del objeto, o si el texto copiado no incluye los rangos.", 5),
-                choice("trade_status", "Vendedores", ["Compra inmediata", "Compra inmediata o en persona", "Todos"]))),
+            ("Prices", "Currency and similar items are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),
+            ("Trade search", "“Search on trade” opens the official site in your browser. The app does not connect to it.", (
+                number("mark_best", "Modifiers ticked by default", "Starts with the best ones. Too many at once gives few results."),
+                switch("check_others", "Tick implicits, runes and enchantments", "Otherwise they start unticked."),
+                switch("min_from_value", "Search from the item's value",
+                       "Otherwise each modifier is searched from the bottom of its tier. You can adjust either with the bar."),
+                switch("unique_from_value", "Search uniques from your roll",
+                       "Otherwise from the bottom of the range, which every copy meets."),
+                number("min_percent", "Share of the value required (%)",
+                       "Only when searching from the item's value, or when the copied text has no ranges.", 5),
+                choice("trade_status", "Sellers", ["Instant buyout", "Instant buyout or in person", "Any"]))),
         ):
             group = Adw.PreferencesGroup(title=title, description=description)
             for row in rows:
@@ -538,7 +538,7 @@ class MainWindow(Adw.ApplicationWindow):
         market = self.get_application().market
         saved = self._database(lambda db: load_text(db, "league"))
         names = ["", *([saved] if saved else [])]
-        league = Adw.ComboRow(title="Liga", model=Gtk.StringList.new([name or "La actual" for name in names]), selected=len(names) - 1)
+        league = Adw.ComboRow(title="League", model=Gtk.StringList.new([name or "Current" for name in names]), selected=len(names) - 1)
 
         def loaded(found, _age):
             for name in found or []:
@@ -549,10 +549,10 @@ class MainWindow(Adw.ApplicationWindow):
         league.connect("notify::selected", lambda row, _: self._database(
             lambda db: save_text(db, "league", names[row.get_selected()])))
 
-        contact = Adw.EntryRow(title="Contacto para poe.ninja (opcional)", show_apply_button=True,
+        contact = Adw.EntryRow(title="Contact for poe.ninja (optional)", show_apply_button=True,
                                text=self._database(lambda db: load_text(db, "contact")))
         contact.connect("apply", lambda row: self._database(lambda db: save_text(db, "contact", row.get_text())))
-        online = switch("online", "Consultar precios al inspeccionar", "Si lo desactivas, la aplicación no se conecta a internet.")
+        online = switch("online", "Look up prices when inspecting", "When off, the app does not connect to the internet.")
         online.connect("notify::active", lambda row, _: row.get_active() and market.leagues(loaded))
         if online.get_active():
             market.leagues(loaded)
@@ -562,21 +562,21 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _reload_shortcuts(self):
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title="Atajos de teclado")
+        group = Adw.PreferencesGroup(title="Keyboard shortcuts")
         page.add(group)
         try:
             shortcuts = Shortcuts()
         except ShortcutError as error:
             group.set_description(str(error))
         else:
-            mod = "Super (la de Windows)" if shortcuts.mod == "super" else shortcuts.mod.capitalize()
-            group.set_description(f"Funcionan en cualquier ventana. «Mod» es la tecla {mod}.")
+            mod = "Super (the Windows key)" if shortcuts.mod == "super" else shortcuts.mod.capitalize()
+            group.set_description(f"They work in any window. “Mod” is the {mod} key.")
             for action, title in ACTIONS.items():
                 group.add(self._shortcut_row(shortcuts, action, title))
-        privacy = Adw.PreferencesGroup(title="Tu cuenta")
-        privacy.add(text_row("Sin contacto con el juego", "No pulsa teclas ni accede a su proceso, memoria, instalación o pantalla. "
-                             "De sus carpetas, solo gestiona los .build de BuildPlanner."))
-        privacy.add(text_row("Tus datos se quedan aquí", "Solo se conecta a poe.ninja para los precios. Nunca se pide tu contraseña."))
+        privacy = Adw.PreferencesGroup(title="Your account")
+        privacy.add(text_row("No contact with the game", "It never presses keys or accesses the game's process, memory, installation or screen. "
+                             "Of its folders, it only manages the .build files in BuildPlanner."))
+        privacy.add(text_row("Your data stays here", "It only connects to poe.ninja, for prices. It never asks for your password."))
         page.add(privacy)
         self._shortcuts_page.set_child(page)
 
@@ -585,28 +585,28 @@ class MainWindow(Adw.ApplicationWindow):
         foreign = [b for b in binds if not shortcuts.is_own(b)]
         help_text = ACTION_HELP[action]
         if foreign:
-            help_text += f" Definido en {foreign[0].file.name}: cámbialo en ese archivo."
+            help_text += f" Defined in {foreign[0].file.name}: change it in that file."
         if action in ("inspect", "equip") and any(b.repeats for b in binds):
-            help_text += " Le falta repeat=false, necesario para leer el portapapeles una sola vez por pulsación."
+            help_text += " It lacks repeat=false, needed to read the clipboard only once per key press."
         row = text_row(title, help_text)
         for bind in binds:
             row.add_suffix(Gtk.Label(label=bind.combo, css_classes=["keycap"], valign=Gtk.Align.CENTER))
         if not binds:
-            row.add_suffix(Gtk.Label(label="Sin atajo", css_classes=["dimmed"]))
+            row.add_suffix(Gtk.Label(label="No shortcut", css_classes=["dimmed"]))
         if foreign:
             return row
-        change = Gtk.Button(label="Cambiar" if binds else "Asignar", valign=Gtk.Align.CENTER)
+        change = Gtk.Button(label="Change" if binds else "Assign", valign=Gtk.Align.CENTER)
         change.connect("clicked", lambda _: self._capture_shortcut(action, title))
         row.add_suffix(change)
         if binds:
             clear = Gtk.Button(icon_name="edit-clear-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
-                               tooltip_text=f"Quitar el atajo de {title}")
+                               tooltip_text=f"Remove the shortcut for {title}")
             clear.connect("clicked", lambda _: self._save_shortcut(action, None))
             row.add_suffix(clear)
         return row
 
     def _capture_shortcut(self, action, title):
-        status = Gtk.Label(label="Pulsa la combinación nueva, o Esc para cancelar.", wrap=True,
+        status = Gtk.Label(label="Press the new combination, or Esc to cancel.", wrap=True,
                            justify=Gtk.Justification.CENTER, width_chars=30, max_width_chars=36)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=24)
         box.append(status)
@@ -624,7 +624,7 @@ class MainWindow(Adw.ApplicationWindow):
             if combo == "Escape":
                 dialog.close()
             elif combo and (problem := self._save_shortcut(action, combo)):
-                status.set_label(f"{problem}\nPrueba con otra, o pulsa Esc para cancelar.")
+                status.set_label(f"{problem}\nTry another one, or press Esc to cancel.")
             elif combo:
                 dialog.close()
             return True
@@ -643,9 +643,9 @@ class MainWindow(Adw.ApplicationWindow):
                 self.toast(str(error))
             return str(error)
         self._reload_shortcuts()
-        self.toast(f"{ACTIONS[action]}: {combo or 'sin atajo'}")
+        self.toast(f"{ACTIONS[action]}: {combo or 'no shortcut'}")
         return ""
 
     def _about(self):
         Adw.AboutDialog(application_name="PathCompanion", application_icon="io.github.pathcompanion",
-                        comments="Compara objetos de Path of Exile 2 con el equipo de tu personaje.\n\n" + DISCLAIMER).present(self)
+                        comments="Compares Path of Exile 2 items with your character's gear.\n\n" + DISCLAIMER).present(self)
