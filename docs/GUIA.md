@@ -64,6 +64,8 @@ GGG no publica los pesos. Son estimaciones de Krakenbul publicadas por [PoE2DB](
 
 De entrada se marcan los cuatro mejores modificadores y cada uno se busca desde el mínimo de su tier. Marca o desmarca los que quieras, y pulsa el rango («from 80 · T3») para ver las barras y cambiar el mínimo o poner un máximo. Las marcas de la barra señalan dónde empieza cada tier.
 
+En «Base» eliges si vale cualquier base de esa clase de objeto o solo la suya.
+
 Los objetos únicos se buscan por su nombre exacto. Solo se marcan los modificadores que varían entre copias, empezando por tus mejores tiradas, y se buscan desde tu valor: el mínimo del rango lo cumplen todas. Se cambia en «Settings».
 
 Si salen pocos resultados, desmarca alguno o baja su mínimo. En «Settings» eliges la liga, cuántos se marcan, si se parte del valor del objeto y qué vendedores se incluyen.
@@ -198,7 +200,9 @@ Las fases son:
 6. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
 7. **Objetivos a largo plazo**: las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia.
 
-Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Los pasos de equipo tienen su botón «Search on trade».
+Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Los pasos de equipo tienen su botón «Search on trade», también en el panel sobre el juego: despliega la base, los modificadores y sus rangos para que los ajustes, y «Open in browser» abre la búsqueda. En los únicos basta el nombre; marca un modificador solo si quieres pedir una tirada mejor.
+
+Las **notables y claves van antes que las pasivas pequeñas**. El plan elige las que salen a menos puntos cada una, contando las que tienen cerca; un hueco de joya vale la mitad. Las pequeñas que no llevan a ninguna quedan para el final y no gastan los puntos que se guardan para una notable. Solo van antes las que hacen falta para llevar tu equipo o si la build indica otro orden por niveles. En la ascendencia, los puntos van siempre a la notable más cercana, y el paso dice cuáles consigues.
 
 Todo parte del nivel de tu personaje: lo que aún no puedes usar pasa a la fase del nivel que lo permite, y los puntos de ascendencia que te faltan, al nivel en que se suele superar cada prueba (22, 45, 65 y 75, orientativos). Si una fase devuelve pasivas, indica el oro aproximado al nivel que tendrás entonces.
 

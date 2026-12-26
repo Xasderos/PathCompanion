@@ -173,6 +173,12 @@ def search_for(item_class, base, lines):
     return Item(item_class, "Rare", "", base, modifiers=[Modifier("Suffix Modifier", lines=[line]) for line in lines])
 
 
+def sample_unique(name, item_class, base, lines):
+    """Un único de muestra. Los rangos de los datos, «(20-40)», pasan a la forma del juego, «20(20-40)», desde su mínimo."""
+    lines = [re.sub(r"(?<![\d.])\((-?[\d.]+)([-–])(-?[\d.]+)\)", r"\1(\1\2\3)", line) for line in lines]
+    return Item(item_class, "Unique", name, base, modifiers=[Modifier("Unique Modifier", lines=[line]) for line in lines])
+
+
 # Resistencias
 
 @dataclass

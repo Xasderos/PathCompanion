@@ -6,7 +6,7 @@ from pathcompanion.attributes import Outfit, State, gem_needs, wear
 from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
-from pathcompanion.passives import Budget, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
+from pathcompanion.passives import Budget, ascendancy_order, Node, Tree, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
 from pathcompanion.plan import _Planner, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
 from pathcompanion.settings import DEFAULTS
@@ -137,6 +137,47 @@ class RouteTest(unittest.TestCase):
         route, taken = self.check("Ranger", 90, {}, target)
         self.assertEqual(len(taken), points_at(100))
         self.assertEqual(len(route.left), 200 - 123)
+
+
+class NotablesTest(unittest.TestCase):
+    """Las notables van antes que las pasivas que solo sirven de paso."""
+
+    def test_small_passives_wait_for_every_notable(self):
+        target = grow(TREE.starts["Ranger"], 110)
+        route = plan_route(TREE, TREE.starts["Ranger"], 1, {}, target, {})
+        big = [TREE.nodes[m.goal].is_goal for m in route.moves]
+        self.assertIn(True, big)
+        self.assertEqual(big, sorted(big, reverse=True))
+
+    def test_a_group_of_notables_beats_a_closer_one(self):
+        """Tres notables juntas a cuatro puntos salen mejor que una suelta a tres."""
+        def node(name, *near, flags=""):
+            return Node(name, "", flags, name, "", set(near), [], 0, 0, near)
+
+        tree = Tree({0: node("start", 1, 4, flags="s"), 1: node("a", 0, 2), 2: node("b", 1, 3), 3: node("alone", 2, flags="n"),
+                     4: node("c", 0, 5), 5: node("d", 4, 6), 6: node("e", 5, 7, 8, 9), 7: node("one", 6, flags="n"),
+                     8: node("two", 6, flags="n"), 9: node("three", 6, flags="n")})
+        route = plan_route(tree, 0, 1, {}, dict.fromkeys(range(1, 10), 0), {})
+        self.assertEqual([m.goal for m in route.moves], [7, 8, 9, 3])
+
+    def test_small_passives_of_a_weapon_set_do_not_spend_what_a_notable_needs(self):
+        def node(name, *near, flags=""):
+            return Node(name, "", flags, name, "", set(near), [], 0, 0, near)
+
+        tree = Tree({0: node("start", 1, 4, flags="s"), 1: node("a", 0, 2), 2: node("b", 1, 3), 3: node("notable", 2, flags="n"),
+                     4: node("c", 0, 5), 5: node("d", 4)})
+        route = plan_route(tree, 0, 3, {}, {1: 0, 2: 0, 3: 0, 4: 1, 5: 1}, {}, budget=Budget(special=2))
+        self.assertEqual([(m.level, m.goal) for m in route.moves][0], (4, 3))
+        self.assertEqual(route.left, {})
+
+    def test_each_trial_reaches_a_notable(self):
+        for ascendancy in ("Ranger1", "Witch1", "Witch2", "Witch3"):
+            with self.subTest(ascendancy):
+                every = {n for n, i in TREE.nodes.items() if i.ascendancy == ascendancy and "s" not in i.flags}
+                order = ascendancy_order(TREE, TREE.starts[ascendancy], (), every)
+                self.assertEqual(set(order), every)
+                paid = [n for n in order if "f" not in TREE.nodes[n].flags][:8]
+                self.assertEqual([bool(TREE.nodes[n].worth) for n in paid], [False, True] * 4)
 
 
 class LinkTest(unittest.TestCase):
@@ -297,11 +338,8 @@ class PlanTest(unittest.TestCase):
         self.assertEqual((TREE.respec[29], TREE.respec[89], len(TREE.respec)), (470, 5081, 100))
 
     def test_ascendancy_points_wait_for_their_trial(self):
-        start = TREE.starts["Ranger1"]
-        nodes = [start]
-        for node in nodes:
-            nodes += [n for n in sorted(TREE.nodes[node].near) if TREE.nodes[n].ascendancy and "f" not in TREE.nodes[n].flags and n not in nodes]
-        nodes = nodes[1:7]
+        every = {n for n, i in TREE.nodes.items() if i.ascendancy == "Ranger1" and not any(f in i.flags for f in "sf")}
+        nodes = ascendancy_order(TREE, TREE.starts["Ranger1"], (), every)[:6]
         data = build(self.passives | dict.fromkeys(nodes, 0))
         plan = make_plan(Build("Ranger", "Deadeye", 30, {}, self.passives | dict.fromkeys(nodes[:1], 0)), data)
         self.assertEqual([(p.level, s.title) for p in plan.phases for s in p.steps],

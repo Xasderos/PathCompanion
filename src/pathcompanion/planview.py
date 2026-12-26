@@ -17,7 +17,7 @@ def _plain(row, title, detail):
 class PlanDialog(Adw.Dialog):
     """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
 
-    «trade» crea el botón que busca en trade algo parecido a un objeto. «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites.
+    «trade» crea el buscador en trade de algo parecido a un objeto (itemview.sample_search). «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites.
     """
 
     def __init__(self, build_name, load, check, export, trade, price, options, save):
@@ -25,7 +25,7 @@ class PlanDialog(Adw.Dialog):
         self._load = load
         self._check = check
         self._export = export
-        self._trade = trade
+        self._trade, self._searches = trade, {}  # paso -> lo ajustado en su búsqueda
         self._price = price
         self._shown = None
         self._scroll = Adw.Bin()
@@ -137,10 +137,10 @@ class PlanDialog(Adw.Dialog):
         if step.craft:
             row.add_row(self._recipe(step.craft))
         if step.search:
-            button = self._trade(step.search)
+            search = self._trade(step.search, self._searches.setdefault(step.key, {}))
             for side in ("top", "bottom", "start", "end"):
-                getattr(button, f"set_margin_{side}")(10)
-            row.add_row(Gtk.ListBoxRow(child=button, activatable=False))
+                getattr(search, f"set_margin_{side}")(10)
+            row.add_row(Gtk.ListBoxRow(child=search, activatable=False))
         return row
 
     def _recipe(self, craft):

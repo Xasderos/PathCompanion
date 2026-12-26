@@ -21,14 +21,14 @@ from pathcompanion.clipboard import KeyPressGate, read_once
 from pathcompanion.db import IS_WORKTREE, ROOT, open_database
 from pathcompanion.goal import Plans, price_recipe
 from pathcompanion.item import parse_item
-from pathcompanion.itemview import comparison_view, item_view, message_view, price_view, trade_button
+from pathcompanion.itemview import comparison_view, item_view, message_view, price_view, sample_search, trade_button
 from pathcompanion.market import Market
 from pathcompanion.net import Client
 from pathcompanion.planpanel import PlanPanel
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
-from pathcompanion.trade import can_search, prepare
+from pathcompanion.trade import Search, can_search, prepare
 from pathcompanion.tray import show_tray_icon
 
 APPLICATION_ID = "io.github.pathcompanion"
@@ -134,17 +134,17 @@ class Companion(Adw.Application):
             equipped = equipment.load_equipment(db, character) if character else None
         finally:
             db.close()
-        entries = prepare(item, settings)
+        search = Search(item, prepare(item, settings))
 
         def save(slot):
             self.show(message_view(self.equip(item, raw, slot)))
             self._shown = "inspect", [], raw  # el mismo atajo cierra también este aviso
 
-        view = item_view(item, warning, entries, price_view(self.market, item, self._fit_window),
-                         trade_button(self.market, item, entries, settings) if can_search(item, entries) else None,
+        view = item_view(item, warning, search, price_view(self.market, item, self._fit_window),
+                         trade_button(self.market, search, settings) if can_search(item, search.entries) else None,
                          comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, save,
                                          settings["compare_first"], self._fit_window))
-        self.show(view, lambda: self._open_in_window(raw, entries))
+        self.show(view, lambda: self._open_in_window(raw, search))
 
     def _fit_window(self):
         # GTK no agranda sola una ventana ya visible cuando crece su contenido.
@@ -172,7 +172,8 @@ class Companion(Adw.Application):
             self.hide_plan()
             return
         settings = self._settings()
-        panel = PlanPanel(self.plans.load, self._check_step, lambda recipe, done: price_recipe(self.market, recipe, done), self._fit_plan)
+        panel = PlanPanel(self.plans.load, self._check_step, lambda recipe, done: price_recipe(self.market, recipe, done),
+                          lambda item, state: sample_search(self.market, item, self._settings(), state, self._fit_plan), self._fit_plan)
         view = self._with_controls(panel, settings["margin"], self._open_plan, self.hide_plan)
         window = self._layer_window(view, settings["plan_horizontal"], settings["plan_vertical"], settings["margin"])
         self._plan = window, panel
@@ -209,10 +210,10 @@ class Companion(Adw.Application):
 
     # Panel de un objeto
 
-    def _open_in_window(self, raw, entries):
+    def _open_in_window(self, raw, search):
         self.hide()
         self.activate()
-        self._main.show_item(raw, entries)
+        self._main.show_item(raw, search)
 
     def equip(self, item, raw, slot=None):
         options = equipment.possible_slots(item.item_class)

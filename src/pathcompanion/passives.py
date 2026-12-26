@@ -26,6 +26,11 @@ class Node:
     def is_goal(self):
         return any(f in self.flags for f in "nkj")
 
+    @property
+    def worth(self):
+        """Lo que vale como objetivo: un hueco de joya, la mitad que una notable o una clave; las pequeñas, nada."""
+        return 1 if any(f in self.flags for f in "nk") else 0.5 if "j" in self.flags else 0
+
 
 @dataclass
 class Tree:
@@ -286,6 +291,47 @@ def _trace(found, node):
     return path[::-1]
 
 
+_POINT = 1000  # coste de una pasiva; las de atributo cuestan algo más, para que a igual distancia se vaya por las que dan otra cosa
+
+
+def _step_cost(info):
+    return _POINT + ("a" in info.flags)
+
+
+def _goals_around(tree, goal):
+    """{notable: [(puntos hasta otra notable de la build, la otra)]}, de más cerca a más lejos y sin salir de su conjunto de armas."""
+    def around(node):
+        found = _paths(tree, {node: (0, None)}, lambda n: 1 if n in goal and goal[n] in (0, goal[node]) else None)
+        return sorted((price, n) for n, (price, _) in found.items() if n != node and tree.nodes[n].is_goal)
+
+    return {n: around(n) for n in goal if tree.nodes[n].is_goal}
+
+
+def ascendancy_order(tree, start, taken, target):
+    """Las pasivas de ascendencia que faltan, yendo siempre a la notable más cercana. Las que no se pueden alcanzar, al final."""
+    taken, order = set(taken), []
+    missing = set(target) - taken
+
+    def cost(node):
+        info = tree.nodes[node]
+        if node not in missing or not all(n in taken for n in info.needs):
+            return 0 if node in taken else None
+        return 0 if "f" in info.flags else 1
+
+    while missing:
+        found = _paths(tree, {n: (0, None) for n in (start, *sorted(taken))}, cost)
+        ready = [n for n in found if n in missing]
+        if not ready:
+            break
+        # Lo que no cuesta puntos se elige en cuanto se puede.
+        best = min(ready, key=lambda n: (found[n][0] > 0, not tree.nodes[n].worth, found[n][0], n))
+        path = [n for n in _trace(found, best) if n in missing]
+        order += path
+        taken.update(path)
+        missing -= set(path)
+    return order + sorted(missing)
+
+
 def attribute_nodes(tree, reached, wanted):
     """Las «wanted» pasivas que dan un atributo a elegir más cercanas a un árbol que no las tiene, de más cerca a más lejos."""
     seen, queue, found = set(reached), sorted(reached), []
@@ -348,7 +394,8 @@ def link_target(tree, start, target, current):
 def plan_route(tree, start, level, current, target, order, unlocked=frozenset(), budget=None, until=MAX_LEVEL, first=True):
     """Pasos para llegar de «current» a «target» sin dejar nunca pasivas desconectadas ni gastar puntos que no hay.
 
-    Primero se reasignan los puntos que ya hay, cada conjunto de armas con los suyos; cuando no bastan, se espera al nivel que da
+    Va antes a las notables y claves, empezando por las que salen a menos puntos cada una contando las que tienen cerca; las pasivas
+    pequeñas que no llevan a ninguna quedan para el final. Primero se reasignan los puntos que ya hay, cada conjunto de armas con los suyos; cuando no bastan, se espera al nivel que da
     los siguientes. «order» es {pasiva: prioridad}, menor antes; las negativas van las primeras aunque sean pequeñas. «unlocked» son las pasivas de ascendencia con las que se contará.
     «until» es el último nivel de esta ruta. «first» es falso si sigue a otra: entonces vale el margen de puntos que se calculó al empezar.
     """
@@ -360,8 +407,10 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
     taken = dict(current)
     # Puede haber pasivas sin conexión por efectos especiales: esas no obligan a mantener ningún camino.
     loose = set(taken) - set(connected(tree, start, taken))
+    around = _goals_around(tree, goal)
     returned, moves, removed, last = set(), [], {}, None
     waiting = set()  # conjuntos (0: comunes) que no pueden avanzar hasta el siguiente nivel
+    saving = False  # si alguno espera a tener puntos para una notable
     longest = {}  # en el último nivel, cuántos puntos seguidos caben en cada uno
 
     def take_out(node):
@@ -373,6 +422,17 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
 
     def cut_off(taken):
         return set(taken) - loose - set(connected(tree, start, taken))
+
+    def value(node, found):
+        """Puntos por notable yendo a esta y siguiendo por las de alrededor mientras salga a cuenta."""
+        price, worth = found[node][0] // _POINT, tree.nodes[node].worth
+        for distance, other in around[node]:
+            if taken.get(other) == goal[other] or order.get(other, 0) > order.get(node, 0):
+                continue
+            extra = min(distance, found[other][0] // _POINT) if other in found else distance
+            if (price + extra) / (worth + tree.nodes[other].worth) < price / worth:
+                price, worth = price + extra, worth + tree.nodes[other].worth
+        return price / worth
 
     def next_path():
         """(conjunto, camino) hacia lo siguiente que se puede asignar, o None."""
@@ -389,7 +449,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
                 if node in taken and cut_off({**taken, node: number}):
                     return None
                 needs = tree.nodes[node].needs
-                return 1 if all(n in taken or n in unlocked for n in needs) else None
+                return _step_cost(tree.nodes[node]) if all(n in taken or n in unlocked for n in needs) else None
 
             found = _paths(tree, {**common, **{n: (0, None) for n in ready if goal[n] == number}}, cost)
             if not number:
@@ -397,12 +457,20 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             if number in waiting:
                 continue
             for node, (price, _) in found.items():
-                if price and goal.get(node) == number and price <= longest.get(number, price):
-                    # Los objetivos son los nodos importantes; los pequeños sueltos quedan para el final.
-                    rank = (not tree.nodes[node].is_goal and order.get(node, 0) >= 0, order.get(node, 0) if node in target else 0, price, node)
+                if price and goal.get(node) == number and price // _POINT <= longest.get(number, MAX_LEVEL * 2):
+                    info = tree.nodes[node]
+                    # Entre las pequeñas sueltas, antes las que dan algo más que un atributo.
+                    rank = (not info.is_goal and order.get(node, 0) >= 0, order.get(node, 0) if node in target else 0,
+                            value(node, found) if info.is_goal else "a" in info.flags, price, node)
                     if best is None or rank < best[0]:
                         best = rank, number, [n for n in _trace(found, node) if n != start and taken.get(n) != goal[n]]
         return best[1:] if best else None
+
+    def spends_savings(number, path):
+        """Si unas pasivas pequeñas gastarían los puntos que se guardan para una notable. Los que solo le quedan a su conjunto de armas, no."""
+        sets = list(taken.values())
+        others = [sets.count(n) for n in {*goal.values()} - {0, number}]
+        return not number or sets.count(number) + len(path) > max(others, default=0)
 
     def removable(nodes):
         """La primera que se puede quitar sin desconectar otras."""
@@ -449,10 +517,15 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             elif waiting and level < until:
                 level += 1
                 waiting.clear()
+                saving = False
             else:
                 break
             continue
         number, path = step
+        big = tree.nodes[path[-1]].is_goal or order.get(path[-1], 0) < 0
+        if saving and not big and level < until and spends_savings(number, path):
+            waiting.add(number)
+            continue
         added = {n: goal[n] for n in path}
         own, total = budget.over({**taken, **added}, level)
         if own or total:
@@ -461,6 +534,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
                 take_out(node)
             elif level < until:
                 waiting.add(number)
+                saving = saving or big and not own
             else:
                 longest[number] = len(path) - 1
             continue

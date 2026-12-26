@@ -7,10 +7,10 @@ from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
 from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
-from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
+from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
     CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
-    penalty, search_for, settle, slot_base, stand_in)
+    penalty, sample_unique, search_for, settle, slot_base, stand_in)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
 TRIAL_LEVELS = (22, 45, 65, 75)
@@ -327,19 +327,18 @@ class _Planner:
             self.returned_ascendancy = set(surplus)
             steps.append((now, Step(f"ascend-out:{surplus}", f"Refund {_count(self._cost(surplus), 'ascendancy point', 'ascendancy points')}", "",
                                     [self._line(n) for n in surplus])))
-        if missing := target - current:
-            # Desde el inicio hacia fuera, que es como se pueden asignar.
-            queue = [self.tree.starts[new]]
-            for node in queue:
-                queue += [n for n in sorted(self.tree.nodes[node].near) if n in target and n not in queue]
+        if target - current:
             groups, spent = {}, self._cost(current & target)
-            for node in dict.fromkeys(n for n in (*queue, *sorted(target)) if n in missing):
+            for node in ascendancy_order(self.tree, self.tree.starts[new], current & target, target):
                 spent += self._cost([node])
                 # Los que ya tiene, ahora; los demás, de dos en dos con cada prueba.
                 trial = 0 if spent <= points else min((spent + 1) // 2, len(TRIAL_LEVELS))
                 groups.setdefault(trial, []).append(node)
             for trial, nodes in groups.items():
-                detail = f"From trial {trial}, usually completed around level {TRIAL_LEVELS[trial - 1]}." if trial else ""
+                notables = [self._line(n)[0] for n in nodes if self.tree.nodes[n].worth]
+                detail = " ".join(filter(None, (
+                    notables and f"Takes {_listed_text(notables)}.",
+                    trial and f"From trial {trial}, usually completed around level {TRIAL_LEVELS[trial - 1]}.")))
                 cost = self._cost(nodes)
                 steps.append((max(now, TRIAL_LEVELS[trial - 1]) if trial else now, Step(
                     f"ascend-in:{nodes}", f"Allocate {_count(cost, 'point', 'points')} of {name}" if cost else f"Choose the {name} options", detail,
@@ -814,7 +813,7 @@ class _Planner:
             base = stated or slot_base(slot, current)
             search, item_level, recipe = None, 0, None
             if unique and base:
-                search = Item(base[0], "Unique", unique, base[1])
+                search = sample_unique(unique, *base, wants)
             elif base and not slot.startswith(("Flask", "Charm")):
                 item_level = max((needed_tier(*base, row) for row in wants), default=0)
                 level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
