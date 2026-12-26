@@ -302,6 +302,10 @@ class Companion(Adw.Application):
         Layer.set_exclusive_zone(bridge, -1)  # cubre también las barras del escritorio
         for edge in (Layer.Edge.LEFT, Layer.Edge.RIGHT, Layer.Edge.TOP, Layer.Edge.BOTTOM):
             Layer.set_anchor(bridge, edge, True)
+        # GTK no dibuja una ventana del todo transparente y, sin dibujo, para el compositor no existe ni recibe el ratón.
+        veil = Gtk.DrawingArea()
+        veil.set_draw_func(self._draw_veil)
+        bridge.set_child(veil)
         click = Gtk.GestureClick(button=0)
         click.connect("pressed", lambda *_: self._release_mouse())
         bridge.add_controller(click)
@@ -311,6 +315,11 @@ class Companion(Adw.Application):
         self._bridge = bridge
         self._bridge_timer = GLib.timeout_add_seconds(seconds, self._bridge_expired)
         bridge.present()  # antes que el panel, para quedar debajo
+
+    @staticmethod
+    def _draw_veil(_area, context, _width, _height):
+        context.set_source_rgba(0, 0, 0, 1 / 255)  # el mínimo que cuenta como dibujo: no se aprecia
+        context.paint()
 
     def _bridge_expired(self):
         self._bridge_timer = 0
