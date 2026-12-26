@@ -69,7 +69,7 @@ class Gear:
     needs: tuple[int, ...] = ()  # Strength, Dexterity e Intelligence que exige una base
 
 
-def _rows(name):
+def load_rows(name):
     with open(ROOT / "assets" / name, encoding="utf-8") as source:
         return [line.rstrip("\n").split("\t") for line in source]
 
@@ -81,7 +81,7 @@ def _integers(text):
 def load_tree():
     if "tree" not in _loaded:
         tree, variants = Tree(), []
-        for kind, *row in _rows("tree.tsv"):
+        for kind, *row in load_rows("tree.tsv"):
             if kind == "N":
                 key, name_id, ascendancy, flags, name, stats, near, needs, points, special = row
                 node = Node(name_id, ascendancy, flags, name, stats, {int(n) for n in near.split(",") if n},
@@ -117,7 +117,7 @@ def find_gem(gem_id):
     if "gems" not in _loaded:
         _loaded["gems"] = {key: Gem(name, kind, int(level), family, int(tier), f"Metadata/Items/{folder}/{key}" if folder else "",
                                     _integers(weights), _integers(levels))
-                           for key, name, kind, level, family, tier, weights, levels, folder in _rows("gems.tsv")}
+                           for key, name, kind, level, family, tier, weights, levels, folder in load_rows("gems.tsv")}
     return _loaded["gems"].get(gem_id.rsplit("/", 1)[-1])
 
 
@@ -135,7 +135,7 @@ def find_gear(name):
     """Datos de una base o de un objeto único, o None si no exige nivel o no se conoce."""
     if "gear" not in _loaded:
         _loaded["gear"] = {key.casefold(): Gear(int(level), base, list(filter(None, modifiers.split(" | "))), _integers(needs))
-                           for key, level, base, modifiers, needs in _rows("gear.tsv")}
+                           for key, level, base, modifiers, needs in load_rows("gear.tsv")}
     return _loaded["gear"].get(name.strip().casefold())
 
 
@@ -148,7 +148,7 @@ def gear_level(name):
 def best_rune(element, level):
     """(nombre, resistencia que da en armadura) de la mejor runa de ese elemento a este nivel."""
     if "runes" not in _loaded:
-        _loaded["runes"] = [(kind, int(needs), int(value), name) for kind, needs, value, name in _rows("runes.tsv")]
+        _loaded["runes"] = [(kind, int(needs), int(value), name) for kind, needs, value, name in load_rows("runes.tsv")]
     return max((value, name) for kind, needs, value, name in _loaded["runes"] if kind == element and needs <= level)[::-1]
 
 

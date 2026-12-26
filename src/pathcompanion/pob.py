@@ -15,7 +15,7 @@ MAX_CODE = 2_000_000
 MAX_XML = 20_000_000
 _TAG = re.compile(r"\{([A-Za-z]+)(?::([^}]*))?\}")
 _RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
-_DEFENCES = {"Armour", "Evasion", "Energy Shield"}
+_PROPERTIES = {"Armour", "Evasion", "Energy Shield", "Quality"}
 _FLAGS = {"Corrupted": "Corrupted", "Twice Corrupted": "Corrupted", "Mirrored": "Mirrored", "Sanctified": "Sanctified"}
 
 
@@ -167,7 +167,7 @@ def parse_pob_item(raw):
     variant = None
     for line in lines[3 if titled else 2:start]:
         key, _, value = line.partition(": ")
-        if key in _DEFENCES:
+        if key in _PROPERTIES:
             item.properties.append((key, value))
         elif key == "Item Level" and value.isdigit():
             item.level = int(value)

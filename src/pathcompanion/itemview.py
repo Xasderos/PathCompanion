@@ -368,19 +368,33 @@ def _show_verdicts(box, found):
         color = "mixed" if verdict.blocked and verdict.kind == "better" else verdict.kind
         return label(f"{marks[verdict.kind]} {verdict.title}", color, *classes)
 
-    box.append(headline(first, "headline"))
-    if first.current:
-        box.append(label(f"{first.slot}, versus {first.current}", "dim"))
-    for text, detail, kind in first.lines:
-        line = row(label(text, *filter(None, [kind]), width=30), label(detail, "dim", width=24))
+    def add(text, detail, kind, *classes):
+        line = row(label(text, *filter(None, [kind]), width=30), label(detail, *classes, width=24))
         line.get_last_child().set_wrap(True)
         line.get_last_child().set_xalign(1)
         line.get_last_child().set_justify(Gtk.Justification.RIGHT)
         box.append(line)
+
+    box.append(headline(first, "headline"))
+    if first.current:
+        box.append(label(f"{first.slot}, versus {first.current}", "dim"))
+    if first.lines:
+        box.append(label("Build overall", "section"))
+    for text, detail, kind in first.lines:
+        add(text, detail, kind, "dim")
+    if first.skills:
+        title = label("Estimated damage by skill", "section")
+        title.set_tooltip_text("Compares this item with yours using your gear, jewels and passives. It does not count support gems, "
+                               "conditional effects, accuracy, penetration or damage over time.")
+        box.append(title)
+    for text, value, kind in first.skills:
+        add(text, value, "", "number", *filter(None, [kind]))
+    if others:
+        box.append(label("Other slots", "section"))
     for verdict in others:
         line = headline(verdict)
         line.set_label(f"{verdict.slot}: {line.get_label()}")
-        line.set_tooltip_text("\n".join(" · ".join(filter(None, (text, detail))) for text, detail, _ in verdict.lines) or None)
+        line.set_tooltip_text("\n".join(" · ".join(filter(None, (text, detail))) for text, detail, _ in (*verdict.lines, *verdict.skills)) or None)
         box.append(line)
 
 

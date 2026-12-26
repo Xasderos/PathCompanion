@@ -1,0 +1,680 @@
+S	SkillGemAbyssalPact	spell	Area,Minion,Physical,Spell		0	14		Physical:2 Physical:2.5 Physical:4 Physical:4.5 Physical:6 Physical:7.5 Physical:9 Physical:10.5 Physical:12.5 Physical:14.5 Physical:17.5 Physical:20 Physical:23 Physical:27 Physical:30.5 Physical:35.5 Physical:40 Physical:46 Physical:52.5 Physical:59.5 Physical:67.5 Physical:77 Physical:87.5 Physical:99 Physical:112.5 Physical:128 Physical:145.5 Physical:164.5 Physical:187.5 Physical:213 Physical:242.5 Physical:276 Physical:314 Physical:357.5 Physical:408 Physical:465.5 Physical:531.5 Physical:608 Physical:695.5 Physical:797
+S	SkillGemAncestralCry	attack	Area,Attack,Fire,Melee,Slam,Triggered		0	0	Fire:100	0.6 0.66 0.73 0.8 0.87 0.94 1.02 1.09 1.16 1.23 1.31 1.4 1.49 1.6 1.71 1.83 1.97 2.11 2.27 2.45 2.64 2.84 3.06 3.3 3.55 3.83 4.13 4.44 4.79 5.16 5.56 5.99 6.45 6.95 7.48 8.06 8.69 9.36 10.08 10.86
+S	SkillGemAnchorDrop	attack	Area,Attack,Melee,Slam,Triggered	One Hand Mace,Two Hand Mace	1	0		5.8 6.37 6.99 7.59 8.17 8.74 9.3 9.79 10.21 10.63 11.07 11.51 11.96 12.42 12.88 13.35 13.83 14.31 14.8 15.29 15.8 16.32 16.86 17.42 18 18.6 19.22 19.85 20.51 21.19 21.9 22.63 23.38 24.15 24.95 25.78 26.64 27.52 28.44 29.38
+S	SkillGemArc	spell	Lightning,Projectile,Spell		0	9		Lightning:10.5 Lightning:13.5 Lightning:19 Lightning:24.5 Lightning:31 Lightning:38 Lightning:46.5 Lightning:55.5 Lightning:65.5 Lightning:77 Lightning:89.5 Lightning:104 Lightning:120 Lightning:138.5 Lightning:159 Lightning:182 Lightning:208 Lightning:237.5 Lightning:270.5 Lightning:308 Lightning:350 Lightning:398 Lightning:452 Lightning:513 Lightning:582.5 Lightning:662 Lightning:751.5 Lightning:853.5 Lightning:970 Lightning:1103 Lightning:1254 Lightning:1427.5 Lightning:1625.5 Lightning:1852 Lightning:2112 Lightning:2410 Lightning:2752.5 Lightning:3147 Lightning:3601 Lightning:4124.5
+S	SkillGemArcticArmour	spell	Cold,Spell		1	11		Cold:4 Cold:6 Cold:9 Cold:12 Cold:16 Cold:20 Cold:24.5 Cold:30 Cold:36 Cold:43 Cold:51 Cold:60 Cold:71 Cold:82.5 Cold:96.5 Cold:112.5 Cold:131 Cold:152.5 Cold:176.5 Cold:205 Cold:237.5 Cold:275 Cold:318.5 Cold:369 Cold:427.5 Cold:496 Cold:575 Cold:668 Cold:776.5 Cold:902.5 Cold:1051 Cold:1225 Cold:1429.5 Cold:1670 Cold:1953.5 Cold:2287.5 Cold:2683 Cold:3151 Cold:3706.5 Cold:4366
+S	SkillGemArcticCyclone	attack	Area,Attack,Melee,Strike	Two Hand Sword	0	0	Cold:50	0.18 0.2 0.22 0.24 0.26 0.28 0.29 0.31 0.33 0.34 0.36 0.38 0.4 0.42 0.44 0.46 0.48 0.51 0.53 0.56 0.59 0.62 0.65 0.68 0.72 0.75 0.79 0.83 0.87 0.91 0.96 1.01 1.06 1.11 1.17 1.23 1.29 1.35 1.42 1.49
+S	SkillGemArmourBreaker	attack	Area,Attack,Melee,Physical,Strike	One Hand Mace,Two Hand Mace	0	0		0.5 0.55 0.61 0.66 0.72 0.77 0.83 0.88 0.93 0.99 1.05 1.11 1.17 1.25 1.32 1.41 1.5 1.59 1.7 1.81 1.93 2.06 2.2 2.34 2.5 2.67 2.84 3.03 3.24 3.45 3.68 3.93 4.19 4.47 4.76 5.08 5.42 5.78 6.17 6.58
+S	SkillGemArmourPiercingRounds	attack	Attack,Physical,Projectile	Crossbow	0	0		0.25 0.27 0.3 0.33 0.36 0.39 0.42 0.44 0.47 0.49 0.52 0.55 0.59 0.62 0.66 0.7 0.75 0.8 0.85 0.91 0.97 1.03 1.1 1.17 1.25 1.33 1.42 1.52 1.62 1.73 1.84 1.96 2.09 2.23 2.38 2.54 2.71 2.89 3.08 3.29
+S	SkillGemArohonguiBloodMoon	spell	Area,Cold,Physical,Projectile,Spell		0	13		Cold:37 Cold:50 Cold:68 Cold:88.5 Cold:112 Cold:138.5 Cold:167.5 Cold:201.5 Cold:239 Cold:282 Cold:330 Cold:385 Cold:446.5 Cold:516 Cold:595 Cold:684.5 Cold:786 Cold:901 Cold:1031.5 Cold:1180 Cold:1349 Cold:1541 Cold:1760 Cold:2010.5 Cold:2296 Cold:2622.5 Cold:2997 Cold:3425.5 Cold:3917.5 Cold:4482.5 Cold:5132 Cold:5880 Cold:6742.5 Cold:7738 Cold:8888.5 Cold:10220 Cold:11762.5 Cold:13552 Cold:15631 Cold:18049
+S	SkillGemArtilleryBallista	attack	Area,Attack,Fire,Projectile	Crossbow	0	0	Fire:60	0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.54 0.57 0.59 0.62 0.65 0.68 0.71 0.74 0.77 0.8 0.84 0.87 0.91 0.94 0.98 1.03 1.07 1.11 1.16 1.21 1.26 1.31 1.37 1.43 1.49 1.55 1.61 1.68 1.75 1.83 1.9 1.98
+S	SkillGemBallLightning	spell	Area,Lightning,Projectile,Spell		0	9		Lightning:2.5 Lightning:3 Lightning:4 Lightning:5.5 Lightning:6.5 Lightning:8 Lightning:9.5 Lightning:11 Lightning:13 Lightning:16 Lightning:18.5 Lightning:21 Lightning:24.5 Lightning:28.5 Lightning:32.5 Lightning:37 Lightning:42.5 Lightning:48.5 Lightning:55.5 Lightning:62.5 Lightning:71.5 Lightning:81 Lightning:92 Lightning:104.5 Lightning:119 Lightning:134.5 Lightning:153 Lightning:174 Lightning:198 Lightning:224.5 Lightning:256 Lightning:291 Lightning:331 Lightning:377.5 Lightning:430.5 Lightning:491 Lightning:561 Lightning:641 Lightning:733.5 Lightning:840.5
+S	SkillGemBearFuryOfTheMountain	attack	Area,Attack,Fire,Melee,Slam	Talisman	0	0	Fire:80	0.55 0.6 0.66 0.72 0.77 0.83 0.88 0.93 0.97 1.01 1.05 1.09 1.13 1.18 1.22 1.27 1.31 1.36 1.4 1.45 1.5 1.55 1.6 1.65 1.71 1.76 1.82 1.88 1.95 2.01 2.08 2.15 2.22 2.29 2.37 2.44 2.53 2.61 2.7 2.79
+S	SkillGemBearRampage	attack	Area,Attack,Melee,Slam	Talisman	0	0		0.8 0.88 0.97 1.07 1.16 1.26 1.36 1.45 1.54 1.64 1.75 1.87 1.99 2.13 2.28 2.44 2.62 2.82 3.03 3.27 3.52 3.79 4.08 4.4 4.74 5.11 5.5 5.93 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.48 13.44 14.48
+S	SkillGemBladeConduit	attack	Area,Attack,Lightning	One Hand Sword,Two Hand Sword	1	0	Lightning:100	1.2 1.32 1.45 1.58 1.71 1.84 1.97 2.08 2.19 2.3 2.41 2.53 2.66 2.79 2.93 3.08 3.23 3.39 3.56 3.74 3.93 4.13 4.33 4.55 4.78 5.02 5.27 5.53 5.81 6.1 6.4 6.72 7.06 7.41 7.78 8.17 8.58 9.01 9.46 9.93
+S	SkillGemBladeOfNight	attack	Area,Attack,Melee,Strike	Dagger	0	0		0.55 0.6 0.67 0.73 0.78 0.84 0.9 0.96 1 1.05 1.11 1.16 1.22 1.28 1.34 1.41 1.48 1.56 1.63 1.72 1.8 1.89 1.99 2.09 2.19 2.3 2.41 2.53 2.66 2.79 2.93 3.08 3.23 3.4 3.57 3.74 3.93 4.13 4.33 4.55
+S	SkillGemBladePlunge	attack	Area,Attack,Melee,Physical	Two Hand Sword	0	0		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemBladeVortex	attack	Area,Attack,Physical	Dagger	0	0		0.08 0.09 0.1 0.1 0.11 0.12 0.13 0.14 0.14 0.15 0.15 0.16 0.16 0.17 0.18 0.18 0.19 0.2 0.2 0.21 0.22 0.23 0.23 0.24 0.25 0.26 0.27 0.27 0.28 0.29 0.3 0.31 0.32 0.33 0.34 0.36 0.37 0.38 0.39 0.41
+S	SkillGemBlazingVortex	attack	Area,Attack,Bow,Physical	Bow	1	0		0.5 0.55 0.6 0.66 0.71 0.77 0.82 0.87 0.91 0.96 1.01 1.06 1.11 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14
+S	SkillGemBlessingOfLunaris	spell	Area,Cold,Spell,Triggered		1	12		Cold:11.5 Cold:15.5 Cold:21 Cold:27.5 Cold:35 Cold:43.5 Cold:53 Cold:63.5 Cold:76 Cold:90 Cold:105.5 Cold:123.5 Cold:143.5 Cold:166.5 Cold:193 Cold:223 Cold:257.5 Cold:296.5 Cold:341 Cold:391.5 Cold:450 Cold:517.5 Cold:594 Cold:682 Cold:783.5 Cold:900 Cold:1035 Cold:1190 Cold:1370 Cold:1577.5 Cold:1818.5 Cold:2098 Cold:2422.5 Cold:2800 Cold:3240 Cold:3753.5 Cold:4353 Cold:5054.5 Cold:5876.5 Cold:6841
+S	SkillGemBloodHunt	attack	Area,Attack,Melee,Physical,Spear,Strike	Spear	0	0		0.5 0.55 0.61 0.66 0.72 0.79 0.85 0.92 0.98 1.05 1.13 1.22 1.32 1.43 1.55 1.69 1.84 2.02 2.21 2.43 2.68 2.95 3.24 3.56 3.92 4.31 4.74 5.22 5.74 6.31 6.95 7.64 8.4 9.24 10.17 11.19 12.3 13.54 14.89 16.38
+S	SkillGemBloodiedBlade	attack	Area,Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemBoneBlast	spell	Area,Physical,Spell		0	14		Physical:6.5 Physical:9 Physical:13 Physical:17.5 Physical:22.5 Physical:28.5 Physical:35.5 Physical:43.5 Physical:53.5 Physical:65 Physical:76 Physical:89 Physical:103.5 Physical:120.5 Physical:139.5 Physical:161 Physical:186 Physical:214 Physical:246 Physical:282.5 Physical:325 Physical:373.5 Physical:429 Physical:492.5 Physical:566 Physical:650 Physical:747.5 Physical:859.5 Physical:989 Physical:1139 Physical:1313 Physical:1515 Physical:1749 Physical:2021.5 Physical:2339.5 Physical:2710 Physical:3143 Physical:3649.5 Physical:4242.5 Physical:4939
+S	SkillGemBoneCage	spell	Area,Physical,Spell		0	15		Physical:12.5 Physical:17.5 Physical:23.5 Physical:31 Physical:39 Physical:48.5 Physical:58.5 Physical:70.5 Physical:84 Physical:99.5 Physical:117 Physical:136.5 Physical:159 Physical:185 Physical:214 Physical:247.5 Physical:285 Physical:328.5 Physical:377.5 Physical:434 Physical:499 Physical:573.5 Physical:658.5 Physical:756 Physical:868.5 Physical:997.5 Physical:1147.5 Physical:1319.5 Physical:1518.5 Physical:1749 Physical:2016 Physical:2325.5 Physical:2685 Physical:3104 Physical:3591.5 Physical:4160.5 Physical:4825 Physical:5602.5 Physical:6513.5 Physical:7582.5
+S	SkillGemBoneshatter	attack	Area,Attack,Melee,Strike	One Hand Mace,Two Hand Mace	0	0		1 1.1 1.21 1.32 1.42 1.53 1.64 1.74 1.82 1.91 2.01 2.11 2.22 2.33 2.44 2.57 2.69 2.83 2.97 3.12 3.27 3.44 3.61 3.79 3.98 4.18 4.39 4.61 4.84 5.08 5.33 5.6 5.88 6.18 6.48 6.81 7.15 7.51 7.88 8.28
+S	SkillGemBonespearField	attack	Area,Attack,Melee,Physical	Bow,Claw,Crossbow,Dagger,Flail,None,One Hand Axe,One Hand Mace,One Hand Sword,Quarterstaff,Spear,Talisman,Two Hand Axe,Two Hand Mace,Two Hand Sword	0	0		0.25 0.28 0.3 0.33 0.36 0.39 0.42 0.45 0.48 0.51 0.55 0.58 0.62 0.67 0.71 0.76 0.82 0.88 0.95 1.02 1.1 1.18 1.28 1.37 1.48 1.6 1.72 1.85 1.99 2.15 2.32 2.49 2.69 2.89 3.12 3.36 3.62 3.9 4.2 4.52
+S	SkillGemBonestorm	spell	Area,Physical,Projectile,Spell		0	15		Physical:5.5 Physical:7.5 Physical:10 Physical:13 Physical:16.5 Physical:20 Physical:24 Physical:28.5 Physical:33.5 Physical:39 Physical:45.5 Physical:52.5 Physical:60 Physical:69 Physical:78.5 Physical:89 Physical:101 Physical:114 Physical:129 Physical:145.5 Physical:164 Physical:184.5 Physical:207.5 Physical:233.5 Physical:262.5 Physical:294.5 Physical:330.5 Physical:371 Physical:416.5 Physical:468 Physical:526 Physical:591 Physical:664 Physical:746.5 Physical:840 Physical:945 Physical:1064 Physical:1199 Physical:1352.5 Physical:1525.5
+S	SkillGemCandlemakersIncinerate	spell	Area,Fire,Spell		0	6		Fire:21 Fire:28.5 Fire:38.5 Fire:50 Fire:63 Fire:77.5 Fire:94 Fire:112.5 Fire:133.5 Fire:156.5 Fire:182.5 Fire:212 Fire:245 Fire:282 Fire:324 Fire:371 Fire:424 Fire:483.5 Fire:551 Fire:627.5 Fire:713.5 Fire:811 Fire:921 Fire:1046 Fire:1187.5 Fire:1348.5 Fire:1531.5 Fire:1740 Fire:1977.5 Fire:2247.5 Fire:2556 Fire:2908.5 Fire:3312 Fire:3774 Fire:4303.5 Fire:4911 Fire:5609.5 Fire:6412.5 Fire:7337.5 Fire:8405
+S	SkillGemChaosbolt	spell	Chaos,Projectile,Spell		0	7		Chaos:7 Chaos:10 Chaos:14.5 Chaos:19.5 Chaos:25 Chaos:31.5 Chaos:39 Chaos:47.5 Chaos:58 Chaos:69.5 Chaos:83 Chaos:96.5 Chaos:111.5 Chaos:128.5 Chaos:147.5 Chaos:169 Chaos:193 Chaos:220 Chaos:251 Chaos:285.5 Chaos:324.5 Chaos:369.5 Chaos:419.5 Chaos:476.5 Chaos:541 Chaos:614.5 Chaos:697.5 Chaos:792.5 Chaos:900.5 Chaos:1024 Chaos:1164.5 Chaos:1325.5 Chaos:1508.5 Chaos:1719 Chaos:1960.5 Chaos:2237 Chaos:2555.5 Chaos:2921.5 Chaos:3343 Chaos:3829
+S	SkillGemChargedSlash	attack	Area,Attack,Lightning,Melee,Projectile,Strike	One Hand Sword,Two Hand Sword	0	0	Lightning:75	0.65 0.71 0.79 0.86 0.93 1 1.06 1.13 1.19 1.24 1.31 1.37 1.44 1.51 1.59 1.67 1.75 1.84 1.93 2.03 2.13 2.24 2.35 2.46 2.59 2.72 2.85 3 3.15 3.3 3.47 3.64 3.82 4.01 4.21 4.43 4.65 4.88 5.12 5.38
+S	SkillGemChargedStaff	attack	Area,Attack,Lightning	Quarterstaff	0	0	Lightning:80	0.25 0.27 0.3 0.33 0.35 0.38 0.4 0.42 0.44 0.46 0.48 0.5 0.52 0.54 0.56 0.58 0.6 0.62 0.64 0.66 0.68 0.7 0.73 0.75 0.78 0.8 0.83 0.86 0.88 0.91 0.94 0.98 1.01 1.04 1.08 1.11 1.15 1.19 1.23 1.27
+S	SkillGemClusterGrenade	attack	Area,Attack,Fire,Projectile	Crossbow	1	0	Fire:20	1.2 1.32 1.46 1.6 1.74 1.89 2.04 2.18 2.32 2.46 2.62 2.8 2.99 3.19 3.42 3.67 3.93 4.23 4.55 4.9 5.28 5.69 6.13 6.6 7.11 7.66 8.25 8.89 9.58 10.32 11.11 11.97 12.9 13.89 14.97 16.12 17.37 18.71 20.16 21.72
+S	SkillGemClusterTrap	attack	Area,Attack,Physical,Projectile,Triggered		0	0		0.5 0.55 0.61 0.66 0.72 0.77 0.83 0.88 0.93 0.99 1.05 1.11 1.17 1.25 1.32 1.41 1.5 1.59 1.7 1.81 1.93 2.06 2.2 2.34 2.5 2.67 2.84 3.03 3.24 3.45 3.68 3.93 4.19 4.47 4.76 5.08 5.42 5.78 6.17 6.58
+S	SkillGemCobraLash	attack	Attack,Chaos,Projectile	Dagger	0	0		0.65 0.71 0.79 0.86 0.93 1 1.06 1.13 1.19 1.24 1.31 1.37 1.44 1.51 1.59 1.67 1.75 1.84 1.93 2.03 2.13 2.24 2.35 2.46 2.59 2.72 2.85 3 3.15 3.3 3.47 3.64 3.82 4.01 4.21 4.43 4.65 4.88 5.12 5.38
+S	SkillGemCoilingBolts	spell	Chaos,Physical,Projectile,Spell		0	9		Physical:11.5 Physical:16 Physical:21.5 Physical:27.5 Physical:35 Physical:43.5 Physical:52.5 Physical:62.5 Physical:74 Physical:87 Physical:101.5 Physical:117.5 Physical:136 Physical:156.5 Physical:180 Physical:206 Physical:235.5 Physical:268.5 Physical:306 Physical:348.5 Physical:396.5 Physical:450 Physical:511.5 Physical:581 Physical:660 Physical:749 Physical:851 Physical:966.5 Physical:1098.5 Physical:1248.5 Physical:1420 Physical:1616 Physical:1840 Physical:2096.5 Physical:2391 Physical:2728.5 Physical:3116.5 Physical:3562.5 Physical:4076.5 Physical:4669
+S	SkillGemColdSnap	spell	Area,Cold,Fire,Lightning,Spell		0	13		Cold:17.5 Cold:23.5 Cold:32 Cold:41.5 Cold:52.5 Cold:65.5 Cold:80 Cold:96 Cold:114.5 Cold:135 Cold:159 Cold:186 Cold:216.5 Cold:251.5 Cold:291.5 Cold:336.5 Cold:388 Cold:447 Cold:514 Cold:591 Cold:679 Cold:780 Cold:896 Cold:1029 Cold:1181.5 Cold:1358 Cold:1561 Cold:1795.5 Cold:2066.5 Cold:2380 Cold:2743.5 Cold:3165 Cold:3654 Cold:4224 Cold:4887.5 Cold:5661.5 Cold:6566.5 Cold:7624.5 Cold:8864 Cold:10319
+S	SkillGemComet	spell	Area,Cold,Spell		0	13		Cold:29 Cold:39 Cold:53.5 Cold:69.5 Cold:88 Cold:109 Cold:133 Cold:160 Cold:191 Cold:225.5 Cold:265 Cold:310 Cold:361 Cold:419 Cold:485 Cold:560 Cold:646 Cold:744 Cold:856 Cold:984 Cold:1131 Cold:1299 Cold:1491.5 Cold:1713.5 Cold:1968 Cold:2261.5 Cold:2599.5 Cold:2990 Cold:3441 Cold:3963 Cold:4567.5 Cold:5270 Cold:6085 Cold:7033.5 Cold:8138.5 Cold:9427.5 Cold:10934 Cold:12696 Cold:14760.5 Cold:17182.5
+S	SkillGemConcussiveTrap	attack	Area,Attack,Projectile,Triggered		0	0		0.7 0.77 0.85 0.93 1 1.08 1.16 1.24 1.31 1.38 1.46 1.55 1.64 1.74 1.85 1.97 2.09 2.23 2.38 2.54 2.7 2.88 3.08 3.28 3.5 3.73 3.98 4.25 4.53 4.83 5.15 5.5 5.86 6.25 6.67 7.12 7.59 8.09 8.63 9.21
+S	SkillGemCorpseCloud	spell	Area,Chaos,Fire,Spell		0	8		Fire:11.5 Fire:16 Fire:22.5 Fire:30 Fire:38.5 Fire:49 Fire:61 Fire:75.5 Fire:91.5 Fire:111 Fire:134 Fire:156.5 Fire:182.5 Fire:212 Fire:245.5 Fire:283.5 Fire:327 Fire:376.5 Fire:433.5 Fire:498 Fire:572.5 Fire:657.5 Fire:755 Fire:867 Fire:996 Fire:1144.5 Fire:1315.5 Fire:1513 Fire:1741.5 Fire:2005.5 Fire:2311.5 Fire:2666.5 Fire:3079.5 Fire:3559.5 Fire:4119 Fire:4771 Fire:5533.5 Fire:6425 Fire:7470 Fire:8696
+S	SkillGemCorpsewadeCorpseCloud	spell	Area,Chaos,Fire,Spell,Triggered		0	0		Fire:11.5 Fire:16 Fire:22.5 Fire:30 Fire:38.5 Fire:49 Fire:61 Fire:75.5 Fire:91.5 Fire:111 Fire:134 Fire:156.5 Fire:182.5 Fire:212 Fire:245.5 Fire:283.5 Fire:327 Fire:376.5 Fire:433.5 Fire:498 Fire:572.5 Fire:657.5 Fire:755 Fire:867 Fire:996 Fire:1144.5 Fire:1315.5 Fire:1513 Fire:1741.5 Fire:2005.5 Fire:2311.5 Fire:2666.5 Fire:3079.5 Fire:3559.5 Fire:4119 Fire:4771 Fire:5533.5 Fire:6425 Fire:7470 Fire:8696
+S	SkillGemCracklingPalm	attack	Area,Attack,Lightning	None	0	15		0.25 0.27 0.3 0.33 0.36 0.38 0.41 0.43 0.45 0.47 0.49 0.52 0.54 0.56 0.59 0.61 0.64 0.67 0.7 0.73 0.76 0.79 0.82 0.86 0.89 0.93 0.97 1.01 1.05 1.09 1.14 1.19 1.24 1.29 1.34 1.4 1.46 1.52 1.59 1.65
+S	SkillGemCrossbowRequiem	attack	Area,Attack,Cold,Projectile	Crossbow	0	0	Cold:60	3 3.3 3.63 3.96 4.27 4.59 4.92 5.21 5.47 5.74 6.03 6.33 6.65 6.98 7.33 7.7 8.08 8.49 8.91 9.36 9.82 10.32 10.83 11.37 11.94 12.54 13.17 13.82 14.52 15.24 16 16.8 17.64 18.53 19.45 20.42 21.45 22.52 23.64 24.83
+S	SkillGemCrushingEarth	spell	Area,Physical,Projectile,Spell		0	15		Physical:10 Physical:15 Physical:21.5 Physical:29 Physical:37.5 Physical:47.5 Physical:58.5 Physical:71 Physical:86 Physical:102.5 Physical:121.5 Physical:143.5 Physical:169 Physical:197.5 Physical:231 Physical:269 Physical:312.5 Physical:363.5 Physical:421.5 Physical:488.5 Physical:566 Physical:655.5 Physical:759.5 Physical:880 Physical:1020 Physical:1182.5 Physical:1372.5 Physical:1593.5 Physical:1851.5 Physical:2153.5 Physical:2507.5 Physical:2922.5 Physical:3410 Physical:3983.5 Physical:4659 Physical:5456.5 Physical:6400 Physical:7516.5 Physical:8840.5 Physical:10413.5
+S	SkillGemCullTheWeak	attack	Area,Attack,Melee,Strike	Spear	0	0		0.9 0.99 1.09 1.19 1.28 1.38 1.47 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.2 2.31 2.42 2.55 2.67 2.81 2.95 3.09 3.25 3.41 3.58 3.76 3.95 4.15 4.35 4.57 4.8 5.04 5.29 5.56 5.84 6.13 6.43 6.76 7.09 7.45
+S	SkillGemCyclone	attack	Area,Attack,Melee,Strike	One Hand Sword,Two Hand Sword	0	0		0.23 0.25 0.28 0.3 0.33 0.35 0.38 0.4 0.42 0.44 0.46 0.49 0.51 0.54 0.56 0.59 0.62 0.65 0.68 0.72 0.75 0.79 0.83 0.87 0.92 0.96 1.01 1.06 1.11 1.17 1.23 1.29 1.35 1.42 1.49 1.57 1.64 1.73 1.81 1.9
+S	SkillGemDarkEffigy	spell	Area,Chaos,Projectile,Spell		0	7		Chaos:3 Chaos:4.5 Chaos:6 Chaos:8 Chaos:10 Chaos:12.5 Chaos:14.5 Chaos:17.5 Chaos:21 Chaos:24.5 Chaos:28.5 Chaos:33 Chaos:38.5 Chaos:44.5 Chaos:51 Chaos:58.5 Chaos:67 Chaos:76 Chaos:87 Chaos:98.5 Chaos:112.5 Chaos:127.5 Chaos:144.5 Chaos:164.5 Chaos:187 Chaos:212.5 Chaos:241 Chaos:274 Chaos:311.5 Chaos:354 Chaos:402.5 Chaos:458 Chaos:521.5 Chaos:594 Chaos:677.5 Chaos:773 Chaos:883 Chaos:1009.5 Chaos:1155.5 Chaos:1323
+S	SkillGemDetonateDead	spell	Area,Fire,Physical,Spell		0	8		Fire:23.5 Fire:26.5 Fire:30.5 Fire:35 Fire:40 Fire:45.5 Fire:51.5 Fire:57.5 Fire:64 Fire:71.5 Fire:79.5 Fire:88 Fire:97 Fire:106.5 Fire:117.5 Fire:128.5 Fire:140 Fire:153.5 Fire:167 Fire:181.5 Fire:197.5 Fire:214.5 Fire:232.5 Fire:252.5 Fire:273 Fire:295 Fire:319 Fire:345 Fire:372.5 Fire:402 Fire:433.5 Fire:467.5 Fire:504 Fire:543.5 Fire:585 Fire:630 Fire:678.5 Fire:731 Fire:786.5 Fire:847
+S	SkillGemDetonatingArrow	attack	Area,Attack,Bow,Fire,Projectile	Bow	0	0		0.53 0.58 0.64 0.7 0.76 0.82 0.88 0.94 0.99 1.05 1.11 1.17 1.24 1.32 1.4 1.49 1.59 1.69 1.8 1.92 2.05 2.18 2.33 2.48 2.65 2.83 3.02 3.22 3.43 3.66 3.9 4.16 4.44 4.74 5.05 5.39 5.75 6.13 6.54 6.97
+S	SkillGemDisengage	attack	Area,Attack,Melee,Spear,Strike	Spear	1	0		0.85 0.93 1.03 1.12 1.22 1.31 1.41 1.5 1.59 1.68 1.78 1.88 2 2.12 2.25 2.39 2.54 2.71 2.89 3.08 3.28 3.5 3.74 3.98 4.25 4.53 4.84 5.16 5.5 5.87 6.26 6.68 7.12 7.59 8.1 8.64 9.22 9.83 10.48 11.18
+S	SkillGemDuplicity	attack	Area,Attack,Melee	Buckler,Dagger,Targe	0	0		0.65 0.72 0.79 0.87 0.94 1.02 1.1 1.18 1.25 1.33 1.42 1.52 1.62 1.73 1.85 1.99 2.13 2.29 2.46 2.65 2.86 3.08 3.32 3.57 3.85 4.15 4.47 4.81 5.19 5.59 6.02 6.48 6.99 7.53 8.11 8.73 9.41 10.14 10.92 11.76
+S	SkillGemEarthquake	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		0.4 0.44 0.48 0.53 0.57 0.61 0.66 0.69 0.73 0.77 0.8 0.84 0.89 0.93 0.98 1.03 1.08 1.13 1.19 1.25 1.31 1.38 1.44 1.52 1.59 1.67 1.76 1.84 1.94 2.03 2.13 2.24 2.35 2.47 2.59 2.72 2.86 3 3.15 3.31
+S	SkillGemEarthrend	attack	Area,Attack,Melee	One Hand Sword,Two Hand Sword	0	0		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemEarthshatter	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		0.45 0.49 0.54 0.59 0.64 0.69 0.74 0.78 0.82 0.86 0.9 0.95 1 1.05 1.1 1.15 1.21 1.27 1.34 1.4 1.47 1.55 1.62 1.71 1.79 1.88 1.97 2.07 2.18 2.29 2.4 2.52 2.65 2.78 2.92 3.06 3.22 3.38 3.55 3.72
+S	SkillGemElectrocutingArrow	attack	Area,Attack,Bow,Lightning,Projectile	Bow	0	0	Lightning:80	0.8 0.88 0.97 1.06 1.14 1.22 1.31 1.39 1.46 1.53 1.61 1.69 1.77 1.86 1.96 2.05 2.16 2.26 2.38 2.5 2.62 2.75 2.89 3.03 3.18 3.34 3.51 3.69 3.87 4.06 4.27 4.48 4.7 4.94 5.19 5.45 5.72 6 6.31 6.62
+S	SkillGemElectrocutionTrap	attack	Area,Attack,Lightning,Triggered		0	0	Lightning:100	0.65 0.71 0.79 0.86 0.93 1 1.08 1.15 1.21 1.28 1.36 1.44 1.53 1.62 1.72 1.83 1.95 2.07 2.21 2.35 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.94 4.21 4.49 4.79 5.1 5.44 5.81 6.19 6.61 7.05 7.52 8.02 8.55
+S	SkillGemElementalSundering	attack	Area,Attack,Cold,Fire,Lightning,Melee,Spear	Spear	0	0	Cold:100	3.5 3.86 4.26 4.67 5.08 5.5 5.94 6.36 6.76 7.19 7.65 8.16 8.72 9.32 9.97 10.69 11.47 12.33 13.26 14.29 15.39 16.58 17.87 19.25 20.73 22.34 24.06 25.92 27.93 30.09 32.41 34.92 37.62 40.52 43.66 47.03 50.66 54.58 58.8 63.34
+S	SkillGemEmberFusillade	spell	Area,Fire,Projectile,Spell		0	7		Fire:8.5 Fire:11 Fire:15 Fire:19.5 Fire:24.5 Fire:30 Fire:36.5 Fire:43.5 Fire:51.5 Fire:61 Fire:71 Fire:82.5 Fire:95 Fire:110 Fire:126 Fire:144 Fire:165 Fire:188 Fire:214 Fire:244 Fire:277.5 Fire:315 Fire:358.5 Fire:406.5 Fire:462 Fire:524.5 Fire:596 Fire:676.5 Fire:769 Fire:874 Fire:994 Fire:1131 Fire:1288 Fire:1467.5 Fire:1673.5 Fire:1910 Fire:2181.5 Fire:2494 Fire:2853.5 Fire:3268.5
+S	SkillGemEngage	attack	Area,Attack,Melee,Strike	One Hand Sword,Two Hand Sword	0	0		0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemEntangle	spell	Area,Physical,Spell		0	10		Physical:5 Physical:6.5 Physical:8.5 Physical:11 Physical:14 Physical:17.5 Physical:21 Physical:25 Physical:30 Physical:35 Physical:40.5 Physical:47.5 Physical:54.5 Physical:62.5 Physical:72 Physical:82.5 Physical:94 Physical:107.5 Physical:122.5 Physical:139 Physical:158.5 Physical:180 Physical:205 Physical:232.5 Physical:264 Physical:300 Physical:340 Physical:386.5 Physical:439 Physical:499.5 Physical:568 Physical:646.5 Physical:736 Physical:838.5 Physical:956.5 Physical:1091.5 Physical:1246.5 Physical:1425 Physical:1631 Physical:1867.5
+S	SkillGemEscapeShot	attack	Area,Attack,Bow,Cold	Bow	0	0	Cold:80	0.65 0.72 0.79 0.87 0.94 1.02 1.1 1.18 1.25 1.33 1.42 1.52 1.62 1.73 1.85 1.99 2.13 2.29 2.46 2.65 2.86 3.08 3.32 3.57 3.85 4.15 4.47 4.81 5.19 5.59 6.02 6.48 6.99 7.53 8.11 8.73 9.41 10.14 10.92 11.76
+S	SkillGemEssenceDrain	spell	Chaos,Projectile,Spell		0	7		Chaos:7 Chaos:9 Chaos:12 Chaos:15.5 Chaos:20 Chaos:24.5 Chaos:29.5 Chaos:35.5 Chaos:42 Chaos:49 Chaos:57.5 Chaos:67 Chaos:77 Chaos:88.5 Chaos:102 Chaos:117 Chaos:133 Chaos:152.5 Chaos:173.5 Chaos:197.5 Chaos:224.5 Chaos:255.5 Chaos:290 Chaos:329 Chaos:374 Chaos:424.5 Chaos:482.5 Chaos:547.5 Chaos:622.5 Chaos:707.5 Chaos:804.5 Chaos:915.5 Chaos:1042.5 Chaos:1188.5 Chaos:1354.5 Chaos:1546 Chaos:1766 Chaos:2018.5 Chaos:2310 Chaos:2646
+S	SkillGemEtherealKnives	attack	Attack,Chaos,Physical,Projectile	Dagger	0	0		0.3 0.33 0.36 0.39 0.42 0.45 0.48 0.51 0.53 0.55 0.57 0.6 0.62 0.64 0.67 0.69 0.72 0.74 0.77 0.79 0.82 0.84 0.87 0.9 0.93 0.96 0.99 1.03 1.06 1.1 1.13 1.17 1.21 1.25 1.29 1.33 1.38 1.42 1.47 1.52
+S	SkillGemEviscerate	attack	Area,Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.65 0.72 0.79 0.87 0.94 1.02 1.1 1.18 1.25 1.33 1.42 1.52 1.62 1.73 1.85 1.99 2.13 2.29 2.46 2.65 2.86 3.08 3.32 3.57 3.85 4.15 4.47 4.81 5.19 5.59 6.02 6.48 6.99 7.53 8.11 8.73 9.41 10.14 10.92 11.76
+S	SkillGemExplosiveGrenade	attack	Area,Attack,Fire,Projectile	Crossbow	1	0	Fire:80	2.15 2.37 2.62 2.87 3.12 3.38 3.65 3.91 4.15 4.41 4.7 5.01 5.35 5.72 6.13 6.57 7.05 7.57 8.15 8.78 9.46 10.19 10.97 11.82 12.74 13.72 14.78 15.92 17.16 18.48 19.91 21.45 23.11 24.89 26.82 28.89 31.12 33.53 36.12 38.91
+S	SkillGemExplosiveShot	attack	Area,Attack,Fire,Projectile	Crossbow	0	0	Fire:30	1.3 1.43 1.57 1.71 1.85 1.99 2.13 2.26 2.37 2.49 2.61 2.74 2.88 3.03 3.18 3.34 3.5 3.68 3.86 4.05 4.26 4.47 4.69 4.93 5.17 5.43 5.71 5.99 6.29 6.6 6.93 7.28 7.65 8.03 8.43 8.85 9.29 9.76 10.25 10.76
+S	SkillGemExplosiveSpear	attack	Area,Attack,Fire,Projectile,Spear	Spear	0	0	Fire:60	0.5 0.55 0.6 0.66 0.71 0.77 0.82 0.87 0.91 0.96 1.01 1.06 1.11 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14
+S	SkillGemExsanguinate	spell	Physical,Spell		0	15		Physical:8.5 Physical:11 Physical:15 Physical:20 Physical:25 Physical:31 Physical:37.5 Physical:45 Physical:54 Physical:64 Physical:75 Physical:87.5 Physical:102.5 Physical:118.5 Physical:137.5 Physical:159 Physical:183 Physical:211 Physical:242.5 Physical:279 Physical:320.5 Physical:368 Physical:422.5 Physical:485.5 Physical:557.5 Physical:641 Physical:736.5 Physical:847.5 Physical:975 Physical:1123 Physical:1294.5 Physical:1493.5 Physical:1724.5 Physical:1993.5 Physical:2306.5 Physical:2672 Physical:3098.5 Physical:3598 Physical:4183.5 Physical:4870
+S	SkillGemEyeOfWinter	spell	Cold,Projectile,Spell		0	12		Cold:1 Cold:1.5 Cold:1.5 Cold:2.5 Cold:2.5 Cold:3.5 Cold:4 Cold:5 Cold:6 Cold:7 Cold:8.5 Cold:9.5 Cold:11 Cold:12.5 Cold:14 Cold:16 Cold:18.5 Cold:21 Cold:24 Cold:27 Cold:30 Cold:34 Cold:39 Cold:44 Cold:49 Cold:56 Cold:62.5 Cold:71 Cold:80 Cold:90 Cold:101.5 Cold:115 Cold:130 Cold:146.5 Cold:166 Cold:187.5 Cold:212.5 Cold:241 Cold:273 Cold:310
+S	SkillGemFallingThunder	attack	Area,Attack,Lightning,Melee,Projectile,Slam	Quarterstaff	0	0	Lightning:60	1.4 1.54 1.69 1.85 1.99 2.14 2.29 2.43 2.55 2.68 2.81 2.96 3.1 3.26 3.42 3.59 3.77 3.96 4.16 4.37 4.58 4.81 5.05 5.31 5.57 5.85 6.14 6.45 6.77 7.11 7.47 7.84 8.23 8.65 9.08 9.53 10.01 10.51 11.03 11.59
+S	SkillGemFangsOfAgnar	attack	Area,Attack,Cold,Melee,Slam	Two Hand Sword	0	0	Cold:70	1.5 1.65 1.83 2 2.18 2.36 2.55 2.73 2.9 3.08 3.28 3.5 3.74 3.99 4.27 4.58 4.92 5.28 5.68 6.12 6.6 7.11 7.66 8.25 8.89 9.57 10.31 11.11 11.97 12.89 13.89 14.96 16.12 17.37 18.71 20.16 21.71 23.39 25.2 27.15
+S	SkillGemFangsOfFrost	attack	Area,Attack,Cold,Melee,Spear,Strike	Spear	0	0	Cold:80	0.95 1.05 1.15 1.25 1.35 1.45 1.56 1.65 1.73 1.82 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97 4.17 4.38 4.6 4.83 5.07 5.32 5.59 5.87 6.16 6.47 6.79 7.13 7.49 7.86
+S	SkillGemFireTrap	attack	Area,Attack,Fire,Triggered		0	0	Fire:100	1.1 1.21 1.34 1.47 1.6 1.73 1.87 2 2.12 2.26 2.41 2.57 2.74 2.93 3.13 3.36 3.61 3.87 4.17 4.49 4.84 5.21 5.62 6.05 6.52 7.02 7.56 8.15 8.78 9.46 10.19 10.97 11.82 12.74 13.72 14.78 15.92 17.15 18.48 19.91
+S	SkillGemFireball	spell	Area,Fire,Projectile,Spell		0	7		Fire:11 Fire:15 Fire:20 Fire:26.5 Fire:33.5 Fire:41 Fire:50 Fire:59.5 Fire:70.5 Fire:82.5 Fire:96.5 Fire:112.5 Fire:130 Fire:149 Fire:171.5 Fire:196.5 Fire:224.5 Fire:256 Fire:291.5 Fire:332.5 Fire:377.5 Fire:429 Fire:487.5 Fire:554 Fire:629 Fire:714 Fire:811.5 Fire:921.5 Fire:1047.5 Fire:1190 Fire:1354 Fire:1540.5 Fire:1754 Fire:1999 Fire:2279 Fire:2601 Fire:2971 Fire:3396.5 Fire:3886.5 Fire:4451.5
+S	SkillGemFirebolt	spell	Area,Fire,Projectile,Spell		0	8		Fire:8.5 Fire:12.5 Fire:18.5 Fire:24.5 Fire:31.5 Fire:40 Fire:49.5 Fire:60.5 Fire:73 Fire:88.5 Fire:105.5 Fire:122.5 Fire:141.5 Fire:163 Fire:187 Fire:214 Fire:245 Fire:279.5 Fire:318.5 Fire:362.5 Fire:412.5 Fire:468.5 Fire:532.5 Fire:604 Fire:686 Fire:779 Fire:885 Fire:1005 Fire:1142.5 Fire:1298.5 Fire:1476.5 Fire:1680.5 Fire:1913.5 Fire:2180.5 Fire:2486.5 Fire:2837.5 Fire:3241 Fire:3705 Fire:4240 Fire:4856
+S	SkillGemFirestorm	spell	Area,Fire,Spell		0	7		Fire:5 Fire:7 Fire:10 Fire:12.5 Fire:16 Fire:19.5 Fire:23.5 Fire:28.5 Fire:34 Fire:40 Fire:46.5 Fire:54 Fire:63 Fire:72.5 Fire:84 Fire:96.5 Fire:111 Fire:127 Fire:145.5 Fire:166.5 Fire:190 Fire:217.5 Fire:248.5 Fire:283.5 Fire:324 Fire:370 Fire:422.5 Fire:483.5 Fire:552.5 Fire:632.5 Fire:724 Fire:829.5 Fire:951 Fire:1091.5 Fire:1253.5 Fire:1441.5 Fire:1659 Fire:1911.5 Fire:2205 Fire:2546
+S	SkillGemFlameEffigy	spell	Area,Fire,Projectile,Spell		0	7		Fire:4.5 Fire:6 Fire:8.5 Fire:11 Fire:13.5 Fire:17 Fire:20 Fire:24.5 Fire:29 Fire:34 Fire:40 Fire:47 Fire:54 Fire:62.5 Fire:72 Fire:83 Fire:95.5 Fire:109 Fire:124.5 Fire:143 Fire:163 Fire:187 Fire:213 Fire:243 Fire:278 Fire:317.5 Fire:363 Fire:414.5 Fire:474 Fire:542.5 Fire:621.5 Fire:711.5 Fire:816 Fire:937 Fire:1076 Fire:1237 Fire:1424 Fire:1640.5 Fire:1892.5 Fire:2184.5
+S	SkillGemFlameWall	spell	Area,Fire,Spell		0	5		Fire:6.5 Fire:9 Fire:12.5 Fire:16 Fire:20 Fire:25 Fire:30.5 Fire:36.5 Fire:43.5 Fire:51.5 Fire:61 Fire:71 Fire:82.5 Fire:96 Fire:111.5 Fire:128.5 Fire:148.5 Fire:171 Fire:196.5 Fire:226 Fire:259.5 Fire:298 Fire:342.5 Fire:393 Fire:451.5 Fire:519 Fire:596.5 Fire:686 Fire:789.5 Fire:909 Fire:1048 Fire:1209 Fire:1396 Fire:1613.5 Fire:1867.5 Fire:2163 Fire:2508.5 Fire:2912.5 Fire:3386.5 Fire:3942
+S	SkillGemFlameblast	spell	Area,Fire,Spell		0	8		Fire:9 Fire:12 Fire:16.5 Fire:21.5 Fire:27.5 Fire:34 Fire:41.5 Fire:50 Fire:59 Fire:70 Fire:82.5 Fire:96 Fire:112 Fire:130 Fire:150.5 Fire:174 Fire:200.5 Fire:231 Fire:266 Fire:305.5 Fire:351 Fire:403.5 Fire:463 Fire:531.5 Fire:611 Fire:702 Fire:806.5 Fire:928 Fire:1068 Fire:1230 Fire:1417.5 Fire:1636 Fire:1889 Fire:2183.5 Fire:2526 Fire:2926.5 Fire:3394 Fire:3941 Fire:4581.5 Fire:5333.5
+S	SkillGemFlashGrenade	attack	Area,Attack,Projectile	Crossbow	1	0		1 1.1 1.22 1.33 1.45 1.57 1.7 1.82 1.93 2.05 2.19 2.33 2.49 2.66 2.85 3.05 3.28 3.52 3.79 4.08 4.4 4.74 5.1 5.5 5.92 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.47 13.44 14.48 15.59 16.8 18.1
+S	SkillGemFlickerStrike	attack	Area,Attack,Melee,Strike	Quarterstaff	0	0		0.8 0.88 0.97 1.07 1.16 1.26 1.36 1.45 1.54 1.64 1.75 1.87 1.99 2.13 2.28 2.44 2.62 2.82 3.03 3.27 3.52 3.79 4.08 4.4 4.74 5.11 5.5 5.93 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.48 13.44 14.48
+S	SkillGemForgeHammer	attack	Area,Attack,Fire,Melee,Slam	One Hand Mace,Two Hand Mace	1	0	Fire:30	1.85 2.04 2.24 2.44 2.64 2.83 3.03 3.21 3.37 3.54 3.72 3.91 4.1 4.31 4.52 4.75 4.98 5.23 5.5 5.77 6.06 6.36 6.68 7.01 7.36 7.73 8.12 8.52 8.95 9.4 9.87 10.36 10.88 11.42 12 12.6 13.22 13.89 14.58 15.31
+S	SkillGemFortifyingCry	attack	Area,Attack,Melee,Physical,Triggered	Targe	0	5		0.5 0.55 0.61 0.67 0.73 0.79 0.85 0.91 0.97 1.03 1.09 1.17 1.25 1.33 1.42 1.53 1.64 1.76 1.89 2.04 2.2 2.37 2.55 2.75 2.96 3.19 3.44 3.7 3.99 4.3 4.63 4.99 5.37 5.79 6.24 6.72 7.24 7.8 8.4 9.05
+S	SkillGemFragmentationRounds	attack	Area,Attack,Projectile	Crossbow	0	0		0.2 0.22 0.24 0.26 0.29 0.31 0.33 0.35 0.37 0.4 0.42 0.44 0.47 0.5 0.53 0.56 0.6 0.64 0.68 0.72 0.77 0.82 0.88 0.94 1 1.07 1.14 1.21 1.29 1.38 1.47 1.57 1.68 1.79 1.91 2.03 2.17 2.31 2.47 2.63
+S	SkillGemFreezingSalvo	attack	Area,Attack,Bow,Cold,Projectile	Bow	0	0	Cold:80	0.48 0.53 0.58 0.63 0.68 0.73 0.79 0.83 0.88 0.92 0.97 1.01 1.06 1.12 1.17 1.23 1.29 1.36 1.43 1.5 1.57 1.65 1.73 1.82 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97
+S	SkillGemFreezingShards	spell	Cold,Projectile,Spell		0	11		Cold:2.5 Cold:3.5 Cold:4.5 Cold:6 Cold:7.5 Cold:9 Cold:11.5 Cold:14 Cold:17 Cold:20 Cold:24 Cold:28 Cold:32.5 Cold:37 Cold:42.5 Cold:48 Cold:55 Cold:62 Cold:70 Cold:80 Cold:90 Cold:101.5 Cold:115 Cold:129.5 Cold:146 Cold:165 Cold:186 Cold:210 Cold:236.5 Cold:266.5 Cold:301 Cold:340 Cold:384 Cold:434 Cold:491 Cold:555 Cold:629 Cold:712.5 Cold:808 Cold:917
+S	SkillGemFreezingTrap	attack	Area,Attack,Cold,Triggered		0	0	Cold:100	0.5 0.55 0.61 0.66 0.72 0.77 0.83 0.88 0.93 0.99 1.05 1.11 1.17 1.25 1.32 1.41 1.5 1.59 1.7 1.81 1.93 2.06 2.2 2.34 2.5 2.67 2.84 3.03 3.24 3.45 3.68 3.93 4.19 4.47 4.76 5.08 5.42 5.78 6.17 6.58
+S	SkillGemFrostBomb	spell	Area,Cold,Spell		1	13		Cold:9 Cold:12.5 Cold:17.5 Cold:22.5 Cold:28.5 Cold:35 Cold:42.5 Cold:51 Cold:60.5 Cold:71.5 Cold:83.5 Cold:97.5 Cold:112.5 Cold:130 Cold:150 Cold:173 Cold:198.5 Cold:227.5 Cold:260.5 Cold:298 Cold:341 Cold:389 Cold:445 Cold:507.5 Cold:580 Cold:662.5 Cold:757.5 Cold:865 Cold:990 Cold:1132.5 Cold:1296.5 Cold:1485.5 Cold:1703.5 Cold:1955 Cold:2245.5 Cold:2581.5 Cold:2971.5 Cold:3423.5 Cold:3949 Cold:4560
+S	SkillGemFrostDarts	spell	Area,Cold,Projectile,Spell		0	13		Cold:2.5 Cold:2.5 Cold:4 Cold:5 Cold:6.5 Cold:7.5 Cold:9 Cold:11 Cold:13 Cold:15 Cold:17.5 Cold:20 Cold:23.5 Cold:26.5 Cold:30 Cold:34.5 Cold:39 Cold:44 Cold:50 Cold:56.5 Cold:63.5 Cold:71.5 Cold:80 Cold:90 Cold:101.5 Cold:114 Cold:128 Cold:144 Cold:161.5 Cold:181.5 Cold:203.5 Cold:229 Cold:257.5 Cold:289 Cold:325 Cold:366 Cold:412.5 Cold:464.5 Cold:523.5 Cold:591
+S	SkillGemFrostWall	spell	Area,Cold,Spell		1	11		Cold:9 Cold:12 Cold:16 Cold:21 Cold:26 Cold:32 Cold:38.5 Cold:46 Cold:54 Cold:63 Cold:73.5 Cold:84 Cold:96.5 Cold:110.5 Cold:126 Cold:143.5 Cold:162.5 Cold:183.5 Cold:207.5 Cold:233.5 Cold:263.5 Cold:296.5 Cold:333.5 Cold:374.5 Cold:421 Cold:472.5 Cold:531 Cold:596 Cold:669 Cold:751.5 Cold:844 Cold:948.5 Cold:1066 Cold:1198.5 Cold:1348.5 Cold:1517.5 Cold:1709 Cold:1925.5 Cold:2171 Cold:2449.5
+S	SkillGemFrostbolt	spell	Area,Cold,Projectile,Spell		0	12		Cold:6.5 Cold:8.5 Cold:11.5 Cold:15 Cold:19 Cold:23.5 Cold:28.5 Cold:34 Cold:40 Cold:47 Cold:55 Cold:63.5 Cold:72.5 Cold:83.5 Cold:95 Cold:108.5 Cold:123.5 Cold:140 Cold:158.5 Cold:180 Cold:203 Cold:229.5 Cold:259 Cold:292.5 Cold:330 Cold:372 Cold:419.5 Cold:473.5 Cold:533.5 Cold:602.5 Cold:680 Cold:767.5 Cold:866.5 Cold:980 Cold:1107.5 Cold:1253.5 Cold:1419 Cold:1608 Cold:1823.5 Cold:2069
+S	SkillGemFrozenLocus	attack	Area,Attack,Cold,Melee	Quarterstaff	0	0	Cold:100	1.5 1.65 1.83 2 2.18 2.36 2.55 2.73 2.9 3.08 3.28 3.5 3.74 3.99 4.27 4.58 4.92 5.28 5.68 6.12 6.6 7.11 7.66 8.25 8.89 9.57 10.31 11.11 11.97 12.89 13.89 14.96 16.12 17.37 18.71 20.16 21.71 23.39 25.2 27.15
+S	SkillGemFungalTerrain	spell	Area,Physical,Spell		0	12		Physical:6 Physical:8.5 Physical:12.5 Physical:16.5 Physical:21.5 Physical:27.5 Physical:33.5 Physical:41 Physical:49.5 Physical:59 Physical:70 Physical:83 Physical:97.5 Physical:114 Physical:133.5 Physical:155 Physical:180 Physical:209.5 Physical:243 Physical:281.5 Physical:326.5 Physical:378.5 Physical:438.5 Physical:507.5 Physical:588.5 Physical:682.5 Physical:791.5 Physical:919 Physical:1068.5 Physical:1242.5 Physical:1446.5 Physical:1686 Physical:1967.5 Physical:2298 Physical:2688 Physical:3148.5 Physical:3692.5 Physical:4336.5 Physical:5100 Physical:6007.5
+S	SkillGemFuriousSlam	attack	Area,Attack,Melee,Slam	Talisman	0	0		0.7 0.77 0.85 0.93 1 1.08 1.16 1.24 1.31 1.38 1.46 1.55 1.64 1.74 1.85 1.97 2.09 2.23 2.38 2.54 2.7 2.88 3.08 3.28 3.5 3.73 3.98 4.25 4.53 4.83 5.15 5.5 5.86 6.25 6.67 7.12 7.59 8.09 8.63 9.21
+S	SkillGemGalvanicField	spell	Area,Lightning,Spell		0	9		Lightning:2 Lightning:2.5 Lightning:3.5 Lightning:4.5 Lightning:6 Lightning:7.5 Lightning:9 Lightning:11 Lightning:13.5 Lightning:16.5 Lightning:19.5 Lightning:23 Lightning:27 Lightning:31 Lightning:36 Lightning:41.5 Lightning:48 Lightning:55.5 Lightning:63.5 Lightning:73 Lightning:83.5 Lightning:96.5 Lightning:110.5 Lightning:127.5 Lightning:146.5 Lightning:168 Lightning:193 Lightning:222 Lightning:255.5 Lightning:294 Lightning:339 Lightning:391 Lightning:451.5 Lightning:522 Lightning:604 Lightning:700 Lightning:811.5 Lightning:942 Lightning:1096 Lightning:1275.5
+S	SkillGemGalvanicShards	attack	Attack,Lightning,Projectile	Crossbow	0	0	Lightning:60	0.15 0.16 0.18 0.2 0.21 0.23 0.25 0.27 0.28 0.3 0.31 0.33 0.35 0.37 0.4 0.42 0.45 0.48 0.51 0.54 0.58 0.62 0.66 0.7 0.75 0.8 0.85 0.91 0.97 1.04 1.1 1.18 1.26 1.34 1.43 1.52 1.63 1.73 1.85 1.97
+S	SkillGemGasArrow	attack	Area,Attack,Bow,Chaos,Fire,Projectile	Bow	0	0		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemGasGrenade	attack	Area,Attack,Chaos,Fire,Projectile	Crossbow	1	0		0.4 0.44 0.49 0.53 0.58 0.63 0.68 0.73 0.77 0.82 0.87 0.93 1 1.06 1.14 1.22 1.31 1.41 1.52 1.63 1.76 1.9 2.04 2.2 2.37 2.55 2.75 2.96 3.19 3.44 3.7 3.99 4.3 4.63 4.99 5.37 5.79 6.24 6.72 7.24
+S	SkillGemGatheringStorm	attack	Area,Attack,Lightning,Melee	Quarterstaff	0	0	Lightning:20	1.2 1.32 1.45 1.59 1.72 1.85 1.99 2.12 2.24 2.37 2.51 2.66 2.82 2.99 3.18 3.38 3.59 3.82 4.07 4.35 4.64 4.94 5.27 5.63 6 6.4 6.83 7.28 7.77 8.28 8.84 9.42 10.05 10.72 11.44 12.2 13.01 13.88 14.8 15.79
+S	SkillGemGeminiSurge	attack	Area,Attack,Cold,Fire,Triggered		0	0	Cold:100	0.6 0.66 0.73 0.79 0.86 0.93 1 1.06 1.12 1.19 1.25 1.33 1.41 1.5 1.59 1.69 1.8 1.91 2.04 2.17 2.32 2.47 2.64 2.81 3 3.2 3.41 3.64 3.88 4.14 4.42 4.71 5.03 5.36 5.72 6.1 6.51 6.94 7.4 7.89
+S	SkillGemGeyser	spell	Area,Cold,Spell,Triggered		0	13		Cold:1 Cold:1.5 Cold:2.5 Cold:3.5 Cold:4 Cold:5 Cold:6.5 Cold:7.5 Cold:9.5 Cold:11.5 Cold:14 Cold:16 Cold:19 Cold:21.5 Cold:25 Cold:29 Cold:33 Cold:38 Cold:43.5 Cold:50 Cold:56.5 Cold:65 Cold:74 Cold:85 Cold:96.5 Cold:110.5 Cold:126 Cold:144 Cold:165 Cold:188.5 Cold:216 Cold:247.5 Cold:284 Cold:326 Cold:374 Cold:430 Cold:495 Cold:570.5 Cold:658.5 Cold:760
+S	SkillGemGlacialBolt	attack	Area,Attack,Cold,Projectile	Crossbow	0	0	Cold:60	0.4 0.44 0.48 0.53 0.57 0.62 0.66 0.71 0.75 0.79 0.84 0.89 0.94 1 1.06 1.13 1.2 1.27 1.36 1.45 1.55 1.65 1.76 1.88 2 2.13 2.28 2.43 2.59 2.76 2.95 3.14 3.35 3.57 3.81 4.07 4.34 4.63 4.93 5.26
+S	SkillGemGlacialCascade	attack	Area,Attack,Cold,Melee	Quarterstaff	0	0	Cold:80	0.4 0.44 0.48 0.53 0.57 0.61 0.66 0.69 0.73 0.77 0.8 0.84 0.89 0.93 0.98 1.03 1.08 1.13 1.19 1.25 1.31 1.38 1.44 1.52 1.59 1.67 1.76 1.84 1.94 2.03 2.13 2.24 2.35 2.47 2.59 2.72 2.86 3 3.15 3.31
+S	SkillGemGlacialLance	attack	Area,Attack,Cold,Projectile,Spear	Spear	0	0	Cold:80	1.3 1.43 1.57 1.71 1.85 1.99 2.13 2.26 2.37 2.49 2.61 2.74 2.88 3.03 3.18 3.34 3.5 3.68 3.86 4.05 4.26 4.47 4.69 4.93 5.17 5.43 5.71 5.99 6.29 6.6 6.93 7.28 7.65 8.03 8.43 8.85 9.29 9.76 10.25 10.76
+S	SkillGemGladiatorsProwess	attack	Area,Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.5 0.55 0.6 0.66 0.71 0.77 0.82 0.87 0.91 0.96 1.01 1.06 1.11 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14
+S	SkillGemGuillotineDrop	attack	Area,Attack,Melee,Physical,Slam	Bow,Claw,Crossbow,Dagger,Flail,One Hand Axe,One Hand Mace,One Hand Sword,Quarterstaff,Spear,Talisman,Two Hand Axe,Two Hand Mace,Two Hand Sword	1	0		1.8 1.98 2.18 2.38 2.58 2.78 2.99 3.18 3.36 3.56 3.76 3.99 4.23 4.49 4.76 5.06 5.39 5.74 6.11 6.52 6.95 7.42 7.91 8.44 9 9.6 10.24 10.92 11.65 12.43 13.25 14.14 15.08 16.08 17.15 18.3 19.52 20.82 22.2 23.68
+S	SkillGemHaemorrhage	attack	Area,Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.26 0.29 0.31 0.34 0.37 0.4 0.43 0.45 0.47 0.5 0.52 0.55 0.58 0.61 0.64 0.67 0.7 0.74 0.77 0.81 0.85 0.89 0.94 0.99 1.03 1.09 1.14 1.2 1.26 1.32 1.39 1.46 1.53 1.61 1.69 1.77 1.86 1.95 2.05 2.15
+S	SkillGemHailstormRounds	attack	Area,Attack,Cold	Crossbow	0	0	Cold:80	0.63 0.69 0.76 0.83 0.9 0.97 1.05 1.11 1.18 1.25 1.32 1.4 1.48 1.57 1.67 1.77 1.89 2.01 2.14 2.28 2.43 2.6 2.77 2.95 3.15 3.36 3.58 3.82 4.08 4.35 4.64 4.95 5.28 5.63 6 6.4 6.83 7.29 7.77 8.29
+S	SkillGemHammerOfTheGods	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		5.8 6.37 6.99 7.59 8.17 8.74 9.3 9.79 10.21 10.63 11.07 11.51 11.96 12.42 12.88 13.35 13.83 14.31 14.8 15.29 15.8 16.32 16.86 17.42 18 18.6 19.22 19.85 20.51 21.19 21.9 22.63 23.38 24.15 24.95 25.78 26.64 27.52 28.44 29.38
+S	SkillGemHandOfChayula	attack	Area,Attack,Chaos,Melee,Strike	Quarterstaff	0	0	Chaos:73	0.67 0.74 0.81 0.88 0.95 1.03 1.1 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14 4.34 4.56 4.79 5.03 5.28 5.54
+S	SkillGemHeartOfIce	spell	Cold,Spell		0	0		Cold:93.5 Cold:135.5 Cold:196 Cold:265.5 Cold:345 Cold:435.5 Cold:539 Cold:657.5 Cold:792.5 Cold:947.5 Cold:1124 Cold:1326.5 Cold:1559 Cold:1825 Cold:2131 Cold:2482.5 Cold:2886.5 Cold:3352 Cold:3888.5 Cold:4507.5 Cold:5223.5 Cold:6051.5 Cold:7010.5 Cold:8123 Cold:9415 Cold:10918 Cold:12668 Cold:14709 Cold:17092.5 Cold:19880 Cold:23145.5 Cold:26975.5 Cold:31475 Cold:36769 Cold:43007.5 Cold:50371 Cold:59075 Cold:69382 Cold:81605.5 Cold:96126.5
+S	SkillGemHeraldOfIce	attack	Area,Attack,Cold	Bow,Claw,Crossbow,Dagger,Flail,One Hand Axe,One Hand Mace,One Hand Sword,Quarterstaff,Spear,Talisman,Two Hand Axe,Two Hand Mace,Two Hand Sword	0	0	Cold:100	0.7 0.77 0.85 0.93 1.02 1.1 1.19 1.27 1.35 1.44 1.53 1.63 1.74 1.86 1.99 2.14 2.29 2.47 2.65 2.86 3.08 3.32 3.57 3.85 4.15 4.47 4.81 5.18 5.59 6.02 6.48 6.98 7.52 8.1 8.73 9.41 10.13 10.92 11.76 12.67
+S	SkillGemHeraldOfThunder	attack	Area,Attack,Lightning	Bow,Claw,Crossbow,Dagger,Flail,One Hand Axe,One Hand Mace,One Hand Sword,Quarterstaff,Spear,Talisman,Two Hand Axe,Two Hand Mace,Two Hand Sword	0	0	Lightning:100	0.3 0.33 0.37 0.4 0.44 0.47 0.51 0.55 0.58 0.62 0.66 0.7 0.75 0.8 0.85 0.92 0.98 1.06 1.14 1.22 1.32 1.42 1.53 1.65 1.78 1.91 2.06 2.22 2.39 2.58 2.78 2.99 3.22 3.47 3.74 4.03 4.34 4.68 5.04 5.43
+S	SkillGemHexblast	spell	Area,Chaos,Spell		0	7		Chaos:10.5 Chaos:14.5 Chaos:20 Chaos:26 Chaos:32.5 Chaos:40.5 Chaos:49.5 Chaos:59.5 Chaos:71 Chaos:84 Chaos:98.5 Chaos:114.5 Chaos:134 Chaos:155.5 Chaos:180 Chaos:208 Chaos:240 Chaos:276 Chaos:317.5 Chaos:365.5 Chaos:420 Chaos:482 Chaos:554 Chaos:636 Chaos:730 Chaos:839 Chaos:964.5 Chaos:1109.5 Chaos:1277 Chaos:1471 Chaos:1695.5 Chaos:1955.5 Chaos:2258.5 Chaos:2610 Chaos:3020.5 Chaos:3499 Chaos:4057.5 Chaos:4711.5 Chaos:5478 Chaos:6377
+S	SkillGemHighVelocityRounds	attack	Attack,Physical,Projectile	Crossbow	0	0		1.6 1.76 1.94 2.11 2.27 2.44 2.6 2.75 2.88 3.02 3.16 3.3 3.45 3.6 3.76 3.93 4.1 4.27 4.45 4.64 4.84 5.04 5.25 5.47 5.7 5.94 6.19 6.45 6.72 7.01 7.3 7.61 7.93 8.26 8.61 8.97 9.34 9.74 10.15 10.57
+S	SkillGemHisFoulEmergence	spell	Area,Chaos,Physical,Spell		1	15		Physical:15.5/Chaos:31 Physical:21/Chaos:42 Physical:28.5/Chaos:57.5 Physical:37.5/Chaos:75.5 Physical:47.5/Chaos:95.5 Physical:59/Chaos:117.5 Physical:71.5/Chaos:143.5 Physical:86.5/Chaos:173 Physical:102.5/Chaos:206 Physical:121.5/Chaos:243 Physical:143/Chaos:286 Physical:167.5/Chaos:334.5 Physical:195/Chaos:390 Physical:226/Chaos:452.5 Physical:261.5/Chaos:524 Physical:302.5/Chaos:604.5 Physical:349/Chaos:697.5 Physical:401.5/Chaos:803 Physical:462.5/Chaos:924.5 Physical:531.5/Chaos:1062.5 Physical:610.5/Chaos:1221 Physical:701/Chaos:1402.5 Physical:805/Chaos:1610.5 Physical:925/Chaos:1850 Physical:1062.5/Chaos:2124.5 Physical:1221/Chaos:2441.5 Physical:1403.5/Chaos:2806.5 Physical:1614/Chaos:3228 Physical:1857.5/Chaos:3714.5 Physical:2139/Chaos:4278.5 Physical:2466/Chaos:4931.5 Physical:2845/Chaos:5689.5 Physical:3285/Chaos:6569.5 Physical:3796.5/Chaos:7594 Physical:4393.5/Chaos:8787 Physical:5089/Chaos:10178.5 Physical:5902.5/Chaos:11804.5 Physical:6853.5/Chaos:13707 Physical:7967.5/Chaos:15935.5 Physical:9275.5/Chaos:18551
+S	SkillGemHisWinnowingFlame	spell	Area,Fire,Spell		0	7		Fire:17.5 Fire:23.5 Fire:32 Fire:41.5 Fire:52.5 Fire:65 Fire:78.5 Fire:93.5 Fire:111 Fire:130 Fire:152.5 Fire:176.5 Fire:204 Fire:235 Fire:270 Fire:309 Fire:353.5 Fire:403 Fire:459 Fire:522.5 Fire:594.5 Fire:675.5 Fire:767.5 Fire:871.5 Fire:990 Fire:1124 Fire:1276.5 Fire:1450 Fire:1647.5 Fire:1873 Fire:2130 Fire:2424 Fire:2760 Fire:3145 Fire:3586 Fire:4092.5 Fire:4674.5 Fire:5344 Fire:6115 Fire:7004
+S	SkillGemIceNova	spell	Area,Cold,Spell		0	12		Cold:7 Cold:8.5 Cold:11 Cold:14 Cold:17.5 Cold:21.5 Cold:26 Cold:31 Cold:36.5 Cold:42.5 Cold:50 Cold:57.5 Cold:66 Cold:76 Cold:86.5 Cold:99 Cold:112.5 Cold:127.5 Cold:144.5 Cold:163.5 Cold:185 Cold:209 Cold:236 Cold:266 Cold:300 Cold:338.5 Cold:381.5 Cold:431 Cold:486 Cold:548 Cold:618.5 Cold:698.5 Cold:789 Cold:891.5 Cold:1008.5 Cold:1141 Cold:1291.5 Cold:1463.5 Cold:1660 Cold:1883.5
+S	SkillGemIceShards	attack	Area,Attack,Cold,Projectile	Crossbow	0	0	Cold:60	0.08 0.09 0.1 0.11 0.11 0.12 0.13 0.14 0.15 0.16 0.17 0.18 0.19 0.2 0.21 0.23 0.24 0.25 0.27 0.29 0.31 0.33 0.35 0.38 0.4 0.43 0.46 0.49 0.52 0.55 0.59 0.63 0.67 0.71 0.76 0.81 0.87 0.93 0.99 1.05
+S	SkillGemIceShot	attack	Attack,Bow,Cold,Projectile	Bow	0	0	Cold:80	0.95 1.05 1.15 1.26 1.36 1.47 1.58 1.68 1.78 1.88 1.99 2.1 2.23 2.37 2.51 2.67 2.84 3.03 3.23 3.44 3.67 3.91 4.18 4.45 4.75 5.07 5.4 5.76 6.15 6.56 6.99 7.46 7.96 8.49 9.05 9.66 10.3 10.99 11.72 12.5
+S	SkillGemIceStrike	attack	Area,Attack,Cold,Melee,Strike	Quarterstaff	0	0	Cold:80	0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemIceTippedArrows	attack	Area,Attack,Cold,Projectile,Triggered		1	0	Cold:100	0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemIcestorm	spell	Area,Cold,Spell		0	11		Cold:4 Cold:5 Cold:7.5 Cold:9 Cold:11.5 Cold:14.5 Cold:17.5 Cold:21 Cold:25 Cold:29 Cold:34 Cold:39 Cold:45 Cold:52.5 Cold:60 Cold:68.5 Cold:78.5 Cold:89.5 Cold:102 Cold:116 Cold:132.5 Cold:150 Cold:170.5 Cold:193.5 Cold:220 Cold:250 Cold:283.5 Cold:322.5 Cold:366 Cold:416 Cold:473.5 Cold:538.5 Cold:613.5 Cold:699 Cold:797 Cold:909.5 Cold:1039 Cold:1187.5 Cold:1359 Cold:1556.5
+S	SkillGemIncendiaryShot	attack	Area,Attack,Fire,Projectile	Crossbow	0	0	Fire:80	0.11 0.12 0.13 0.15 0.16 0.17 0.18 0.19 0.21 0.22 0.23 0.24 0.26 0.27 0.29 0.31 0.33 0.35 0.37 0.4 0.42 0.45 0.48 0.52 0.55 0.59 0.63 0.67 0.71 0.76 0.81 0.86 0.92 0.98 1.05 1.12 1.19 1.27 1.36 1.45
+S	SkillGemIncinerate	spell	Area,Fire,Spell		0	6		Fire:3 Fire:4 Fire:5.5 Fire:7.5 Fire:9 Fire:11.5 Fire:14 Fire:16.5 Fire:20 Fire:23.5 Fire:27.5 Fire:32.5 Fire:38 Fire:44 Fire:51 Fire:59 Fire:68 Fire:78.5 Fire:90 Fire:103.5 Fire:119 Fire:136.5 Fire:157 Fire:180 Fire:207.5 Fire:238 Fire:273.5 Fire:315 Fire:362.5 Fire:417.5 Fire:481 Fire:555 Fire:640.5 Fire:740 Fire:856.5 Fire:992.5 Fire:1151 Fire:1336.5 Fire:1553.5 Fire:1808.5
+S	SkillGemInfernalCry	attack	Area,Attack,Fire,Triggered		0	0	Fire:100	0.5 0.55 0.61 0.66 0.72 0.77 0.83 0.88 0.93 0.99 1.05 1.11 1.17 1.25 1.32 1.41 1.5 1.59 1.7 1.81 1.93 2.06 2.2 2.34 2.5 2.67 2.84 3.03 3.24 3.45 3.68 3.93 4.19 4.47 4.76 5.08 5.42 5.78 6.17 6.58
+S	SkillGemIntimidate	attack	Area,Attack,Melee,Triggered		0	0		0.4 0.44 0.48 0.53 0.57 0.62 0.66 0.71 0.75 0.79 0.84 0.89 0.94 1 1.06 1.13 1.2 1.27 1.36 1.45 1.55 1.65 1.76 1.88 2 2.13 2.28 2.43 2.59 2.76 2.95 3.14 3.35 3.57 3.81 4.07 4.34 4.63 4.93 5.26
+S	SkillGemKillingPalm	attack	Area,Attack,Melee,Physical,Strike	Quarterstaff	0	0		0.9 0.99 1.09 1.19 1.28 1.38 1.47 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.2 2.31 2.42 2.55 2.67 2.81 2.95 3.09 3.25 3.41 3.58 3.76 3.95 4.15 4.35 4.57 4.8 5.04 5.29 5.56 5.84 6.13 6.43 6.76 7.09 7.45
+S	SkillGemLeapSlam	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		1.1 1.21 1.34 1.47 1.6 1.73 1.87 2 2.12 2.26 2.41 2.57 2.74 2.93 3.13 3.36 3.61 3.87 4.17 4.49 4.84 5.21 5.62 6.05 6.52 7.02 7.56 8.15 8.78 9.46 10.19 10.97 11.82 12.74 13.72 14.78 15.92 17.15 18.48 19.91
+S	SkillGemLightningArrow	attack	Area,Attack,Bow,Lightning,Projectile	Bow	0	0	Lightning:80	0.8 0.88 0.97 1.06 1.14 1.22 1.31 1.39 1.46 1.53 1.61 1.69 1.77 1.86 1.96 2.05 2.16 2.26 2.38 2.5 2.62 2.75 2.89 3.03 3.18 3.34 3.51 3.69 3.87 4.06 4.27 4.48 4.7 4.94 5.19 5.45 5.72 6 6.31 6.62
+S	SkillGemLightningBolt	spell	Area,Lightning,Spell		0	10		Lightning:8 Lightning:11 Lightning:15.5 Lightning:20 Lightning:26 Lightning:32.5 Lightning:40.5 Lightning:49.5 Lightning:60 Lightning:72 Lightning:86.5 Lightning:100.5 Lightning:116.5 Lightning:133.5 Lightning:153.5 Lightning:176 Lightning:201 Lightning:229.5 Lightning:261 Lightning:297.5 Lightning:338 Lightning:384 Lightning:437 Lightning:496 Lightning:563 Lightning:639.5 Lightning:726.5 Lightning:824.5 Lightning:937.5 Lightning:1065.5 Lightning:1211.5 Lightning:1379 Lightning:1570 Lightning:1789 Lightning:2040 Lightning:2328.5 Lightning:2659.5 Lightning:3040 Lightning:3479 Lightning:3984.5
+S	SkillGemLightningConduit	spell	Area,Lightning,Spell		0	10		Lightning:8 Lightning:10.5 Lightning:14.5 Lightning:18.5 Lightning:24 Lightning:29.5 Lightning:36 Lightning:43.5 Lightning:51.5 Lightning:60.5 Lightning:71.5 Lightning:83.5 Lightning:97.5 Lightning:113.5 Lightning:130.5 Lightning:151.5 Lightning:174.5 Lightning:200.5 Lightning:231.5 Lightning:265.5 Lightning:305.5 Lightning:350.5 Lightning:402.5 Lightning:462.5 Lightning:531.5 Lightning:610.5 Lightning:701.5 Lightning:806.5 Lightning:928.5 Lightning:1069.5 Lightning:1232.5 Lightning:1422 Lightning:1642.5 Lightning:1898.5 Lightning:2196.5 Lightning:2544.5 Lightning:2951.5 Lightning:3426.5 Lightning:3984 Lightning:4638
+S	SkillGemLightningRod	attack	Area,Attack,Bow,Lightning	Bow	0	0	Lightning:100	0.26 0.29 0.31 0.34 0.37 0.4 0.43 0.46 0.49 0.51 0.54 0.58 0.61 0.65 0.69 0.73 0.78 0.83 0.88 0.94 1 1.07 1.14 1.22 1.3 1.39 1.48 1.58 1.68 1.79 1.91 2.04 2.18 2.32 2.48 2.64 2.82 3.01 3.21 3.42
+S	SkillGemLightningSpear	attack	Area,Attack,Lightning,Projectile,Spear	Spear	0	0	Lightning:80	1.1 1.21 1.33 1.45 1.57 1.68 1.8 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97 4.17 4.38 4.6 4.83 5.07 5.32 5.59 5.87 6.16 6.47 6.79 7.13 7.49 7.86 8.26 8.67 9.1
+S	SkillGemLightningWarp	spell	Area,Lightning,Spell		0	11		Lightning:16 Lightning:21.5 Lightning:29.5 Lightning:38.5 Lightning:48.5 Lightning:60 Lightning:73 Lightning:88.5 Lightning:105.5 Lightning:124 Lightning:146.5 Lightning:171 Lightning:199 Lightning:231 Lightning:268 Lightning:309.5 Lightning:357 Lightning:410.5 Lightning:472.5 Lightning:543 Lightning:624 Lightning:717 Lightning:823 Lightning:946 Lightning:1086.5 Lightning:1248 Lightning:1434.5 Lightning:1650.5 Lightning:1899.5 Lightning:2187.5 Lightning:2521 Lightning:2908.5 Lightning:3359 Lightning:3882 Lightning:4492 Lightning:5203.5 Lightning:6035.5 Lightning:7008 Lightning:8147.5 Lightning:9484
+S	SkillGemLivingBombPlayer	spell	Area,Fire,Spell		0	7		Fire:12.5 Fire:18 Fire:26 Fire:35 Fire:46 Fire:58 Fire:71.5 Fire:87.5 Fire:106 Fire:126.5 Fire:150 Fire:177 Fire:207.5 Fire:243.5 Fire:284 Fire:331 Fire:385 Fire:447 Fire:518.5 Fire:601 Fire:696.5 Fire:806.5 Fire:935 Fire:1083 Fire:1255 Fire:1456 Fire:1689 Fire:1961 Fire:2279 Fire:2651 Fire:3086 Fire:3596.5 Fire:4196.5 Fire:4902.5 Fire:5734 Fire:6716 Fire:7876.5 Fire:9251 Fire:10881 Fire:12817
+S	SkillGemLunarAssault	attack	Area,Attack,Cold,Melee,Strike	Talisman	0	0	Cold:80	0.4 0.44 0.48 0.53 0.57 0.61 0.66 0.69 0.73 0.77 0.8 0.84 0.89 0.93 0.98 1.03 1.08 1.13 1.19 1.25 1.31 1.38 1.44 1.52 1.59 1.67 1.76 1.84 1.94 2.03 2.13 2.24 2.35 2.47 2.59 2.72 2.86 3 3.15 3.31
+S	SkillGemMagmaBarrier	attack	Area,Attack,Fire,Melee,Triggered	Buckler,Targe	0	5		1.7 1.87 2.07 2.27 2.47 2.67 2.88 3.09 3.28 3.49 3.72 3.96 4.23 4.53 4.84 5.19 5.57 5.99 6.44 6.94 7.48 8.06 8.68 9.35 10.07 10.85 11.69 12.59 13.56 14.61 15.74 16.96 18.27 19.68 21.2 22.84 24.61 26.51 28.56 30.77
+S	SkillGemMagneticSalvo	attack	Area,Attack,Bow,Lightning,Projectile	Bow	0	0	Lightning:80	0.5 0.55 0.6 0.66 0.71 0.77 0.82 0.87 0.91 0.96 1.01 1.06 1.11 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14
+S	SkillGemMoltenBlast	attack	Area,Attack,Fire,Projectile	One Hand Mace,Two Hand Mace	0	0	Fire:60	0.65 0.72 0.79 0.87 0.94 1.02 1.1 1.18 1.25 1.33 1.42 1.52 1.62 1.73 1.85 1.99 2.13 2.29 2.46 2.65 2.86 3.08 3.32 3.57 3.85 4.15 4.47 4.81 5.19 5.59 6.02 6.48 6.99 7.53 8.11 8.73 9.41 10.14 10.92 11.76
+S	SkillGemMoltenCrash	attack	Area,Attack,Fire,Melee,Slam	Talisman	0	0		1.2 1.32 1.46 1.6 1.74 1.89 2.04 2.18 2.32 2.46 2.62 2.8 2.99 3.19 3.42 3.67 3.93 4.23 4.55 4.9 5.28 5.69 6.13 6.6 7.11 7.66 8.25 8.89 9.58 10.32 11.11 11.97 12.9 13.89 14.97 16.12 17.37 18.71 20.16 21.72
+S	SkillGemMoltenForge	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	1	0		0.9 0.99 1.1 1.2 1.31 1.41 1.53 1.64 1.74 1.85 1.97 2.1 2.24 2.4 2.56 2.75 2.95 3.17 3.41 3.67 3.96 4.26 4.59 4.95 5.33 5.74 6.19 6.67 7.18 7.74 8.33 8.98 9.67 10.42 11.23 12.09 13.03 14.03 15.12 16.29
+S	SkillGemNightmare	attack	Area,Attack,Melee,Strike		0	0		0.5 0.55 0.6 0.66 0.71 0.77 0.82 0.87 0.91 0.96 1.01 1.06 1.11 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14
+S	SkillGemNullTrap	attack	Area,Attack,Chaos,Triggered		0	0	Chaos:100	1.25 1.38 1.51 1.65 1.79 1.93 2.08 2.21 2.34 2.47 2.61 2.77 2.94 3.12 3.31 3.52 3.74 3.98 4.24 4.53 4.83 5.15 5.49 5.86 6.25 6.67 7.11 7.58 8.09 8.63 9.2 9.82 10.47 11.17 11.91 12.71 13.55 14.46 15.42 16.45
+S	SkillGemOilBarrage	attack	Area,Attack,Projectile	Talisman	0	0		0.9 0.99 1.09 1.19 1.28 1.38 1.47 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.2 2.31 2.42 2.55 2.67 2.81 2.95 3.09 3.25 3.41 3.58 3.76 3.95 4.15 4.35 4.57 4.8 5.04 5.29 5.56 5.84 6.13 6.43 6.76 7.09 7.45
+S	SkillGemOilGrenade	attack	Area,Attack,Fire,Projectile	Crossbow	1	0		1 1.1 1.22 1.33 1.45 1.57 1.7 1.82 1.93 2.05 2.19 2.33 2.49 2.66 2.85 3.05 3.28 3.52 3.79 4.08 4.4 4.74 5.1 5.5 5.92 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.47 13.44 14.48 15.59 16.8 18.1
+S	SkillGemOrbOfStorms	spell	Area,Lightning,Spell		0	10		Lightning:4.5 Lightning:6 Lightning:8 Lightning:10 Lightning:13 Lightning:16 Lightning:19.5 Lightning:23 Lightning:28 Lightning:32.5 Lightning:38.5 Lightning:44.5 Lightning:51.5 Lightning:60 Lightning:69 Lightning:79.5 Lightning:91 Lightning:104 Lightning:119.5 Lightning:137 Lightning:156.5 Lightning:178.5 Lightning:203.5 Lightning:232.5 Lightning:266 Lightning:303.5 Lightning:347 Lightning:397 Lightning:453.5 Lightning:519 Lightning:594 Lightning:681 Lightning:780.5 Lightning:896 Lightning:1029 Lightning:1183 Lightning:1362 Lightning:1569 Lightning:1810 Lightning:2090
+S	SkillGemPerfectStrike	attack	Area,Attack,Fire,Melee,Strike	One Hand Mace,Two Hand Mace	0	0	Fire:40	1.1 1.21 1.33 1.45 1.57 1.68 1.8 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97 4.17 4.38 4.6 4.83 5.07 5.32 5.59 5.87 6.16 6.47 6.79 7.13 7.49 7.86 8.26 8.67 9.1
+S	SkillGemPerforate	attack	Area,Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.45 0.49 0.54 0.59 0.64 0.69 0.74 0.78 0.82 0.86 0.9 0.95 1 1.05 1.1 1.15 1.21 1.27 1.34 1.4 1.47 1.55 1.62 1.71 1.79 1.88 1.97 2.07 2.18 2.29 2.4 2.52 2.65 2.78 2.92 3.06 3.22 3.38 3.55 3.72
+S	SkillGemPermafrostBolts	attack	Area,Attack,Cold,Projectile	Crossbow	0	0	Cold:80	0.17 0.19 0.21 0.22 0.24 0.26 0.28 0.29 0.31 0.32 0.34 0.35 0.37 0.38 0.4 0.42 0.44 0.45 0.47 0.49 0.51 0.54 0.56 0.58 0.61 0.63 0.66 0.69 0.71 0.74 0.78 0.81 0.84 0.88 0.91 0.95 0.99 1.03 1.08 1.12
+S	SkillGemPestilentVolley	attack	Area,Attack,Chaos,Projectile	Dagger	0	0		0.2 0.22 0.24 0.26 0.28 0.31 0.33 0.35 0.36 0.38 0.4 0.42 0.44 0.47 0.49 0.51 0.54 0.57 0.59 0.62 0.65 0.69 0.72 0.76 0.8 0.84 0.88 0.92 0.97 1.02 1.07 1.12 1.18 1.24 1.3 1.36 1.43 1.5 1.58 1.66
+S	SkillGemPhantasmalArrow	attack	Area,Attack,Bow,Fire,Projectile	Bow	0	0	Fire:20	0.2 0.22 0.24 0.26 0.28 0.31 0.33 0.35 0.36 0.38 0.4 0.42 0.44 0.47 0.49 0.51 0.54 0.57 0.59 0.62 0.65 0.69 0.72 0.76 0.8 0.84 0.88 0.92 0.97 1.02 1.07 1.12 1.18 1.24 1.3 1.36 1.43 1.5 1.58 1.66
+S	SkillGemPlasmaBlast	attack	Area,Attack,Lightning,Projectile	Crossbow	0	0	Lightning:80	8.3 9.15 10.11 11.08 12.04 13.04 14.08 15.08 16.02 17.04 18.15 19.36 20.67 22.1 23.65 25.35 27.21 29.24 31.46 33.89 36.51 39.33 42.37 45.64 49.17 52.97 57.07 61.48 66.23 71.35 76.86 82.8 89.2 96.1 103.53 111.53 120.15 129.43 139.44 150.22
+S	SkillGemPoisonBurstArrow	attack	Area,Attack,Bow,Chaos,Projectile	Bow	0	0		0.88 0.97 1.06 1.16 1.25 1.35 1.44 1.53 1.6 1.69 1.77 1.86 1.95 2.05 2.15 2.26 2.37 2.49 2.61 2.74 2.88 3.03 3.18 3.34 3.5 3.68 3.86 4.06 4.26 4.47 4.69 4.93 5.18 5.43 5.71 5.99 6.29 6.61 6.94 7.28
+S	SkillGemPoisonTrap	attack	Area,Attack,Chaos,Fire,Triggered		0	0		1.6 1.76 1.94 2.13 2.32 2.52 2.73 2.94 3.14 3.37 3.62 3.9 4.22 4.57 4.96 5.4 5.9 6.45 7.08 7.79 8.57 9.42 10.37 11.4 12.54 13.8 15.18 16.7 18.37 20.2 22.22 24.45 26.89 29.58 32.54 35.79 39.37 43.31 47.64 52.41
+S	SkillGemPowerSiphon	spell	Physical,Spell		0	15		Physical:4 Physical:5.5 Physical:8 Physical:10.5 Physical:14 Physical:17 Physical:21.5 Physical:26 Physical:31.5 Physical:37.5 Physical:45.5 Physical:52.5 Physical:61 Physical:70 Physical:80 Physical:92 Physical:105.5 Physical:120 Physical:137 Physical:155.5 Physical:177 Physical:201.5 Physical:228.5 Physical:259.5 Physical:294.5 Physical:334.5 Physical:380 Physical:431.5 Physical:490.5 Physical:557.5 Physical:634.5 Physical:721.5 Physical:821.5 Physical:936.5 Physical:1068 Physical:1218.5 Physical:1392 Physical:1591.5 Physical:1821 Physical:2085.5
+S	SkillGemPrimalStrikes	attack	Area,Attack,Lightning,Melee,Strike	Spear	0	0	Lightning:40	0.8 0.88 0.97 1.06 1.14 1.22 1.31 1.39 1.46 1.53 1.61 1.69 1.77 1.86 1.96 2.05 2.16 2.26 2.38 2.5 2.62 2.75 2.89 3.03 3.18 3.34 3.51 3.69 3.87 4.06 4.27 4.48 4.7 4.94 5.19 5.45 5.72 6 6.31 6.62
+S	SkillGemRainOfArrows	attack	Area,Attack,Bow	Bow	0	0		0.5 0.55 0.61 0.66 0.72 0.77 0.83 0.88 0.93 0.99 1.05 1.11 1.17 1.25 1.32 1.41 1.5 1.59 1.7 1.81 1.93 2.06 2.2 2.34 2.5 2.67 2.84 3.03 3.24 3.45 3.68 3.93 4.19 4.47 4.76 5.08 5.42 5.78 6.17 6.58
+S	SkillGemRainOfSteel	attack	Area,Attack	One Hand Sword,Two Hand Sword	0	0		1 1.1 1.21 1.32 1.43 1.54 1.66 1.77 1.87 1.98 2.09 2.22 2.35 2.49 2.65 2.81 2.99 3.19 3.4 3.62 3.86 4.12 4.4 4.69 5 5.33 5.69 6.07 6.47 6.9 7.36 7.85 8.38 8.93 9.53 10.16 10.84 11.56 12.33 13.16
+S	SkillGemRake	attack	Area,Attack,Melee,Physical,Spear,Strike	Spear	0	0		0.5 0.55 0.61 0.66 0.72 0.77 0.83 0.88 0.93 0.99 1.05 1.11 1.17 1.25 1.32 1.41 1.5 1.59 1.7 1.81 1.93 2.06 2.2 2.34 2.5 2.67 2.84 3.03 3.24 3.45 3.68 3.93 4.19 4.47 4.76 5.08 5.42 5.78 6.17 6.58
+S	SkillGemRapidAssault	attack	Area,Attack,Melee,Physical,Spear,Strike	Spear	0	0		0.25 0.27 0.3 0.33 0.36 0.38 0.41 0.43 0.46 0.48 0.5 0.53 0.55 0.58 0.61 0.64 0.67 0.71 0.74 0.78 0.82 0.86 0.9 0.95 1 1.04 1.1 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.79 1.88 1.97 2.07
+S	SkillGemRapidShot	attack	Attack,Fire,Projectile	Crossbow	0	0	Fire:60	0.26 0.29 0.31 0.34 0.37 0.4 0.43 0.46 0.49 0.51 0.54 0.58 0.61 0.65 0.69 0.73 0.78 0.83 0.88 0.94 1 1.07 1.14 1.22 1.3 1.39 1.48 1.58 1.68 1.79 1.91 2.04 2.18 2.32 2.48 2.64 2.82 3.01 3.21 3.42
+S	SkillGemReap	spell	Area,Physical,Spell		0	14		Physical:13.5 Physical:18.5 Physical:26 Physical:34 Physical:43.5 Physical:55 Physical:68.5 Physical:83 Physical:101 Physical:121.5 Physical:145 Physical:168.5 Physical:195 Physical:224.5 Physical:257.5 Physical:295 Physical:337.5 Physical:385 Physical:439 Physical:499.5 Physical:568 Physical:645.5 Physical:733.5 Physical:832.5 Physical:946 Physical:1074 Physical:1220 Physical:1385.5 Physical:1574 Physical:1790 Physical:2035.5 Physical:2316 Physical:2637.5 Physical:3005 Physical:3426.5 Physical:3911 Physical:4466.5 Physical:5106.5 Physical:5843.5 Physical:6692.5
+S	SkillGemRendingDash	attack	Area,Attack,Melee,Physical	One Hand Sword,Two Hand Sword	1	0		0.6 0.66 0.73 0.79 0.86 0.93 1 1.06 1.12 1.19 1.25 1.33 1.41 1.5 1.59 1.69 1.8 1.91 2.04 2.17 2.32 2.47 2.64 2.81 3 3.2 3.41 3.64 3.88 4.14 4.42 4.71 5.03 5.36 5.72 6.1 6.51 6.94 7.4 7.89
+S	SkillGemResonatingShield	attack	Area,Attack,Melee,Physical	Targe	0	5		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemRipwireBallista	attack	Area,Attack,Bow	Crossbow	0	0		0.18 0.2 0.22 0.24 0.26 0.27 0.29 0.31 0.32 0.34 0.36 0.37 0.39 0.41 0.42 0.44 0.46 0.48 0.5 0.52 0.54 0.57 0.59 0.62 0.64 0.67 0.7 0.73 0.76 0.79 0.82 0.86 0.89 0.93 0.97 1.01 1.05 1.1 1.14 1.19
+S	SkillGemRollingMagma	attack	Area,Attack,Fire,Projectile	Talisman	0	0	Fire:100	0.7 0.77 0.85 0.92 1 1.07 1.15 1.22 1.28 1.34 1.41 1.48 1.55 1.63 1.71 1.8 1.89 1.98 2.08 2.18 2.29 2.41 2.53 2.65 2.79 2.93 3.07 3.23 3.39 3.56 3.73 3.92 4.12 4.32 4.54 4.77 5 5.25 5.52 5.79
+S	SkillGemRollingSlam	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		0.75 0.82 0.91 0.99 1.07 1.16 1.25 1.33 1.4 1.48 1.57 1.66 1.76 1.87 1.98 2.11 2.24 2.39 2.55 2.72 2.9 3.09 3.3 3.52 3.75 4 4.27 4.55 4.85 5.18 5.52 5.89 6.28 6.7 7.15 7.62 8.13 8.67 9.25 9.87
+S	SkillGemSandScour	attack	Area,Attack,Melee,Strike	One Hand Sword,Two Hand Sword	0	0		0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemSandblast	attack	Area,Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.1 0.11 0.12 0.13 0.14 0.15 0.17 0.18 0.19 0.2 0.21 0.22 0.23 0.25 0.26 0.28 0.3 0.32 0.34 0.36 0.39 0.41 0.44 0.47 0.5 0.53 0.57 0.61 0.65 0.69 0.74 0.79 0.84 0.89 0.95 1.02 1.08 1.16 1.23 1.32
+S	SkillGemScatteringCalamity	spell	Area,Lightning,Projectile,Spell		0	11		Lightning:13.5 Lightning:18.5 Lightning:25 Lightning:32.5 Lightning:41 Lightning:50 Lightning:61 Lightning:72.5 Lightning:86.5 Lightning:101.5 Lightning:118.5 Lightning:137.5 Lightning:158.5 Lightning:182.5 Lightning:210 Lightning:240 Lightning:275 Lightning:313.5 Lightning:357.5 Lightning:406.5 Lightning:462.5 Lightning:525.5 Lightning:597 Lightning:677.5 Lightning:770 Lightning:874 Lightning:992.5 Lightning:1127.5 Lightning:1281.5 Lightning:1456.5 Lightning:1656.5 Lightning:1885 Lightning:2146.5 Lightning:2446 Lightning:2789 Lightning:3183.5 Lightning:3636 Lightning:4156.5 Lightning:4756 Lightning:5447.5
+S	SkillGemSeethingMetal	attack	Area,Attack,Projectile,Triggered	One Hand Sword,Two Hand Sword	0	0		0.8 0.88 0.97 1.07 1.16 1.26 1.36 1.45 1.54 1.64 1.75 1.87 1.99 2.13 2.28 2.44 2.62 2.82 3.03 3.27 3.52 3.79 4.08 4.4 4.74 5.11 5.5 5.93 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.48 13.44 14.48
+S	SkillGemShadowAssault	attack	Area,Attack,Melee,Strike	Dagger	0	0		0.4 0.44 0.48 0.53 0.57 0.61 0.66 0.69 0.73 0.77 0.8 0.84 0.89 0.93 0.98 1.03 1.08 1.13 1.19 1.25 1.31 1.38 1.44 1.52 1.59 1.67 1.76 1.84 1.94 2.03 2.13 2.24 2.35 2.47 2.59 2.72 2.86 3 3.15 3.31
+S	SkillGemShadowExtraction	attack	Area,Attack,Melee,Strike	Dagger	0	0		0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemShardOfWinter	spell	Area,Cold,Projectile,Spell		0	7		Cold:8.5 Cold:11 Cold:15 Cold:19.5 Cold:24.5 Cold:30 Cold:36.5 Cold:43.5 Cold:51.5 Cold:61 Cold:71 Cold:82.5 Cold:95 Cold:110 Cold:126 Cold:144 Cold:165 Cold:188 Cold:214 Cold:244 Cold:277.5 Cold:315 Cold:358.5 Cold:406.5 Cold:462 Cold:524.5 Cold:596 Cold:676.5 Cold:769 Cold:874 Cold:994 Cold:1131 Cold:1288 Cold:1467.5 Cold:1673.5 Cold:1910 Cold:2181.5 Cold:2494 Cold:2853.5 Cold:3268.5
+S	SkillGemShatteringPalm	attack	Area,Attack,Cold,Melee,Strike	Quarterstaff	0	0	Cold:60	0.35 0.38 0.42 0.46 0.5 0.54 0.57 0.61 0.64 0.67 0.7 0.74 0.78 0.81 0.86 0.9 0.94 0.99 1.04 1.09 1.15 1.2 1.26 1.33 1.39 1.46 1.54 1.61 1.69 1.78 1.87 1.96 2.06 2.16 2.27 2.38 2.5 2.63 2.76 2.9
+S	SkillGemShatteringSpite	attack	Area,Attack,Fire,Lightning,Physical,Spear	Spear	0	0	Fire:40,Lightning:40	1.25 1.38 1.51 1.65 1.79 1.93 2.08 2.21 2.34 2.47 2.61 2.77 2.94 3.12 3.31 3.52 3.74 3.98 4.24 4.53 4.83 5.15 5.49 5.86 6.25 6.67 7.11 7.58 8.09 8.63 9.2 9.82 10.47 11.17 11.91 12.71 13.55 14.46 15.42 16.45
+S	SkillGemShieldCharge	attack	Area,Attack,Melee,Physical	Targe	0	5		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemShieldThrowParryDash	attack	Attack,Projectile	Buckler,Targe	0	5		0.4 0.44 0.48 0.53 0.57 0.61 0.66 0.69 0.73 0.77 0.8 0.84 0.89 0.93 0.98 1.03 1.08 1.13 1.19 1.25 1.31 1.38 1.44 1.52 1.59 1.67 1.76 1.84 1.94 2.03 2.13 2.24 2.35 2.47 2.59 2.72 2.86 3 3.15 3.31
+S	SkillGemShieldWall	attack	Area,Attack,Melee,Physical	Targe	0	5		0.65 0.71 0.79 0.86 0.93 1 1.08 1.15 1.21 1.28 1.36 1.44 1.53 1.62 1.72 1.83 1.95 2.07 2.21 2.35 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.94 4.21 4.49 4.79 5.1 5.44 5.81 6.19 6.61 7.05 7.52 8.02 8.55
+S	SkillGemShockAndAwe	attack	Attack,Lightning,Projectile		1	0	Lightning:100	0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemShockburstRounds	attack	Area,Attack,Lightning,Projectile	Crossbow	0	0	Lightning:70	0.3 0.33 0.36 0.4 0.43 0.46 0.5 0.53 0.56 0.59 0.63 0.66 0.7 0.75 0.79 0.84 0.9 0.96 1.02 1.09 1.16 1.24 1.32 1.41 1.5 1.6 1.71 1.82 1.94 2.07 2.21 2.36 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.95
+S	SkillGemShockchainArrow	attack	Area,Attack,Bow,Lightning,Projectile	Bow	0	0	Lightning:80	0.7 0.77 0.85 0.92 1 1.07 1.15 1.22 1.28 1.34 1.41 1.48 1.55 1.63 1.71 1.8 1.89 1.98 2.08 2.18 2.29 2.41 2.53 2.65 2.79 2.93 3.07 3.23 3.39 3.56 3.73 3.92 4.12 4.32 4.54 4.77 5 5.25 5.52 5.79
+S	SkillGemShockwaveTotem	attack	Area,Attack,Melee,Slam	Bow,Claw,Crossbow,Dagger,Flail,One Hand Axe,One Hand Mace,One Hand Sword,Quarterstaff,Spear,Talisman,Two Hand Axe,Two Hand Mace,Two Hand Sword	0	0		0.25 0.27 0.3 0.33 0.35 0.38 0.4 0.42 0.44 0.46 0.48 0.5 0.52 0.54 0.56 0.58 0.6 0.62 0.64 0.66 0.68 0.7 0.73 0.75 0.78 0.8 0.83 0.86 0.88 0.91 0.94 0.98 1.01 1.04 1.08 1.11 1.15 1.19 1.23 1.27
+S	SkillGemShroud	attack	Area,Attack,Melee	Dagger	1	0		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.55 0.57 0.6 0.63 0.66 0.7 0.73 0.77 0.81 0.85 0.89 0.94 0.98 1.03 1.08 1.14 1.19 1.25 1.32 1.38 1.45 1.52 1.6 1.68 1.76 1.85 1.95 2.04 2.14 2.25 2.36 2.48
+S	SkillGemSiegeCascade	attack	Area,Attack	Crossbow	0	0		0.4 0.44 0.48 0.53 0.57 0.62 0.66 0.71 0.75 0.79 0.84 0.89 0.94 1 1.06 1.13 1.2 1.27 1.36 1.45 1.55 1.65 1.76 1.88 2 2.13 2.28 2.43 2.59 2.76 2.95 3.14 3.35 3.57 3.81 4.07 4.34 4.63 4.93 5.26
+S	SkillGemSiphoningStrike	attack	Area,Attack,Lightning,Melee,Strike	Quarterstaff	0	0		0.75 0.82 0.91 0.99 1.07 1.15 1.23 1.3 1.37 1.44 1.51 1.58 1.66 1.75 1.83 1.92 2.02 2.12 2.23 2.34 2.46 2.58 2.71 2.84 2.99 3.13 3.29 3.46 3.63 3.81 4 4.2 4.41 4.63 4.86 5.11 5.36 5.63 5.91 6.21
+S	SkillGemSkewer	attack	Attack,Melee,Physical,Strike	One Hand Sword,Two Hand Sword	0	0		0.9 0.99 1.09 1.19 1.28 1.38 1.47 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.2 2.31 2.42 2.55 2.67 2.81 2.95 3.09 3.25 3.41 3.58 3.76 3.95 4.15 4.35 4.57 4.8 5.04 5.29 5.56 5.84 6.13 6.43 6.76 7.09 7.45
+S	SkillGemSlicingWinds	attack	Area,Attack	One Hand Sword,Two Hand Sword	0	0		0.25 0.27 0.3 0.33 0.35 0.38 0.4 0.42 0.44 0.46 0.48 0.5 0.52 0.54 0.56 0.58 0.6 0.62 0.64 0.66 0.68 0.7 0.73 0.75 0.78 0.8 0.83 0.86 0.88 0.91 0.94 0.98 1.01 1.04 1.08 1.11 1.15 1.19 1.23 1.27
+S	SkillGemSnipe	attack	Area,Attack,Bow,Cold,Projectile	Bow	0	0		1 1.1 1.21 1.32 1.42 1.53 1.64 1.74 1.82 1.91 2.01 2.11 2.22 2.33 2.44 2.57 2.69 2.83 2.97 3.12 3.27 3.44 3.61 3.79 3.98 4.18 4.39 4.61 4.84 5.08 5.33 5.6 5.88 6.18 6.48 6.81 7.15 7.51 7.88 8.28
+S	SkillGemSolarOrb	spell	Area,Fire,Spell		0	7		Fire:4.5 Fire:6.5 Fire:10 Fire:13.5 Fire:17.5 Fire:22.5 Fire:27.5 Fire:34 Fire:41.5 Fire:50.5 Fire:61 Fire:71 Fire:82.5 Fire:96 Fire:111.5 Fire:128.5 Fire:148.5 Fire:171 Fire:196.5 Fire:226 Fire:259.5 Fire:298 Fire:342.5 Fire:393 Fire:451.5 Fire:519 Fire:596.5 Fire:686 Fire:789.5 Fire:909 Fire:1048 Fire:1209 Fire:1396 Fire:1613.5 Fire:1867.5 Fire:2163 Fire:2508.5 Fire:2912.5 Fire:3386.5 Fire:3942
+S	SkillGemSoulrend	spell	Chaos,Projectile,Spell		0	7		Chaos:2.5 Chaos:3 Chaos:4.5 Chaos:5.5 Chaos:7 Chaos:8.5 Chaos:10.5 Chaos:12.5 Chaos:14.5 Chaos:17.5 Chaos:20 Chaos:23.5 Chaos:27 Chaos:31.5 Chaos:36 Chaos:41.5 Chaos:47 Chaos:54 Chaos:61.5 Chaos:70 Chaos:79 Chaos:90 Chaos:102.5 Chaos:116 Chaos:132 Chaos:150 Chaos:170 Chaos:193 Chaos:220 Chaos:250 Chaos:284 Chaos:323 Chaos:368 Chaos:419.5 Chaos:478.5 Chaos:545.5 Chaos:623 Chaos:712.5 Chaos:815.5 Chaos:934
+S	SkillGemSpark	spell	Lightning,Projectile,Spell		0	9		Lightning:5.5 Lightning:7 Lightning:9 Lightning:11 Lightning:13.5 Lightning:17 Lightning:20 Lightning:23.5 Lightning:28 Lightning:32 Lightning:37.5 Lightning:42.5 Lightning:49 Lightning:56 Lightning:63 Lightning:71 Lightning:80.5 Lightning:90.5 Lightning:101.5 Lightning:113.5 Lightning:127.5 Lightning:142.5 Lightning:159.5 Lightning:178 Lightning:199 Lightning:221.5 Lightning:247.5 Lightning:276 Lightning:307.5 Lightning:342.5 Lightning:382 Lightning:426 Lightning:474.5 Lightning:529.5 Lightning:590.5 Lightning:659 Lightning:736 Lightning:821.5 Lightning:918 Lightning:1026
+S	SkillGemSpearOfSolaris	attack	Area,Attack,Fire,Projectile,Spear	Spear	0	0	Fire:75	1.5 1.65 1.83 2 2.18 2.36 2.55 2.73 2.9 3.08 3.28 3.5 3.74 3.99 4.27 4.58 4.92 5.28 5.68 6.12 6.6 7.11 7.66 8.25 8.89 9.57 10.31 11.11 11.97 12.89 13.89 14.96 16.12 17.37 18.71 20.16 21.71 23.39 25.2 27.15
+S	SkillGemSpearfield	attack	Area,Attack,Melee,Spear	Spear	0	0		0.5 0.55 0.61 0.67 0.73 0.79 0.85 0.91 0.97 1.03 1.09 1.17 1.25 1.33 1.42 1.53 1.64 1.76 1.89 2.04 2.2 2.37 2.55 2.75 2.96 3.19 3.44 3.7 3.99 4.3 4.63 4.99 5.37 5.79 6.24 6.72 7.24 7.8 8.4 9.05
+S	SkillGemSpiralVolley	attack	Attack,Bow,Projectile	Bow	0	0		0.66 0.73 0.8 0.87 0.94 1.01 1.08 1.15 1.2 1.26 1.33 1.39 1.46 1.54 1.61 1.69 1.78 1.87 1.96 2.06 2.16 2.27 2.38 2.5 2.63 2.76 2.9 3.04 3.19 3.35 3.52 3.7 3.88 4.08 4.28 4.49 4.72 4.95 5.2 5.46
+S	SkillGemSpiritsOfSolerai	spell	Area,Fire,Spell		0	7		Fire:2 Fire:2.5 Fire:3.5 Fire:5 Fire:6 Fire:7.5 Fire:8.5 Fire:10 Fire:12 Fire:14 Fire:16.5 Fire:19 Fire:21.5 Fire:25 Fire:28.5 Fire:32.5 Fire:37 Fire:42 Fire:47.5 Fire:54 Fire:61 Fire:68.5 Fire:77.5 Fire:87.5 Fire:98.5 Fire:111.5 Fire:125.5 Fire:141.5 Fire:160 Fire:180 Fire:203.5 Fire:230 Fire:259.5 Fire:293.5 Fire:331.5 Fire:375 Fire:425 Fire:481.5 Fire:546 Fire:619.5
+S	SkillGemStaggeringPalm	attack	Area,Attack,Melee,Physical,Strike	Quarterstaff	0	0		0.8 0.88 0.97 1.06 1.14 1.22 1.31 1.39 1.46 1.53 1.61 1.69 1.77 1.86 1.96 2.05 2.16 2.26 2.38 2.5 2.62 2.75 2.89 3.03 3.18 3.34 3.51 3.69 3.87 4.06 4.27 4.48 4.7 4.94 5.19 5.45 5.72 6 6.31 6.62
+S	SkillGemStampede	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		0.4 0.44 0.48 0.53 0.57 0.61 0.66 0.69 0.73 0.77 0.8 0.84 0.89 0.93 0.98 1.03 1.08 1.13 1.19 1.25 1.31 1.38 1.44 1.52 1.59 1.67 1.76 1.84 1.94 2.03 2.13 2.24 2.35 2.47 2.59 2.72 2.86 3 3.15 3.31
+S	SkillGemStormLance	attack	Area,Attack,Lightning,Projectile,Spear	Spear	0	0	Lightning:30	0.6 0.66 0.73 0.79 0.85 0.92 0.98 1.04 1.09 1.15 1.21 1.27 1.33 1.4 1.47 1.54 1.62 1.7 1.78 1.87 1.96 2.06 2.17 2.27 2.39 2.51 2.63 2.76 2.9 3.05 3.2 3.36 3.53 3.71 3.89 4.08 4.29 4.5 4.73 4.97
+S	SkillGemStormWave	attack	Area,Attack,Lightning,Melee	Quarterstaff	0	0	Lightning:80	1.1 1.21 1.33 1.45 1.57 1.68 1.8 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97 4.17 4.38 4.6 4.83 5.07 5.32 5.59 5.87 6.16 6.47 6.79 7.13 7.49 7.86 8.26 8.67 9.1
+S	SkillGemStormblastBolts	attack	Area,Attack,Lightning	Crossbow	0	0	Lightning:60	0.2 0.22 0.24 0.26 0.29 0.31 0.33 0.35 0.37 0.4 0.42 0.44 0.47 0.5 0.53 0.56 0.6 0.64 0.68 0.72 0.77 0.82 0.88 0.94 1 1.07 1.14 1.21 1.29 1.38 1.47 1.57 1.68 1.79 1.91 2.03 2.17 2.31 2.47 2.63
+S	SkillGemStormcallerArrow	attack	Area,Attack,Bow,Lightning,Projectile	Bow	0	0	Lightning:80	0.2 0.22 0.24 0.26 0.28 0.31 0.33 0.35 0.36 0.38 0.4 0.42 0.44 0.47 0.49 0.51 0.54 0.57 0.59 0.62 0.65 0.69 0.72 0.76 0.8 0.84 0.88 0.92 0.97 1.02 1.07 1.12 1.18 1.24 1.3 1.36 1.43 1.5 1.58 1.66
+S	SkillGemSulphiteGrenade	attack	Area,Attack,Lightning,Projectile	Crossbow	1	0	Lightning:80	1 1.1 1.22 1.33 1.45 1.57 1.7 1.82 1.93 2.05 2.19 2.33 2.49 2.66 2.85 3.05 3.28 3.52 3.79 4.08 4.4 4.74 5.1 5.5 5.92 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.47 13.44 14.48 15.59 16.8 18.1
+S	SkillGemSunder	attack	Area,Attack,Melee,Slam	One Hand Mace,Two Hand Mace	0	0		1.6 1.76 1.95 2.14 2.32 2.51 2.71 2.91 3.09 3.29 3.5 3.73 3.98 4.26 4.56 4.89 5.24 5.64 6.06 6.53 7.04 7.58 8.17 8.8 9.48 10.21 11 11.85 12.77 13.75 14.82 15.96 17.2 18.52 19.96 21.5 23.16 24.95 26.88 28.96
+S	SkillGemSuperchargedSlam	attack	Area,Attack,Melee,Slam	Two Hand Mace	0	0		0.7 0.77 0.85 0.93 1 1.08 1.16 1.24 1.31 1.38 1.46 1.55 1.64 1.74 1.85 1.97 2.09 2.23 2.38 2.54 2.7 2.88 3.08 3.28 3.5 3.73 3.98 4.25 4.53 4.83 5.15 5.5 5.86 6.25 6.67 7.12 7.59 8.09 8.63 9.21
+S	SkillGemTempestBell	attack	Area,Attack,Melee	Quarterstaff	1	0		1 1.1 1.22 1.33 1.45 1.57 1.7 1.82 1.93 2.05 2.19 2.33 2.49 2.66 2.85 3.05 3.28 3.52 3.79 4.08 4.4 4.74 5.1 5.5 5.92 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.47 13.44 14.48 15.59 16.8 18.1
+S	SkillGemTempestFlurry	attack	Area,Attack,Lightning,Melee,Strike	Quarterstaff	0	0	Lightning:60	0.45 0.49 0.54 0.59 0.64 0.69 0.74 0.78 0.82 0.86 0.9 0.95 1 1.05 1.1 1.15 1.21 1.27 1.34 1.4 1.47 1.55 1.62 1.71 1.79 1.88 1.97 2.07 2.18 2.29 2.4 2.52 2.65 2.78 2.92 3.06 3.22 3.38 3.55 3.72
+S	SkillGemThrashingVines	spell	Area,Physical,Spell		0	10		Physical:6.5 Physical:9 Physical:12.5 Physical:16 Physical:20 Physical:25 Physical:30 Physical:36 Physical:42.5 Physical:49 Physical:57.5 Physical:66 Physical:76 Physical:87.5 Physical:100 Physical:113.5 Physical:129 Physical:146.5 Physical:166.5 Physical:188.5 Physical:212.5 Physical:240.5 Physical:271.5 Physical:306.5 Physical:345.5 Physical:390 Physical:439.5 Physical:496 Physical:559 Physical:631 Physical:712.5 Physical:804 Physical:908.5 Physical:1026.5 Physical:1161 Physical:1313.5 Physical:1487.5 Physical:1685 Physical:1911 Physical:2168.5
+S	SkillGemThunderousLeap	attack	Area,Attack,Lightning,Melee,Slam,Spear	Spear	0	0	Lightning:70	1.1 1.21 1.34 1.47 1.6 1.73 1.87 2 2.12 2.26 2.41 2.57 2.74 2.93 3.13 3.36 3.61 3.87 4.17 4.49 4.84 5.21 5.62 6.05 6.52 7.02 7.56 8.15 8.78 9.46 10.19 10.97 11.82 12.74 13.72 14.78 15.92 17.15 18.48 19.91
+S	SkillGemThunderstorm	spell	Area,Lightning,Spell		0	9		Lightning:3 Lightning:4 Lightning:5.5 Lightning:7 Lightning:8.5 Lightning:10.5 Lightning:12.5 Lightning:15 Lightning:18 Lightning:21 Lightning:24.5 Lightning:28.5 Lightning:33.5 Lightning:39 Lightning:45 Lightning:52.5 Lightning:60 Lightning:69 Lightning:79.5 Lightning:92 Lightning:105 Lightning:121 Lightning:139 Lightning:159.5 Lightning:183 Lightning:210.5 Lightning:242 Lightning:278 Lightning:320 Lightning:368.5 Lightning:425 Lightning:490.5 Lightning:566 Lightning:654.5 Lightning:757 Lightning:877 Lightning:1017 Lightning:1181 Lightning:1373 Lightning:1598.5
+S	SkillGemTornadoShot	attack	Area,Attack,Bow,Physical	Bow	0	0		0.5 0.55 0.6 0.66 0.71 0.77 0.82 0.87 0.91 0.96 1.01 1.06 1.11 1.16 1.22 1.28 1.35 1.41 1.49 1.56 1.64 1.72 1.81 1.9 1.99 2.09 2.19 2.3 2.42 2.54 2.67 2.8 2.94 3.09 3.24 3.4 3.57 3.75 3.94 4.14
+S	SkillGemToxicDomain	attack	Area,Attack,Chaos,Physical	Bow,Crossbow,Spear	0	0		0.38 0.42 0.46 0.5 0.54 0.59 0.63 0.67 0.71 0.75 0.79 0.84 0.89 0.95 1.01 1.07 1.14 1.21 1.29 1.38 1.47 1.57 1.67 1.78 1.9 2.03 2.16 2.31 2.46 2.62 2.8 2.98 3.18 3.4 3.62 3.86 4.12 4.39 4.69 5
+S	SkillGemToxicGrowth	attack	Area,Attack,Bow,Chaos,Projectile	Bow	0	0		0.2 0.22 0.24 0.26 0.28 0.31 0.33 0.35 0.36 0.38 0.4 0.42 0.44 0.47 0.49 0.51 0.54 0.57 0.59 0.62 0.65 0.69 0.72 0.76 0.8 0.84 0.88 0.92 0.97 1.02 1.07 1.12 1.18 1.24 1.3 1.36 1.43 1.5 1.58 1.66
+S	SkillGemTrailOfCaltrops	attack	Area,Attack,Physical,Projectile,Triggered		0	5		0.35 0.39 0.43 0.47 0.51 0.55 0.59 0.64 0.68 0.72 0.77 0.82 0.87 0.93 1 1.07 1.15 1.23 1.33 1.43 1.54 1.66 1.79 1.92 2.07 2.23 2.41 2.59 2.79 3.01 3.24 3.49 3.76 4.05 4.37 4.7 5.07 5.46 5.88 6.33
+S	SkillGemTwister	attack	Area,Attack,Projectile,Spear	Spear	0	0		0.65 0.71 0.78 0.85 0.92 0.98 1.04 1.1 1.14 1.19 1.24 1.29 1.34 1.39 1.44 1.5 1.55 1.6 1.66 1.71 1.77 1.83 1.89 1.95 2.02 2.08 2.15 2.23 2.3 2.38 2.45 2.54 2.62 2.71 2.8 2.89 2.99 3.08 3.19 3.29
+S	SkillGemUnearth	spell	Area,Minion,Physical,Spell		0	15		Physical:5 Physical:6.5 Physical:9 Physical:11.5 Physical:15 Physical:18 Physical:22 Physical:26 Physical:31 Physical:36.5 Physical:42.5 Physical:49.5 Physical:57.5 Physical:66 Physical:75.5 Physical:86.5 Physical:99 Physical:112.5 Physical:128.5 Physical:146.5 Physical:166.5 Physical:189 Physical:215 Physical:244 Physical:277.5 Physical:315 Physical:357.5 Physical:406 Physical:461.5 Physical:524.5 Physical:596.5 Physical:678.5 Physical:772.5 Physical:880.5 Physical:1004 Physical:1146 Physical:1309 Physical:1496.5 Physical:1712.5 Physical:1961
+S	SkillGemUniqueBreachLightningBolt	spell	Area,Lightning,Spell,Triggered		1	10		Lightning:8 Lightning:11 Lightning:15.5 Lightning:20 Lightning:26 Lightning:32.5 Lightning:40.5 Lightning:49.5 Lightning:60 Lightning:72 Lightning:86.5 Lightning:100.5 Lightning:116.5 Lightning:133.5 Lightning:153.5 Lightning:176 Lightning:201 Lightning:229.5 Lightning:261 Lightning:297.5 Lightning:338 Lightning:384 Lightning:437 Lightning:496 Lightning:563 Lightning:639.5 Lightning:726.5 Lightning:824.5 Lightning:937.5 Lightning:1065.5 Lightning:1211.5 Lightning:1379 Lightning:1570 Lightning:1789 Lightning:2040 Lightning:2328.5 Lightning:2659.5 Lightning:3040 Lightning:3479 Lightning:3984.5
+S	SkillGemUniqueDuskVigilTriggeredBlazingCluster	spell	Area,Fire,Projectile,Spell,Triggered		0	7		Fire:8.5 Fire:11 Fire:15 Fire:19.5 Fire:24.5 Fire:30 Fire:36.5 Fire:43.5 Fire:51.5 Fire:61 Fire:71 Fire:82.5 Fire:95 Fire:110 Fire:126 Fire:144 Fire:165 Fire:188 Fire:214 Fire:244 Fire:277.5 Fire:315 Fire:358.5 Fire:406.5 Fire:462 Fire:524.5 Fire:596 Fire:676.5 Fire:769 Fire:874 Fire:994 Fire:1131 Fire:1288 Fire:1467.5 Fire:1673.5 Fire:1910 Fire:2181.5 Fire:2494 Fire:2853.5 Fire:3268.5
+S	SkillGemUniqueEarthboundTriggeredSpark	spell	Cold,Lightning,Projectile,Spell,Triggered		0	9		Lightning:5.5 Lightning:7 Lightning:9 Lightning:11 Lightning:13.5 Lightning:17 Lightning:20 Lightning:23.5 Lightning:28 Lightning:32 Lightning:37.5 Lightning:42.5 Lightning:49 Lightning:56 Lightning:63 Lightning:71 Lightning:80.5 Lightning:90.5 Lightning:101.5 Lightning:113.5 Lightning:127.5 Lightning:142.5 Lightning:159.5 Lightning:178 Lightning:199 Lightning:221.5 Lightning:247.5 Lightning:276 Lightning:307.5 Lightning:342.5 Lightning:382 Lightning:426 Lightning:474.5 Lightning:529.5 Lightning:590.5 Lightning:659 Lightning:736 Lightning:821.5 Lightning:918 Lightning:1026
+S	SkillGemValakosCharge	spell	Area,Lightning,Spell,Triggered		1	9		Lightning:34 Lightning:46 Lightning:62.5 Lightning:81.5 Lightning:102.5 Lightning:126.5 Lightning:153 Lightning:183 Lightning:217 Lightning:254.5 Lightning:297.5 Lightning:345.5 Lightning:399 Lightning:459.5 Lightning:528 Lightning:604 Lightning:690.5 Lightning:788 Lightning:898 Lightning:1022 Lightning:1162 Lightning:1321 Lightning:1500.5 Lightning:1704.5 Lightning:1936 Lightning:2198 Lightning:2496.5 Lightning:2835.5 Lightning:3222 Lightning:3662.5 Lightning:4166 Lightning:4740 Lightning:5397.5 Lightning:6150 Lightning:7013 Lightning:8003 Lightning:9141 Lightning:10450.5 Lightning:11958 Lightning:13697
+S	SkillGemVaultingImpact	attack	Area,Attack,Melee,Physical,Slam	Quarterstaff	0	0		1.6 1.76 1.93 2.1 2.25 2.41 2.57 2.7 2.82 2.93 3.05 3.18 3.3 3.43 3.55 3.68 3.81 3.95 4.08 4.22 4.36 4.5 4.65 4.81 4.97 5.13 5.3 5.48 5.66 5.85 6.04 6.24 6.45 6.66 6.88 7.11 7.35 7.59 7.84 8.1
+S	SkillGemVileDisruption	spell	Area,Physical,Spell		0	15		Physical:16 Physical:21.5 Physical:29.5 Physical:38.5 Physical:48.5 Physical:60 Physical:73.5 Physical:88.5 Physical:105 Physical:124.5 Physical:146 Physical:171 Physical:199 Physical:231 Physical:267.5 Physical:309 Physical:356.5 Physical:411 Physical:472.5 Physical:543.5 Physical:624 Physical:717 Physical:823.5 Physical:946 Physical:1086 Physical:1248.5 Physical:1435 Physical:1650 Physical:1899 Physical:2187.5 Physical:2521.5 Physical:2908.5 Physical:3358.5 Physical:3882.5 Physical:4492.5 Physical:5204 Physical:6035 Physical:7007.5 Physical:8147.5 Physical:9484
+S	SkillGemVineArrow	attack	Area,Attack,Bow,Chaos	Bow	0	0		0.7 0.77 0.85 0.92 1 1.07 1.15 1.22 1.28 1.34 1.41 1.48 1.55 1.63 1.71 1.8 1.89 1.98 2.08 2.18 2.29 2.41 2.53 2.65 2.79 2.93 3.07 3.23 3.39 3.56 3.73 3.92 4.12 4.32 4.54 4.77 5 5.25 5.52 5.79
+S	SkillGemViperStrike	attack	Area,Attack,Chaos,Melee,Strike	Dagger	0	0		0.6 0.66 0.73 0.79 0.86 0.93 1 1.06 1.12 1.19 1.25 1.33 1.41 1.5 1.59 1.69 1.8 1.91 2.04 2.17 2.32 2.47 2.64 2.81 3 3.2 3.41 3.64 3.88 4.14 4.42 4.71 5.03 5.36 5.72 6.1 6.51 6.94 7.4 7.89
+S	SkillGemVipersBite	attack	Area,Attack,Chaos,Melee,Strike	Dagger	0	0		1 1.1 1.21 1.32 1.42 1.53 1.64 1.74 1.82 1.91 2.01 2.11 2.22 2.33 2.44 2.57 2.69 2.83 2.97 3.12 3.27 3.44 3.61 3.79 3.98 4.18 4.39 4.61 4.84 5.08 5.33 5.6 5.88 6.18 6.48 6.81 7.15 7.51 7.88 8.28
+S	SkillGemVolatileDead	spell	Area,Fire,Spell		0	7		Fire:3.5 Fire:4 Fire:4.5 Fire:5 Fire:6 Fire:7 Fire:8 Fire:9 Fire:10 Fire:11 Fire:12.5 Fire:13.5 Fire:15 Fire:16 Fire:17.5 Fire:18.5 Fire:20 Fire:21.5 Fire:23 Fire:24.5 Fire:26 Fire:27.5 Fire:29.5 Fire:31 Fire:33 Fire:35 Fire:36.5 Fire:38.5 Fire:40.5 Fire:42.5 Fire:44.5 Fire:46.5 Fire:49 Fire:51 Fire:53.5 Fire:55.5 Fire:58 Fire:60 Fire:62.5 Fire:65
+S	SkillGemVolcanicFissure	attack	Area,Attack,Fire,Melee,Slam	One Hand Mace,Two Hand Mace	0	0	Fire:80	0.63 0.69 0.76 0.82 0.89 0.95 1.01 1.06 1.11 1.16 1.2 1.25 1.3 1.35 1.4 1.45 1.5 1.55 1.61 1.66 1.72 1.77 1.83 1.89 1.96 2.02 2.09 2.16 2.23 2.3 2.38 2.46 2.54 2.62 2.71 2.8 2.89 2.99 3.09 3.19
+S	SkillGemVolcano	spell	Area,Fire,Projectile,Spell		0	8		Fire:5 Fire:6.5 Fire:9 Fire:12.5 Fire:15 Fire:19 Fire:23 Fire:27.5 Fire:32.5 Fire:38.5 Fire:45 Fire:52.5 Fire:61 Fire:71 Fire:81.5 Fire:93.5 Fire:107.5 Fire:123.5 Fire:141 Fire:161.5 Fire:184.5 Fire:211 Fire:241 Fire:275 Fire:314 Fire:359 Fire:410 Fire:469 Fire:536 Fire:613.5 Fire:702.5 Fire:805 Fire:922.5 Fire:1059 Fire:1216.5 Fire:1398.5 Fire:1609.5 Fire:1854.5 Fire:2139 Fire:2470
+S	SkillGemVoltaicGrenade	attack	Area,Attack,Lightning,Projectile	Crossbow	1	0	Lightning:80	0.8 0.88 0.97 1.07 1.16 1.26 1.36 1.45 1.54 1.64 1.75 1.87 1.99 2.13 2.28 2.44 2.62 2.82 3.03 3.27 3.52 3.79 4.08 4.4 4.74 5.11 5.5 5.93 6.38 6.88 7.41 7.98 8.6 9.26 9.98 10.75 11.58 12.48 13.44 14.48
+S	SkillGemWalkingCalamity	attack	Area,Attack,Fire,Triggered	Talisman	0	0	Fire:100	0.6 0.66 0.73 0.8 0.87 0.94 1.02 1.09 1.16 1.23 1.31 1.4 1.49 1.6 1.71 1.83 1.97 2.11 2.27 2.45 2.64 2.84 3.06 3.3 3.55 3.83 4.13 4.44 4.79 5.16 5.56 5.99 6.45 6.95 7.48 8.06 8.69 9.36 10.08 10.86
+S	SkillGemWaveOfFrost	attack	Area,Attack,Cold,Melee	Quarterstaff	0	0	Cold:80	0.75 0.82 0.91 0.99 1.07 1.16 1.25 1.33 1.4 1.48 1.57 1.66 1.76 1.87 1.98 2.11 2.24 2.39 2.55 2.72 2.9 3.09 3.3 3.52 3.75 4 4.27 4.55 4.85 5.18 5.52 5.89 6.28 6.7 7.15 7.62 8.13 8.67 9.25 9.87
+S	SkillGemWhirlingAssault	attack	Area,Attack,Melee,Strike	Quarterstaff	0	0		0.4 0.44 0.49 0.53 0.58 0.63 0.68 0.73 0.77 0.82 0.87 0.93 1 1.06 1.14 1.22 1.31 1.41 1.52 1.63 1.76 1.9 2.04 2.2 2.37 2.55 2.75 2.96 3.19 3.44 3.7 3.99 4.3 4.63 4.99 5.37 5.79 6.24 6.72 7.24
+S	SkillGemWhirlingBlades	attack	Attack,Physical,Projectile	Dagger	0	0		0.3 0.33 0.36 0.4 0.43 0.46 0.49 0.52 0.54 0.57 0.59 0.62 0.65 0.68 0.71 0.74 0.77 0.8 0.84 0.87 0.91 0.94 0.98 1.03 1.07 1.11 1.16 1.21 1.26 1.31 1.37 1.43 1.49 1.55 1.61 1.68 1.75 1.83 1.9 1.98
+S	SkillGemWhirlingSlash	attack	Area,Attack,Melee,Spear,Strike	Spear	0	0		0.7 0.77 0.85 0.92 1 1.07 1.15 1.22 1.28 1.34 1.41 1.48 1.55 1.63 1.71 1.8 1.89 1.98 2.08 2.18 2.29 2.41 2.53 2.65 2.79 2.93 3.07 3.23 3.39 3.56 3.73 3.92 4.12 4.32 4.54 4.77 5 5.25 5.52 5.79
+S	SkillGemWhirlwindLance	attack	Area,Attack,Projectile,Spear	Spear	0	0		1.1 1.21 1.33 1.45 1.57 1.68 1.8 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97 4.17 4.38 4.6 4.83 5.07 5.32 5.59 5.87 6.16 6.47 6.79 7.13 7.49 7.86 8.26 8.67 9.1
+S	SkillGemWindBlast	attack	Area,Attack,Melee	Quarterstaff	0	0		0.95 1.05 1.15 1.25 1.35 1.45 1.56 1.65 1.73 1.82 1.91 2.01 2.11 2.21 2.32 2.44 2.56 2.69 2.82 2.96 3.11 3.27 3.43 3.6 3.78 3.97 4.17 4.38 4.6 4.83 5.07 5.32 5.59 5.87 6.16 6.47 6.79 7.13 7.49 7.86
+S	SkillGemWindDancer	attack	Area,Attack,Triggered	Bow,Claw,Crossbow,Dagger,Flail,One Hand Axe,One Hand Mace,One Hand Sword,Quarterstaff,Spear,Talisman,Two Hand Axe,Two Hand Mace,Two Hand Sword	1	0		0.2 0.22 0.24 0.27 0.29 0.31 0.34 0.36 0.39 0.41 0.44 0.47 0.5 0.53 0.57 0.61 0.66 0.7 0.76 0.82 0.88 0.95 1.02 1.1 1.18 1.28 1.38 1.48 1.6 1.72 1.85 2 2.15 2.32 2.49 2.69 2.9 3.12 3.36 3.62
+S	SkillGemWindSerpentsFury	attack	Area,Attack,Melee,Spear	Spear	0	0		1.65 1.82 2 2.18 2.36 2.55 2.74 2.92 3.08 3.26 3.45 3.66 3.88 4.11 4.37 4.64 4.94 5.26 5.6 5.98 6.37 6.8 7.25 7.74 8.25 8.8 9.39 10.01 10.68 11.39 12.15 12.96 13.82 14.74 15.72 16.77 17.89 19.08 20.35 21.71
+S	SkillGemWingBlast	attack	Area,Attack,Melee	Talisman	0	0		0.85 0.93 1.03 1.12 1.21 1.3 1.39 1.48 1.55 1.63 1.71 1.79 1.88 1.98 2.08 2.18 2.29 2.4 2.52 2.65 2.78 2.92 3.07 3.22 3.38 3.55 3.73 3.92 4.11 4.32 4.53 4.76 5 5.25 5.51 5.79 6.08 6.38 6.7 7.03
+S	SkillGemWolfCrossSlash	attack	Area,Attack,Melee	Talisman	1	0		0.65 0.71 0.79 0.86 0.93 1 1.08 1.15 1.21 1.28 1.36 1.44 1.53 1.62 1.72 1.83 1.95 2.07 2.21 2.35 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.94 4.21 4.49 4.79 5.1 5.44 5.81 6.19 6.61 7.05 7.52 8.02 8.55
+S	SkillGemWolfLunarBlessing	attack	Area,Attack,Cold,Triggered	Talisman	1	0	Cold:100	0.65 0.71 0.79 0.86 0.93 1 1.08 1.15 1.21 1.28 1.36 1.44 1.53 1.62 1.72 1.83 1.95 2.07 2.21 2.35 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.94 4.21 4.49 4.79 5.1 5.44 5.81 6.19 6.61 7.05 7.52 8.02 8.55
+S	SkillGemWolfPounce	attack	Area,Attack,Melee,Slam	Talisman	1	0		1 1.1 1.21 1.32 1.42 1.53 1.64 1.74 1.82 1.91 2.01 2.11 2.22 2.33 2.44 2.57 2.69 2.83 2.97 3.12 3.27 3.44 3.61 3.79 3.98 4.18 4.39 4.61 4.84 5.08 5.33 5.6 5.88 6.18 6.48 6.81 7.15 7.51 7.88 8.28
+S	SkillGemWorldcutter	attack	Area,Attack,Melee,Strike	Two Hand Sword	0	0		0.92 1.01 1.11 1.22 1.32 1.42 1.53 1.63 1.72 1.82 1.92 2.04 2.16 2.29 2.43 2.59 2.75 2.93 3.12 3.33 3.55 3.79 4.04 4.31 4.6 4.91 5.23 5.58 5.95 6.35 6.77 7.23 7.71 8.22 8.77 9.35 9.97 10.64 11.35 12.1
+S	SkillGemWyvernDevour	attack	Area,Attack,Melee,Slam	Talisman	0	0		0.65 0.71 0.79 0.86 0.93 1 1.08 1.15 1.21 1.28 1.36 1.44 1.53 1.62 1.72 1.83 1.95 2.07 2.21 2.35 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.94 4.21 4.49 4.79 5.1 5.44 5.81 6.19 6.61 7.05 7.52 8.02 8.55
+S	SkillGemWyvernFlameBreath	attack	Area,Attack,Fire	Talisman	1	0	Fire:100	0.3 0.33 0.36 0.4 0.43 0.46 0.5 0.53 0.56 0.59 0.63 0.66 0.7 0.75 0.79 0.84 0.9 0.96 1.02 1.09 1.16 1.24 1.32 1.41 1.5 1.6 1.71 1.82 1.94 2.07 2.21 2.36 2.51 2.68 2.86 3.05 3.25 3.47 3.7 3.95
+W	Aberrant Sledge	104.5,0,0,0,0	5	1.2
+W	Abyssal Flail	48.5,0,0,0,0	10	1.45
+W	Adherent Bow	47,0,0,0,23	5	1.2
+W	Aegis Quarterstaff	83.5,0,0,0,0	10	1.3
+W	Aeonic Quarterstaff	65.5,0,0,0,0	10	1.3
+W	Akoyan Club	66.5,0,0,0,0	5	1.4
+W	Akoyan Spear	53,0,0,0,0	7.5	1.55
+W	Alloy Crossbow	29,0,0,0,0	5	1.65
+W	Alpha Talisman	89,0,0,0,0	9	1.25
+W	Amphora Trap	57.5,0,0,0,0	10	1.75
+W	Ancestral Sword	84.5,0,0,0,0	5	1.25
+W	Anima Quarterstaff	63,0,0,0,0	10	1.3
+W	Anvil Maul	101.5,0,0,0,0	5	1.1
+W	Arced Blade	42.5,0,0,0,0	5	1.3
+W	Arced Claw	29,0,0,0,0	5	1.65
+W	Arched Greataxe	35,0,0,0,0	5	1.15
+W	Arcing Quarterstaff	33,0,0,38,0	10	1.35
+W	Arming Longsword	71,0,0,0,0	5	1.2
+W	Armoured Claw	45,0,0,0,0	5	1.55
+W	Arsonist's Trap	50.5,27,0,0,0	10	1.65
+W	Artillery Bow	44,0,0,0,0	5	1.15
+W	Ashbark Talisman	79,33.5,0,0,0	8	1.2
+W	Balanced Longsword	108,0,0,0,0	5	1.2
+W	Bandit Hatchet	22,0,0,0,0	5	1.5
+W	Bandit Mace	55.5,0,0,0,0	5	1.4
+W	Barbarous Quarterstaff	56,0,0,0,0	13	1.3
+W	Barbed Spear	29,0,0,0,0	6	1.5
+W	Barrier Quarterstaff	49.5,0,0,0,0	10	1.3
+W	Basket Trap	7.5,0,0,0,0	10	1.8
+W	Bastard Sword	17,0,0,0,0	5	1.25
+W	Battle Axe	48,0,0,0,0	5	1.5
+W	Battle Pick	42,0,0,0,0	7	1.4
+W	Bearded Axe	14.5,0,0,0,0	5	1.45
+W	Blackfire Crossbow	38.5,21,0,0,0	5	1.5
+W	Blacksmith Maul	76.5,0,0,0,0	5	1.1
+W	Bladed Quarterstaff	67.5,0,0,0,0	10	1.35
+W	Bladed Spear	47.5,0,0,0,0	5	1.5
+W	Bladed Trap	25.5,0,0,0,0	14	1.75
+W	Bleak Crossbow	59.5,0,0,0,0	5	1.55
+W	Bloodletting Dagger	23.5,0,0,0,0	15	1.7
+W	Boarding Hatchet	39.5,0,0,0,0	5	1.55
+W	Bolting Quarterstaff	58,0,0,50.5,0	10	1.35
+W	Bombard Crossbow	33.5,0,0,0,0	5	1.55
+W	Branched Spear	46,0,0,0,0	5	1.55
+W	Brazier Trap	19,9.5,0,0,0	10	1.65
+W	Brigand Mace	30.5,0,0,0,0	5	1.4
+W	Broad Spear	40,0,0,0,0	5	1.4
+W	Broadsword	10.5,0,0,0,0	5	1.5
+W	Calescent Hammer	30.5,30.5,0,0,0	5	1.4
+W	Cannonade Crossbow	54.5,0,0,0,0	5	1.55
+W	Carving Hatchet	31.5,0,0,0,0	5	1.5
+W	Cavalry Bow	65.5,0,0,0,0	5	1.2
+W	Ceremonial Halberd	83,0,0,0,0	5	1.2
+W	Chain Flail	11,0,0,0,0	10	1.45
+W	Changeling Talisman	10.5,0,0,0,0	8	1.25
+W	Charged Dirk	29,0,0,12,0	15	1.7
+W	Charred Shortsword	21.5,9,0,0,0	5	1.45
+W	Chieftain Bow	58.5,0,0,0,0	5	1.15
+W	Chieftain Sword	55.5,0,0,0,0	5	1.25
+W	Cinderbark Talisman	18.5,8,0,0,0	8	1.2
+W	Cinquedea	30,0,0,0,0	15	1.75
+W	Clamping Trap	15.5,0,0,0,0	10	1.7
+W	Clay Trap	11,0,0,0,0	10	1.75
+W	Claymore	79,0,0,0,0	5	1.2
+W	Clockwork Trap	44.5,0,0,0,0	10	1.8
+W	Commander Sword	47,0,0,0,0	5	1.45
+W	Composite Bow	25,0,0,0,0	5	1.2
+W	Condemned Talisman	84.5,0,0,0,0	9	1.15
+W	Conduit Trap	29.5,0,0,9.5,0	10	1.75
+W	Conscripted Instrument	62,0,0,0,0	5	1.65
+W	Construct Crossbow	39.5,0,0,0,0	5	1.55
+W	Construct Hammer	41,0,0,0,0	5	1.3
+W	Corroded Longsword	11.5,0,0,0,0	5	1.3
+W	Coursing Spear	41.5,0,0,0,0	5	1.55
+W	Covetous Blade	83,0,0,0,0	5	1.25
+W	Crackling Quarterstaff	14.5,0,0,18,0	10	1.35
+W	Crescent Axe	27.5,0,0,0,0	6.5	1.4
+W	Crescent Dagger	36,0,0,0,0	15	1.8
+W	Crescent Quarterstaff	28,0,0,0,0	10	1.4
+W	Crone Knife	6.5,0,2,0,0	17	1.8
+W	Crossblade Spear	39.5,0,0,0,0	5	1.55
+W	Crown Mace	62.5,0,0,0,0	5	1.35
+W	Crude Bow	7.5,0,0,0,0	5	1.2
+W	Crude Claw	7,0,0,0,0	5	1.65
+W	Cruel Talisman	93.5,0,0,0,0	8	1.15
+W	Crumbling Maul	62.5,0,0,0,0	8	1.1
+W	Cultist Bow	29.5,0,0,0,13	6.5	1.2
+W	Cultist Greathammer	41.5,0,0,0,0	5	1.05
+W	Cumbrous Crossbow	56.5,0,0,0,0	5	1.5
+W	Cursed Blade	83,0,0,0,0	5	1.25
+W	Cutlass	41,0,0,0,0	5	1.5
+W	Dark Blade	51,0,0,0,0	5	1.45
+W	Dedalian Crossbow	58,0,0,0,0	7	1.3
+W	Desolate Crossbow	70.5,0,0,0,0	5	1.55
+W	Disintegrating Maul	93,0,0,0,0	8	1.1
+W	Double Limb Bow	46,0,0,0,0	5	1.15
+W	Dread Hatchet	53,0,0,0,0	5	1.5
+W	Dread Longsword	83,0,0,0,0	5	1.2
+W	Dreaming Quarterstaff	114,0,0,0,0	0	1.4
+W	Dualstring Bow	27,0,0,0,0	5	1.15
+W	Dull Hatchet	7,0,0,0,0	5	1.5
+W	Dyad Crossbow	24.5,0,0,0,0	5	1.55
+W	Edged Claw	24.5,0,0,0,0	5	1.7
+W	Elegant Crossbow	67.5,0,0,0,0	8.5	1.55
+W	Elegant Glaive	38,0,0,0,0	5	1.2
+W	Ember Greataxe	0,97,0,0,0	5	1.2
+W	Energy Blade One Handed	0,0,0,0,0	7	1.7
+W	Energy Blade Two Handed	0,0,0,0,0	7	1.6
+W	Engraved Crossbow	60,0,0,0,0	5	1.6
+W	Engraved Knife	20.5,0,0,0,0	15	1.6
+W	Esoteric Crossbow	58,0,0,0,0	5	1.45
+W	Ethereal Blade	7.5,0,0,0,0	6	1.5
+W	Execratus Hammer	51.5,0,0,0,0	5	1.45
+W	Executioner Greataxe	23.5,0,0,0,0	5	1.2
+W	Extended Cleaver	16.5,0,0,0,0	5	1.5
+W	Extravagant Crossbow	74,0,0,0,0	5	1.4
+W	Falchion	53.5,0,0,0,0	5	1.4
+W	Familial Talisman	29.5,0,0,0,0	8	1.2
+W	Fanatic Bow	60,0,0,0,46	6.5	1.2
+W	Fanatic Greathammer	108.5,0,0,0,0	5	1.05
+W	Fang Talisman	99,0,0,0,0	8	1.2
+W	Felled Greatclub	13,0,0,0,0	5	1.2
+W	Fishing Rod	13,0,0,0,0	5	1.2
+W	Flamberge	87.5,0,0,0,0	8	1.25
+W	Flanged Mace	60,0,0,0,0	5	1.45
+W	Flared Mace	45,0,0,0,0	5	1.45
+W	Flexed Crossbow	67.5,0,0,0,0	5	1.6
+W	Flourished Longsword	52.5,0,0,0,0	5	1.2
+W	Flying Spear	63,0,0,0,0	5	1.55
+W	Forge Maul	26,0,0,0,0	5	1.1
+W	Forked Claw	18,0,0,0,0	5	1.55
+W	Forked Spear	23.5,0,0,0,0	5	1.55
+W	Fortified Hammer	78,0,0,0,0	5	1.3
+W	Frenzied Talisman	35,0,0,0,0	8	1.3
+W	Fungal Talisman	93.5,0,0,0,0	8	1.3
+W	Fury Cleaver	46,0,0,0,0	5	1.55
+W	Fury Talisman	75.5,0,0,0,0	8	1.2
+W	Gemini Bow	55.5,0,0,0,0	5	1.15
+W	Gemini Crossbow	73.5,0,0,0,0	5	1.55
+W	Giant Maul	130,0,0,0,0	5	1
+W	Glass Shank	5.5,0,0,0,0	15	1.85
+W	Golden Blade	15.5,0,0,0,0	5	1.1
+W	Golden Blade	7.5,0,0,0,0	5	1.55
+W	Gothic Quarterstaff	21,0,0,0,0	13	1.3
+W	Gothic Sword	44,0,0,0,0	5	1.45
+W	Graceful Quarterstaff	60,0,0,0,0	12	1.35
+W	Grand Spear	70,0,0,0,0	5	1.4
+W	Great Flail	46.5,0,0,0,0	10	1.45
+W	Greatbow	50.5,0,0,0,0	6.5	1.1
+W	Greatmace	93.5,0,0,0,0	5	1.1
+W	Greatsword	135.5,0,0,0,0	7.5	1
+W	Guarded Flail	44,0,0,0,0	10	1.4
+W	Guardian Bow	70.5,0,0,0,0	5	1.15
+W	Guardian Quarterstaff	73.5,0,0,0,0	10	1.3
+W	Guardian Spear	58.5,0,0,0,0	5	1.55
+W	Hardwood Spear	7,0,0,0,0	5	1.6
+W	Heartwood Shortbow	58.5,0,0,0,0	5	1.25
+W	Heavy Bow	60,0,0,0,0	5	1.15
+W	Heavy Greathammer	101,0,0,0,0	5	1.1
+W	Heavy Trap	73.5,0,0,0,0	10	1.5
+W	Hefty Quarterstaff	57.5,0,0,0,0	10	1.25
+W	Helix Spear	54.5,0,0,0,0	5	1.45
+W	Hexed Blade	31,0,10,0,0	17.5	1.8
+W	Holy Flail	13.5,0,0,0,0	10	1.45
+W	Holy Longsword	105,0,0,0,0	5	1.25
+W	Honed Dagger	36.5,0,0,0,0	15	1.9
+W	Hook Axe	9.5,0,0,0,0	5	1.45
+W	Hook Trap	53.5,0,0,0,0	10	1.7
+W	Hooked Claw	32.5,0,0,0,0	5	1.55
+W	Howling Talisman	69,0,0,0,0	9	1.25
+W	Hungering Longsword	85.5,0,0,0,0	5	1.25
+W	Hunting Spear	13.5,0,0,0,0	5	1.55
+W	Icicle Flail	0,0,39.5,0,0	10	1.45
+W	Imperial Sword	64.5,0,0,0,0	5	1.45
+W	Infernal Crossbow	62,33.5,0,0,0	5	1.5
+W	Intricate Crossbow	65,0,0,0,0	5	1.65
+W	Iron Flail	18.5,0,0,0,0	10	1.45
+W	Ironhead Spear	10.5,0,0,0,0	5	1.6
+W	Ironwood Greathammer	129,0,0,0,0	5	1.05
+W	Ironwood Shortbow	58.5,0,0,0,0	5	1.25
+W	Jade Club	45,0,0,0,0	5	1.4
+W	Jade Talisman	115,0,0,0,0	5	1.1
+W	Jagged Greataxe	65,0,0,0,0	5	1.15
+W	Jagged Spear	47,0,0,0,0	6	1.5
+W	Jaw Trap	56,0,0,0,0	10	1.7
+W	Kalguuran Forgehammer	44,0,0,0,0	5	1.45
+W	Kalguuran Shortsword	54.5,0,0,0,0	6	1.5
+W	Keyblade	1,0,0,0,0	5	1.2
+W	Khanda	102.5,0,0,0,0	5	1.2
+W	Kopis	43,0,0,0,0	8	1.4
+W	Lead Trap	50.5,0,0,0,0	10	1.5
+W	Leaden Greathammer	62.5,0,0,0,0	5	1.1
+W	Lethal Trap	51.5,0,0,0,0	14	1.75
+W	Light Halberd	16,0,0,0,0	5	1.25
+W	Lithe Blade	91,0,0,0,0	5	1.3
+W	Long Quarterstaff	12.5,0,0,0,0	10	1.35
+W	Lumbering Talisman	81.5,0,0,0,0	5	1.1
+W	Lumen Mace	49.5,0,0,0,0	5	1.45
+W	Lunar Quarterstaff	67.5,0,0,0,0	10	1.4
+W	Machete	72.5,0,0,0,0	5	1.35
+W	Mail Breaker	26,0,0,0,0	15	1.8
+W	Maji Talisman	88.5,0,0,0,0	8	1.2
+W	Makeshift Crossbow	8.5,0,0,0,0	5	1.6
+W	Marauding Mace	59.5,0,0,0,0	5	1.4
+W	Marching Mace	54,0,0,0,0	5	1.35
+W	Massive Greathammer	128,0,0,0,0	5	1.1
+W	Massive Spear	57.5,0,0,0,0	5	1.4
+W	Masterwork Trap	57,0,0,0,0	10	1.7
+W	Mechanised Trap	58,0,0,0,0	10	1.75
+W	Medallion Trap	45,0,0,0,0	12	1.7
+W	Messer	65,0,0,0,0	5	1.5
+W	Midnight Dirk	32.5,0,0,0,0	17	1.8
+W	Militant Bow	57.5,0,0,0,0	5	1.2
+W	Molten Hammer	49,49,0,0,0	5	1.4
+W	Molten Shortsword	61,26,0,0,0	5	1.45
+W	Montante	83.5,0,0,0,0	6.5	1.15
+W	Monument Greataxe	88.5,0,0,0,0	5	1.2
+W	Moon Dagger	14.5,0,0,0,0	15	1.8
+W	Morning Star	42.5,0,0,0,0	6.5	1.35
+W	Mortuary Sword	53.5,0,0,0,0	5	1.45
+W	Nettle Talisman	16,0,0,0,0	11	1.25
+W	Oak Greathammer	19.5,0,0,0,0	5	1.05
+W	Obliterator Bow	70,0,0,0,0	5	1.15
+W	Obsidian Dagger	19.5,0,0,0,0	16	1.8
+W	Orichalcum Spear	54,0,0,0,0	5	1.6
+W	Ornate Knife	42.5,0,0,0,0	15	1.6
+W	Ornate Longsword	98.5,0,0,0,0	5	1.25
+W	Painted Crossbow	50.5,0,0,0,0	5	1.6
+W	Parrying Dagger	31.5,0,0,0,0	15	1.8
+W	Phantom Kris	28.5,0,0,0,0	15	1.75
+W	Pict Claw	10,0,0,0,0	5	1.7
+W	Piercing Claw	45.5,0,0,0,0	5	1.6
+W	Piercing Crossbow	47.5,0,0,0,0	8.5	1.55
+W	Pious Quarterstaff	78.5,0,0,0,0	10	1.3
+W	Plate Piercer	37,0,0,0,0	15	1.8
+W	Plated Claw	22,0,0,0,0	5	1.6
+W	Plated Mace	26.5,0,0,0,0	5	1.35
+W	Pointed Maul	77.5,0,0,0,0	6.5	1.1
+W	Precise Greathammer	87.5,0,0,0,0	8	1.15
+W	Primal Talisman	41,0,0,0,0	9	1.25
+W	Primordial Blade	91.5,0,0,0,0	7	1.25
+W	Profane Cleaver	50.5,0,0,0,0	5	1.5
+W	Pronged Spear	47.5,0,0,0,0	5	1.55
+W	Protector Bow	44,0,0,0,0	5	1.15
+W	Rabid Talisman	45.5,0,0,0,0	8	1.2
+W	Razor Quarterstaff	83,0,0,0,0	10	1.35
+W	Razorglass Claw	38.5,0,0,0,0	5	1.6
+W	Reaching Quarterstaff	52,0,0,0,0	10	1.35
+W	Reaver Glaive	71,0,0,0,0	5	1.2
+W	Recurve Bow	23,0,0,0,0	5	1.1
+W	Refined Trap	47.5,0,0,0,0	10	1.7
+W	Regalia Longsword	83.5,0,0,0,0	5	1.25
+W	Rending Halberd	53.5,0,0,0,0	6.5	1.2
+W	Rider Bow	48.5,0,0,0,0	5	1.2
+W	Ring Flail	33.5,0,0,0,0	10	1.45
+W	Rippled Longsword	28,0,0,0,0	8	1.25
+W	Ritual Dagger	36.5,0,0,0,0	16	1.7
+W	Ritual Sword	37.5,0,0,0,0	5	1.2
+W	Roaring Talisman	73.5,0,0,0,0	8	1.2
+W	Robust Crossbow	54,0,0,0,0	5	1.45
+W	Ruination Maul	105.5,0,0,0,0	8	1.1
+W	Runeforged Arced Blade	65.5,0,0,0,0	10	1.4
+W	Runeforged Arced Blade	66,0,0,0,0	5	1.4
+W	Runeforged Barbed Spear	37.5,73,0,0,0	6	1.5
+W	Runeforged Bastard Sword	74,0,0,0,0	5	1.35
+W	Runeforged Bloodletting Dagger	36.5,0,0,0,0	16	1.7
+W	Runeforged Bombard Crossbow	57,0,0,0,0	5	1.55
+W	Runeforged Changeling Talisman	110.5,0,0,0,0	8	1.25
+W	Runeforged Composite Bow	70.5,0,0,0,0	5	1.2
+W	Runeforged Crescent Quarterstaff	0,0,58.5,58.5,0	10	1.4
+W	Runeforged Crone Knife	30.5,0,9.5,0,0	17	1.8
+W	Runeforged Crude Bow	0,0,0,0,52	5	1.2
+W	Runeforged Crumbling Maul	106.5,0,0,0,0	8	1.1
+W	Runeforged Cultist Greathammer	154.5,0,0,0,0	5	1.05
+W	Runeforged Dualstring Bow	64,0,0,0,0	6.5	1.15
+W	Runeforged Dyad Crossbow	68,0,0,0,0	7	1.55
+W	Runeforged Familial Talisman	70.5,0,0,0,0	8	1.2
+W	Runeforged Felled Greatclub	139,0,0,0,0	5	1.2
+W	Runeforged Forge Maul	148.5,0,0,0,0	10	1.1
+W	Runeforged Forked Spear	32.5,0,0,0,0	7	1.6
+W	Runeforged Glass Shank	0,0,43,0,0	15	1.85
+W	Runeforged Gothic Quarterstaff	0,96,0,0,0	13	1.4
+W	Runeforged Hardwood Spear	34.5,0,0,0,0	5	1.6
+W	Runeforged Hunting Spear	86.5,0,0,0,0	5	1.55
+W	Runeforged Ironhead Spear	47,0,0,0,0	5	1.6
+W	Runeforged Kalguuran Forgehammer	130.5,0,0,0,0	5	1.45
+W	Runeforged Kalguuran Forgehammer	79,0,0,0,0	10	1.45
+W	Runeforged Kalguuran Forgehammer	79,0,0,0,0	5	1.45
+W	Runeforged Kalguuran Forgehammer	79,0,0,0,0	5	1.75
+W	Runeforged Leaden Greathammer	142.5,0,0,0,0	5	1.1
+W	Runeforged Long Quarterstaff	31,0,0,0,0	10	1.35
+W	Runeforged Makeshift Crossbow	53.5,0,44,0,0	5	1.6
+W	Runeforged Marching Mace	75,0,0,0,0	7.5	1.35
+W	Runeforged Morning Star	0,122.5,0,0,0	6.5	1.35
+W	Runeforged Nettle Talisman	62.5,0,0,0,0	11	1.25
+W	Runeforged Oak Greathammer	89,0,0,0,0	5	1.05
+W	Runeforged Piercing Crossbow	78,0,0,0,0	12	1.55
+W	Runeforged Pointed Maul	143,0,0,0,0	6.5	1.1
+W	Runeforged Recurve Bow	62.5,0,0,0,0	5	1.1
+W	Runeforged Sanctuary Sword	76,0,0,0,0	5	1.45
+W	Runeforged Shortbow	43,0,0,0,0	5	1.25
+W	Runeforged Shortbow	62.5,0,0,0,0	5	1.4
+W	Runeforged Shortsword	59,0,0,0,0	8	1.55
+W	Runeforged Shortsword	92,0,0,0,0	5	1.55
+W	Runeforged Slim Mace	64,0,64,0,0	5	1.45
+W	Runeforged Spiked Club	79.5,0,0,0,0	5	1.4
+W	Runeforged Steelpoint Quarterstaff	124,0,0,0,0	10	1.35
+W	Runeforged Studded Greatclub	36.5,0,0,110,0	5	1.15
+W	Runeforged Sturdy Crossbow	22,0,0,46,0	5	1.5
+W	Runeforged Temple Maul	90.5,0,0,0,0	5	1.3
+W	Runeforged Tense Crossbow	58,0,0,0,0	5	1.6
+W	Runeforged Vicious Talisman	149.5,0,0,0,0	8	1.25
+W	Runeforged War Spear	81,0,0,0,0	5	1.55
+W	Runeforged Warden Bow	50.5,0,0,0,0	5	1.15
+W	Runeforged Warpick	92,0,0,0,0	7	1.4
+W	Runeforged Winged Spear	0,0,0,66.5,0	5	1.6
+W	Runeforged Wooden Club	110.5,0,0,0,0	5	1.45
+W	Runeforged Wrapped Quarterstaff	113,0,0,0,0	10	1.4
+W	Runeforged Zealot Bow	55.5,0,0,0,13	10	1.2
+W	Runemastered Aberrant Sledge	104.5,0,0,0,0	5	1.2
+W	Runemastered Aberrant Sledge	213,0,0,0,0	5	1
+W	Runemastered Aberrant Sledge	41.5,0,166.5,0,0	5	1.2
+W	Runemastered Dyad Crossbow	88.5,0,0,0,0	10	1.55
+W	Runemastered Familial Talisman	94.5,0,0,0,0	8	1.2
+W	Runemastered Felled Greatclub	207,0,0,0,0	10	1.2
+W	Runemastered Gothic Quarterstaff	0,130.5,0,0,0	13	1.5
+W	Runemastered Ironhead Spear	110.5,0,0,0,0	5	1.25
+W	Runemastered Long Quarterstaff	0,0,56.5,0,0	10	1.5
+W	Runemastered Nettle Talisman	83,0,0,0,0	11	1.25
+W	Runemastered Oak Greathammer	136.5,0,0,0,0	5	1.05
+W	Runemastered Studded Greatclub	66.5,0,0,201,0	5	1.15
+W	Runemastered Tense Crossbow	81,0,0,0,0	5	1.6
+W	Runemastered Torment Club	0,0,0,244,0	5	1.45
+W	Runemastered Torment Club	0,0,126.5,0,0	5	1.45
+W	Runemastered Torment Club	58.5,0,0,0,0	5	1.45
+W	Runemastered Torment Club	72.5,0,0,0,0	5	1.45
+W	Runemastered Vampiric Longsword	0,0,121.5,0,0	7.5	1.25
+W	Runemastered Vampiric Longsword	37.5,0,0,0,0	5	1.45
+W	Runemastered Vampiric Longsword	60,0,0,0,0	5	1.25
+W	Runemastered Vampiric Longsword	73.5,0,0,0,0	5	1.25
+W	Runemastered Warding Quarterstaff	103.5,0,0,0,0	10	1.4
+W	Runemastered Warding Quarterstaff	62.5,0,0,0,0	10	1.6
+W	Runemastered Warding Quarterstaff	62.5,0,0,0,0	15	1.4
+W	Runemastered Wooden Club	176,0,0,0,0	5	1.45
+W	Runic Shortsword	38,0,0,0,0	6	1.5
+W	Sabre	56,0,0,0,0	5	1.55
+W	Sacred Maul	106.5,0,0,0,0	5	1.2
+W	Sacrificial Axe	31,0,0,0,0	5	1.5
+W	Sanctuary Sword	13.5,0,0,0,0	5	1.45
+W	Savage Greataxe	42.5,0,0,0,0	5	1.2
+W	Saw Blade	61,0,0,0,0	5	1.15
+W	Scimitar	18.5,0,0,0,0	5	1.55
+W	Seaglass Spear	37.5,0,0,0,0	7.5	1.55
+W	Sharktooth Claw	38.5,0,0,0,0	5	1.7
+W	Shortbow	10.5,0,0,0,0	5	1.25
+W	Shortsword	7.5,0,0,0,0	5	1.55
+W	Sickle Sword	26.5,0,0,0,0	7	1.4
+W	Siege Crossbow	69,0,0,0,0	5	1.55
+W	Simple Dagger	10,0,0,0,0	15	1.9
+W	Sinister Quarterstaff	72,0,0,0,0	13	1.3
+W	Skinning Knife	14.5,0,0,0,0	14	1.7
+W	Skullcrusher Quarterstaff	87.5,0,0,0,0	10	1.25
+W	Slaughter Blade	36,0,0,0,0	5	1.35
+W	Slender Flail	25.5,0,0,0,0	8	1.5
+W	Slicing Quarterstaff	43,0,0,0,0	10	1.35
+W	Slim Mace	15,0,0,0,0	5	1.45
+W	Smithing Hammer	7,7,0,0,0	5	1.4
+W	Smooth Quarterstaff	67.5,0,0,0,0	0	1.4
+W	Snakewood Greathammer	81,0,0,0,0	5	1.05
+W	Snakewood Shortbow	41.5,0,0,0,0	5	1.25
+W	Snare Trap	37.5,0,0,0,0	10	1.7
+W	Soaring Spear	53,0,0,0,0	5	1.6
+W	Solemn Maul	83,0,0,0,0	5	1.2
+W	Spectral Kris	36.5,0,0,0,0	15	1.75
+W	Spike Trap	32,0,0,0,0	10	1.7
+W	Spiked Club	20,0,0,0,0	5	1.4
+W	Spiked Spear	59,0,0,0,0	6	1.5
+W	Spiny Talisman	81,0,0,0,0	11	1.25
+W	Splintered Flail	7.5,0,0,0,0	10	1.45
+W	Splitting Greataxe	13,0,0,0,0	5	1.2
+W	Stalking Spear	63,0,0,0,0	5	1.55
+W	Steelhead Spear	38.5,0,0,0,0	5	1.6
+W	Steelpoint Quarterstaff	38,0,0,0,0	10	1.35
+W	Stone Flail	30.5,0,0,0,0	10	1.45
+W	Storm Dagger	35,0,0,14.5,0	15	1.7
+W	Stout Crossbow	75.5,0,0,0,0	5	1.45
+W	Strife Pick	60,0,0,0,0	7	1.4
+W	Striking Quarterstaff	79,0,0,0,0	10	1.35
+W	Striking Spear	33,0,0,33,0	5	1.55
+W	Structured Hammer	61,0,0,0,0	5	1.3
+W	Studded Greatclub	35,0,0,0,0	5	1.15
+W	Sturdy Crossbow	18,0,0,0,0	5	1.45
+W	Swift Spear	44,0,0,0,0	5	1.55
+W	Talon Claw	51,0,0,0,0	5	1.65
+W	Taut Crossbow	45.5,0,0,0,0	5	1.6
+W	Tawhoan Greatclub	121.5,0,0,0,0	5	1.1
+W	Tearing Flail	43,0,0,0,0	12.5	1.4
+W	Temple Maul	49,0,0,0,0	5	1.2
+W	Temple Spear	42,0,0,42,0	5	1.55
+W	Temporal Blade	62.5,0,0,0,0	7	1.4
+W	Tense Crossbow	12.5,0,0,0,0	5	1.6
+W	Thunder Talisman	91,0,0,38.5,0	8	1.2
+W	Torment Club	55,0,0,0,0	5	1.45
+W	Totemic Greatclub	83.5,0,0,0,0	5	1.1
+W	Trarthan Cannon	88,0,0,0,0	5	1.4
+W	Treasured Blade	34,0,0,0,0	5	1.45
+W	Tribal Bow	46,0,0,0,0	5	1.15
+W	Twilight Longsword	74.5,0,0,0,0	5	1.25
+W	Twin Bow	46,0,0,0,0	5	1.15
+W	Twin Crossbow	54,0,0,0,0	5	1.55
+W	Twin Flail	13,0,0,0,0	10	1.4
+W	Tyrant Blade	102,0,0,0,0	5	1.2
+W	Urn Trap	16.5,0,0,0,0	10	1.75
+W	Vampiric Longsword	20,0,0,0,0	5	1.25
+W	Vampiric Sword	53.5,0,0,0,0	5	1.45
+W	Varnished Crossbow	18.5,0,0,0,0	5	1.6
+W	Vicious Talisman	57.5,0,0,0,0	8	1.25
+W	Vile Greataxe	92.5,0,0,0,0	5	1.2
+W	Voltaic Trap	50.5,0,0,16.5,0	10	1.75
+W	Voltfang Talisman	58,0,0,24.5,0	8	1.2
+W	War Spear	21.5,0,0,0,0	5	1.55
+W	Warbow	61.5,0,0,0,0	5	1.1
+W	Warden Bow	16,0,0,0,0	5	1.15
+W	Warding Quarterstaff	62.5,0,0,0,0	10	1.4
+W	Warmonger Bow	70,0,0,0,0	5	1.2
+W	Warpick	22,0,0,0,0	7	1.4
+W	Waxing Quarterstaff	59.5,0,0,0,0	10	1.4
+W	Wildwood Talisman	91,0,0,0,0	8	1.25
+W	Wingbeat Talisman	71.5,0,0,0,0	7	1.25
+W	Winged Dagger	46,0,0,0,0	15	1.4
+W	Winged Spear	17.5,0,0,0,0	5	1.6
+W	Wolfbone Claw	15,0,0,0,0	5	1.6
+W	Wooden Club	8,0,0,0,0	5	1.45
+W	Wrapped Quarterstaff	9.5,0,0,0,0	10	1.4
+W	Zealot Bow	39,0,0,0,0	5	1.2
+W	Zealot Greathammer	75.5,0,0,0,0	5	1.05

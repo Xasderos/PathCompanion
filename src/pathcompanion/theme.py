@@ -35,6 +35,7 @@ preferencesgroup > box > box.header label.heading { font-family: "Fontin SmallCa
 .better { color: var(--success-color); } .worse { color: var(--error-color); }
 .mixed, .headline.same { color: @pc_gold; }
 .verdict { border: 1px solid alpha(@pc_edge, 0.7); border-radius: 3px; padding: 6px 9px; font-size: 12px; }
+.verdict .section { color: @pc_gold; margin-top: 5px; }
 .headline { font-size: 14px; font-weight: 600; }
 .plan-panel .done { opacity: 0.5; }
 .plan-panel .step { padding: 3px 0; }

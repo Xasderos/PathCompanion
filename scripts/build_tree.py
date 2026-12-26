@@ -1,4 +1,4 @@
-"""Genera assets/tree.tsv, gems.tsv, gear.tsv y runes.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
+"""Genera assets/tree.tsv, gems.tsv, gear.tsv, runes.tsv y damage.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
 
 Uso: python3 -I scripts/build_tree.py <carpeta>, con estos archivos en la carpeta:
   data.json              exportación oficial del árbol: https://github.com/grindinggear/poe2-skilltree-export
@@ -138,9 +138,85 @@ def build_runes(folder):
     return sorted(rows)
 
 
+TYPES = ("Physical", "Fire", "Cold", "Lightning", "Chaos")
+SKILL_TYPES = {"Attack", "Spell", "Melee", "Projectile", "Area", "Minion", "Slam", "Strike", "Warcry", "Totem", "Trap", "Triggered", "Bow", "Spear", *TYPES}
+
+
+def build_damage(folder):
+    """Datos para estimar el daño. Filas:
+
+    W, base del arma, daño medio de cada tipo, crítico base, ataques por segundo
+    S, identificador de la gema, attack o spell, tipos, armas que admite, 1 si tiene recuperación, crítico base,
+       conversiones (tipo:% del físico, o +tipo:% de todo o tipo+:% del físico como extra) y daño por nivel: multiplicador del arma, o tipo:media
+    """
+    rows = []
+    for file in sorted((folder / "Bases").glob("*.lua")):
+        for name, body in re.findall(r'\tname = "([^"]+)",\n(.*?)\n\}', file.read_text("utf-8"), re.S):
+            if weapon := re.search(r"\tweapon = \{([^}]*)\}", body):
+                values = {key: float(value) for key, value in re.findall(r"(\w+) = ([\d.]+)", weapon[1])}
+                damage = [(values.get(f"{t}Min", 0) + values.get(f"{t}Max", 0)) / 2 for t in TYPES]
+                rows.append(("W", name, ",".join(f"{d:g}" for d in damage), f"{values.get('CritChanceBase', 0):g}", f"{values.get('AttackRateBase', 0):g}"))
+    effects = {}
+    for file in ("act_str", "act_dex", "act_int"):
+        effects.update(re.findall(r'\nskills\["(\w+)"\] = \{\n(.*?)\n\}', (folder / "Skills" / f"{file}.lua").read_text("utf-8"), re.S))
+    seen = set()
+    for body in re.findall(r'\n\t\["[^"]+"\] = \{\n(.*?)\n\t\}', (folder / "Gems.lua").read_text("utf-8"), re.S):
+        fields = dict(re.findall(r'\t(\w+) = "([^"]*)"', body))
+        names = [fields[k] for k in ("grantedEffectId", *(f"additionalGrantedEffectId{n}" for n in range(1, 6))) if k in fields]
+        found = next(filter(None, (skill_damage(effects[n]) for n in names if n in effects)), None)
+        gem = fields.get("gameId", "").rsplit("/", 1)[-1]
+        if found and gem not in seen:
+            seen.add(gem)
+            rows.append(("S", gem, *found))
+    return sorted(set(rows))
+
+
+def skill_damage(body):
+    """La primera parte de la habilidad que hace daño, o None."""
+    head, _, sets = body.partition("\n\tstatSets = {")
+    types = set(re.findall(r"SkillType\.(\w+)\] = true", head.partition("skillTypes = {")[2].partition("}")[0]))
+    weapons = re.search(r"\tweaponTypes = \{(.*?)\n\t\}", head, re.S)
+    weapons = re.findall(r'\["([^"]+)"\] = true', weapons[1]) if weapons else []
+    general = level_rows(head.partition("\n\tlevels = {")[2])
+    if "Minion" in types and "Attack" not in types and "Spell" not in types:
+        return None
+    for part in re.split(r"\n\t\t\[\d+\] = \{", sets)[1:]:
+        if '"base_deal_no_damage"' in part:
+            continue
+        names = re.findall(r'"([^"]+)"', part.partition("\n\t\t\tstats = {")[2].partition("}")[0])
+        own = level_rows(part.partition("\n\t\t\tlevels = {")[2])
+        merged = {n: {**general.get(n, {}), **own.get(n, {})} for n in range(1, 41)}
+        crit = next((row["critChance"] for row in merged.values() if "critChance" in row), "0")
+        changes = [f"{element.capitalize()}:{value}" for element, value in re.findall(
+            r'"active_skill_base_physical_damage_%_to_convert_to_(\w+)", ([\d.]+)', part)]
+        changes += [f"+{element.capitalize()}:{value}" for element, value in re.findall(r'"active_skill_base_all_damage_%_to_gain_as_(\w+)", ([\d.]+)', part)]
+        changes += [f"{element.capitalize()}+:{value}" for element, value in re.findall(r'"active_skill_base_physical_damage_%_to_gain_as_(\w+)", ([\d.]+)', part)]
+        attack = re.search(r"\battack = true", part)
+        pairs = [(t, names.index(f"spell_minimum_base_{t.lower()}_damage"), names.index(f"spell_maximum_base_{t.lower()}_damage"))
+                 for t in TYPES if f"spell_minimum_base_{t.lower()}_damage" in names and f"spell_maximum_base_{t.lower()}_damage" in names]
+        if attack and any("baseMultiplier" in row for row in merged.values()):
+            kind, levels = "attack", [merged[n].get("baseMultiplier", "1") for n in merged]
+        elif pairs and all(len(row.get("values", ())) > max(b for _, _, b in pairs) for row in merged.values()):
+            kind, levels = "spell", ["/".join(f"{t}:{(row['values'][a] + row['values'][b]) / 2:g}" for t, a, b in pairs) for row in merged.values()]
+        else:
+            continue
+        return (kind, ",".join(sorted(types & SKILL_TYPES)), ",".join(sorted(weapons)), int(any("cooldown" in row for row in merged.values())),
+                crit, ",".join(changes), " ".join(levels))
+    return None
+
+
+def level_rows(text):
+    """{nivel: {campo: texto, "values": números sin nombre}} hasta donde acaba la tabla."""
+    rows = {}
+    for number, row in re.findall(r"\n\t+\[(\d+)\] = \{(.*)\}", re.split(r"\n\t{1,3}\}", text)[0]):
+        plain = re.sub(r"\w+ = (?:\{[^}]*\}|[^,]*),?", "", row)
+        rows[int(number)] = dict(re.findall(r"(\w+) = ([\d.-]+)", row)) | {"values": [float(n) for n in re.findall(r"-?[\d.]+", plain)]}
+    return rows
+
+
 if __name__ == "__main__":
     source, assets = Path(sys.argv[1]), Path(__file__).resolve().parents[1] / "assets"
     for name, rows in (("tree.tsv", build_tree(json.loads((source / "data.json").read_text("utf-8"))) + build_respec(source)),
-                       ("gems.tsv", build_gems(source)), ("gear.tsv", build_gear(source)), ("runes.tsv", build_runes(source))):
+                       ("gems.tsv", build_gems(source)), ("gear.tsv", build_gear(source)), ("runes.tsv", build_runes(source)), ("damage.tsv", build_damage(source))):
         (assets / name).write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), "utf-8")
         print(f"{name}: {len(rows)} filas, {(assets / name).stat().st_size // 1024} KB")

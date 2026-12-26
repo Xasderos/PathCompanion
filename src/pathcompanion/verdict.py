@@ -1,20 +1,25 @@
-"""Si un objeto acerca al personaje a su build: que se pueda llevar, resistencias que faltan y modificadores que pide.
-
-Solo calcula. No valora el daño ni otras defensas.
+"""Si un objeto mejora al personaje y lo acerca a su build: que se pueda llevar, resistencias que faltan, daño de cada habilidad,
+vida y modificadores que pide la build. Solo calcula. El daño y la vida son estimaciones de damage.py.
 """
 import re
 from dataclasses import dataclass, field
 
 from pathcompanion.affixes import base_name, template, values
 from pathcompanion.attributes import BIG, effect_of, wear
+from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.equipment import ONE_HAND, TWO_HAND, WEAPON_SLOTS, possible_slots
 from pathcompanion.item import plain_line, resistances
 from pathcompanion.passives import best_rune, gear_level
 from pathcompanion.upgrades import ELEMENTS, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
 
 _ORDER = ("better", "mixed", "same", "worse")
-_ENOUGH_RESISTANCE = 3  # puntos que faltaban y que importan
-_ENOUGH_MATCH = 0.25  # parte de un modificador de la build
+# Cuánto cuenta cada cosa: con 1 ya es un cambio claro. Las resistencias que faltan pesan más, como en el plan.
+_RESISTANCE = 1 / 10  # por punto de los que faltaban
+_DAMAGE = 1 / 10  # por 1 % de media entre las habilidades
+_LIFE = 1 / 10  # por 1 % de vida y escudo de energía
+_MATCH = 1 / 2  # por modificador de la build; menos, porque suelen notarse también en lo demás
+_CLEAR = 0.3  # a partir de aquí, un cambio se nota
+_WORTH_SAYING = 0.5  # a partir de aquí, una mejora no tapa una pérdida, ni al revés
 _LOW = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 
 
@@ -27,6 +32,7 @@ class Verdict:
     lines: list[tuple[str, str, str]] = field(default_factory=list)  # (texto, detalle, better, worse o "")
     blocked: bool = False  # todavía no se puede llevar
     gain: float = 0
+    skills: list[tuple[str, str, str]] = field(default_factory=list)  # lo mismo que lines, por habilidad
 
 
 def _class(slot, item):
@@ -89,15 +95,21 @@ def _judge(item, slot, me, plan, goal, quests):
         return found
     problems, warnings = _wearable(item, slot, me, plan)
     found.blocked = bool(problems)
-    resistance, resistance_lines = _resistances(item, slot, me, goal, quests)
+    changed = me.equipment | {slot: item}
+    if _other_hand(item, slot, me):
+        changed.pop(slot.replace("Weapon 1", "Weapon 2"))
+    resistance, resistance_lines = _resistances(changed, me, goal, quests)
     match, match_lines = _match(item, current, slot, target)
-    found.lines = [*problems, *warnings, *resistance_lines, *match_lines]
-    found.gain = resistance / 30 + match
+    damage, damage_lines, found.skills = _damage(changed, slot, me, plan)
+    life, life_lines = _life(item, slot, changed, me, plan)
+    found.lines = [*problems, *warnings, *resistance_lines, *damage_lines, *life_lines, *match_lines]
+    parts = {"resistances": resistance * _RESISTANCE, "damage": damage * _DAMAGE, "life": life * _LIFE, "build modifiers": match * _MATCH}
+    found.gain = sum(parts.values())
     if room := goal and item.free_sockets:
         _, value = best_rune("Fire", min(me.level, 49))
         found.lines.append((f"{room} open rune {'slot' if room == 1 else 'slots'}", f"Up to +{value}% to one resistance each", ""))
-    if item.dps:
-        found.lines.append(("Damage is not judged here", "Compare the DPS in the table", ""))
+    if unknown := ignored(item):
+        found.lines.append((f"Not counted: {unknown[0]}" + (f" and {len(unknown) - 1} more" if len(unknown) > 1 else ""), "Judge it yourself", ""))
 
     unique = target and target.unique.casefold()
     if unique and item.name.casefold() == unique and (not current or current.name.casefold() != unique):
@@ -105,25 +117,68 @@ def _judge(item, slot, me, plan, goal, quests):
     elif target and target.owned and not (unique and item.name.casefold() == unique):
         found.kind, found.title = "worse", "You already wear the piece your build uses"
     else:
-        found.kind, found.title = _decide(resistance, match, current, resistance_lines or target and target.wants)
+        found.kind, found.title = _decide(parts, current, resistance_lines or found.skills or target and target.wants)
     if found.blocked:
         found.title += ", but you cannot wear it yet" if found.kind == "better" else ". You cannot wear it yet"
     return found
 
 
-def _decide(resistance, match, current, known):
-    protects = (resistance >= _ENOUGH_RESISTANCE) - (resistance <= -_ENOUGH_RESISTANCE)
-    closer = (match >= _ENOUGH_MATCH) - (match <= -_ENOUGH_MATCH)
-    if protects * closer < 0:
-        return "mixed", ("Trade-off: resistances you need, but further from the build" if protects > 0 else
-                         "Trade-off: closer to the build, but you lose resistances you need")
-    if protects + closer > 0:
+def _decide(parts, current, known):
+    """(resultado, frase) con todo junto. Si algo mejora y algo empeora claramente, se dice hacia dónde se inclina."""
+    total = sum(parts.values())
+    gains = [name for name, value in parts.items() if value >= _WORTH_SAYING]
+    losses = [name for name, value in parts.items() if value <= -_WORTH_SAYING]
+    if gains and losses:
+        lean = "better" if total > _CLEAR else "worse" if total < -_CLEAR else "even"
+        return "mixed", f"Trade-off, {'' if lean == 'even' else 'overall '}{lean}: more {_names(gains)}, less {_names(losses)}"
+    if total >= _CLEAR:
         return "better", "Upgrade for your plan"
-    if protects + closer < 0:
+    if total <= -_CLEAR:
         return "worse", "Not an upgrade for your plan"
     if not current:
         return "better", "Better than an empty slot"
     return "same", "About the same for your plan" if known else "Your build gives no details for this slot"
+
+
+def _names(names):
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def _damage(changed, slot, me, plan):
+    """(% medio que cambia el daño, línea general, líneas por habilidad)"""
+    changes = compare(me, changed, slot, plan.skills)
+    lines, counted = [], []
+    several = len({c.weapon_set for c in changes}) > 1 or slot.startswith("Weapon") and any(s.endswith(("Swap", "Set 3")) for s in me.equipment)
+    # En el conjunto cuentan las que usa la build; si no tiene ninguna de ellas, todas.
+    wanted = [c for c in changes if c.wanted] or changes
+    for change in sorted(changes, key=lambda c: (not c.wanted, c.planned)):
+        about = " · ".join(filter(None, (several and f"Weapon set {change.weapon_set}", change.planned and "You do not have it yet",
+                                         plan.skills and not change.wanted and "Not in your build")))
+        if change.percent is None:
+            value, kind = ("Becomes usable", "better") if change.usable else ("Cannot be used with it", "worse")
+        else:
+            percent = round(change.percent)
+            value, kind = f"{percent:+d}%" if percent else "same", "better" if percent > 0 else "worse" if percent < 0 else ""
+        lines.append((f"{change.name}{f' ({about})' if about else ''}", value, kind))
+        if change in wanted and (change.percent is not None or not change.usable):
+            counted.append(-100 if change.percent is None else change.percent)
+    if not counted:
+        return 0, [], lines
+    average = sum(counted) / len(counted)
+    kind = "better" if round(average) > 0 else "worse" if round(average) < 0 else ""
+    skills = "1 skill" if len(counted) == 1 else f"{len(counted)} skills"
+    return average, [(f"Damage {average:+.0f}%" if round(average) else "Damage: same", f"Estimated average of {skills}", kind)], lines
+
+
+def _life(item, slot, changed, me, plan):
+    """(% que cambian la vida y el escudo de energía, líneas)"""
+    outfit = plan.outfit
+    trial = outfit.worn | {slot: wear(item.name, item.item_class, base_name(item), item_lines(item))}
+    before = pool(me, me.equipment, outfit.has(0, 1)[0])
+    after = pool(me, changed, outfit.has(0, 1, trial)[0])
+    lines = [(f"{name} {old:,.0f} → {new:,.0f}", "Estimated", "better" if new > old else "worse")
+             for name, old, new in zip(("Life", "Energy Shield"), before, after) if round(old) != round(new)]
+    return 100 * (sum(after) / sum(before) - 1), lines
 
 
 def _wearable(item, slot, me, plan):
@@ -172,14 +227,13 @@ def _listed(lacking):
     return " and ".join(f"{amount:.0f} {attribute}" for attribute, amount in lacking.items() if attribute != "grip")
 
 
-def _resistances(item, slot, me, goal, quests):
+def _resistances(changed, me, goal, quests):
     """(puntos ganados de los que faltaban para el objetivo, líneas)"""
     if not goal:
         return 0, []
     goal = goal_at(goal, me.level)
     before = character_resistances(me, quests).values
-    changed = type(me)(me.class_name, me.ascendancy, me.level, me.equipment | {slot: item}, me.passives, me.skills, me.attributes)
-    after = character_resistances(changed, quests).values
+    after = character_resistances(type(me)(me.class_name, me.ascendancy, me.level, changed, me.passives, me.skills, me.attributes), quests).values
     lines, gained = [], 0
     for element in ELEMENTS:
         useful = max(0, goal - before[element]) - max(0, goal - after[element])

@@ -66,6 +66,7 @@ class Plan:
     ascendancy: str = ""  # identificador de la que tendrá
     ascended: list[int] = field(default_factory=list)  # pasivas de ascendencia que ya tiene y conserva
     choices: dict[int, str] = field(default_factory=dict)  # atributo que elegir en las pasivas nuevas que dan uno
+    skills: list[str] = field(default_factory=list)  # gemas de habilidad de la build
     targets: dict[str, Target] = field(default_factory=dict)  # hueco -> pieza de la build
     outfit: Outfit | None = None  # con el equipo que lleva ahora, para probar otras piezas en cada estado del árbol
 
@@ -196,7 +197,7 @@ class _Planner:
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus = dict(self.outfit.choices), self.outfit.bonus
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
-                    self.targets, outfit)
+                    [w.entry["id"] for w in _wanted(self.data.get("skills", []), now)], self.targets, outfit)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]

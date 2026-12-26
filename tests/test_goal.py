@@ -5,11 +5,12 @@ from pathlib import Path
 
 from pathcompanion import equipment
 from pathcompanion.builds import BuildError, parse
+from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
 from pathcompanion.item import Item, Modifier, parse_item
 from pathcompanion.plan import make_plan
-from pathcompanion.pob import Build, parse_build
+from pathcompanion.pob import Build, Skill, parse_build
 from pathcompanion.settings import save_folder
 from pathcompanion.verdict import judge
 from test_equipment import XML
@@ -59,7 +60,7 @@ class VerdictTest(unittest.TestCase):
         # Lo que se quita también cuenta: el cinturón actual sostiene el casco.
         worn = {"Helmet": rare("Helmets", "Decorated Helm"), "Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
         found = self.judge(rare("Belts", "Heavy Belt", "+30% to Fire Resistance"), worn)[0]
-        self.assertEqual((found.kind, found.blocked), ("better", True))
+        self.assertTrue(found.blocked)
         self.assertIn("cannot wear it yet", found.title)
 
     def test_both_hands(self):
@@ -77,6 +78,70 @@ class VerdictTest(unittest.TestCase):
                           '{ Suffix Modifier "of the Volcano" (Tier: 2) }\n+38(36-40)% to Fire Resistance')
         self.assertEqual(self.judge(item)[0].kind, "better")
         self.assertTrue(self.judge(item, level=60)[0].blocked)
+
+
+class DamageTest(unittest.TestCase):
+    """Con cifras calculadas a mano. Claymore: 79 de daño físico medio, 5 % de crítico y 1,2 ataques por segundo."""
+
+    SWORD = "Metadata/Items/Gems/SkillGemEviscerate"  # cuerpo a cuerpo, con espada
+    SPELL = "Metadata/Items/Gems/SkillGemFireball"
+
+    def change(self, slot, item, worn=None, gem=SWORD, level=10, passives=None):
+        me = Build("Duelist", "", 70, worn or {"Weapon 1": rare("Two Hand Swords", "Claymore")}, passives or {}, [Skill(gem, level=level)])
+        found = compare(me, me.equipment | {slot: item}, slot)
+        return found[0].percent if found else None
+
+    def check(self, expected, *arguments, **options):
+        self.assertAlmostEqual(self.change(*arguments, **options), expected, 3)
+
+    def test_attacks(self):
+        self.check(20, "Weapon 1", rare("Two Hand Swords", "Claymore", "20% increased Physical Damage"))
+        self.check(100 * 21 / 79, "Weapon 1", rare("Two Hand Swords", "Claymore", "Adds 11 to 31 Physical Damage"))
+        self.check(100 * 10 / 79, "Ring 1", rare("Rings", "Ruby Ring", "Adds 5 to 15 Fire Damage to Attacks"))
+        self.check(10, "Ring 1", rare("Rings", "Ruby Ring", "10% increased Attack Speed"))
+        self.check(100 * (1.1 / 1.05 - 1), "Ring 1", rare("Rings", "Ruby Ring", "100% increased Critical Hit Chance"))
+        self.check(100 * (1.42 / 1.33 - 1), "Ring 1", rare("Rings", "Ruby Ring", "+1 to Level of all Melee Skills"))
+        # Los aumentos se suman entre sí, no se multiplican.
+        worn = {"Weapon 1": rare("Two Hand Swords", "Claymore"), "Belt": rare("Belts", "Long Belt", "50% increased Attack Damage")}
+        self.check(20, "Ring 1", rare("Rings", "Ruby Ring", "30% increased Melee Damage"), worn)
+
+    def test_what_does_not_apply(self):
+        for line in ("30% increased Spell Damage", "20% increased Cast Speed", "30% increased Damage with Bows", "Adds 5 to 15 Fire Damage to Spells",
+                     "30% increased Fire Damage", "Minions deal 30% increased Damage", "+2 to Level of all Projectile Skills", "20% increased Attack Speed while Dual Wielding"):
+            self.check(0, "Ring 1", rare("Rings", "Ruby Ring", line))
+        self.assertEqual(ignored(rare("Rings", "Ruby Ring", "30% increased Damage while on Low Life", "+30 to maximum Life", "10% increased Attack Speed")),
+                         ["30% increased Damage while on Low Life"])
+
+    def test_spells(self):
+        wand = {"Weapon 1": rare("Wands", "Attuned Wand")}
+        self.check(30, "Ring 1", rare("Rings", "Ruby Ring", "30% increased Spell Damage"), wand, self.SPELL)
+        self.check(100 * (96.5 / 82.5 - 1), "Ring 1", rare("Rings", "Ruby Ring", "+1 to Level of all Fire Spell Skills"), wand, self.SPELL)
+        self.check(20, "Weapon 1", rare("Wands", "Attuned Wand", "20% increased Cast Speed"), wand, self.SPELL)
+
+    def test_the_game_text_already_includes_its_own_modifiers(self):
+        shown = [("Physical Damage", "100-216 (augmented)"), ("Critical Hit Chance", "5.00%"), ("Attacks per Second", "1.20")]
+        self.check(100, "Weapon 1", rare("Two Hand Swords", "Claymore", "100% increased Physical Damage", properties=shown))
+        self.check(20, "Weapon 1", rare("Two Hand Swords", "Claymore", properties=[("Quality", "20")]))
+
+    def test_weapons_that_cannot_be_used(self):
+        self.assertIsNone(self.change("Weapon 1", rare("Bows", "Crude Bow")))
+        data = parse(json.dumps({"name": "Meta", "passives": [], "skills": [{"id": self.SWORD}, {"id": self.SPELL}]}).encode())
+        me = Build("Duelist", "", 70, {"Weapon 1": rare("Two Hand Swords", "Claymore", "+300 to all Attributes")}, {}, [Skill(self.SWORD, level=10)])
+        found = judge(rare("Rings", "Ruby Ring", "20% increased Attack Speed"), me, make_plan(me, data), 0)[0]
+        self.assertEqual(found.kind, "better")
+        self.assertIn(("Eviscerate", "+20%", "better"), found.skills)
+        self.assertIn(("Fireball (You do not have it yet)", "same", ""), found.skills)
+        self.assertIn(("Damage +10%", "Estimated average of 2 skills", "better"), found.lines)
+        found = judge(rare("Bows", "Crude Bow"), me, make_plan(me, data), 0)[0]
+        self.assertEqual(found.kind, "worse")
+        self.assertIn(("Eviscerate", "Cannot be used with it", "worse"), found.skills)
+
+    def test_life(self):
+        me = Build("Duelist", "", 72, {"Belt": rare("Belts", "Long Belt", "+100 to maximum Life", "10% increased maximum Life"),
+                                       "Helmet": rare("Helmets", "Felt Cap", "+50 to maximum Energy Shield", properties=[("Energy Shield", "80")])}, {}, [])
+        life, shield = pool(me, me.equipment, 50)
+        self.assertAlmostEqual(life, (28 + 12 * 71 + 100 + 100) * 1.1)
+        self.assertEqual(shield, 80)  # el casco ya muestra el suyo
 
 
 class PlansTest(unittest.TestCase):

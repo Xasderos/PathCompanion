@@ -137,9 +137,17 @@ Con una build marcada como objetivo, el panel que sale al inspeccionar un objeto
 
 1. **Si puedes llevarlo** ahora con el resto de tu equipo: nivel, atributos y manos libres. También avisa si dejarías de poder llevarlo todo al seguir el plan.
 2. **Las resistencias elementales** que te faltan para el objetivo.
-3. **Los modificadores que pide la build** en ese hueco, comparados con los de tu pieza.
+3. **El daño**: la media de lo que cambian las habilidades de la build.
+4. **La vida y el escudo de energía.**
+5. **Los modificadores que pide la build** en ese hueco, comparados con los de tu pieza.
 
-El resultado es «Upgrade», «Not an upgrade», «Trade-off» (mejora una cosa y empeora otra) o «About the same». En anillos y armas se valora cada hueco. No juzga el daño ni otras defensas: para eso está la tabla. Tampoco valora joyas, frascos ni «charms». Se desactiva en «Settings».
+El resultado es «Upgrade», «Not an upgrade», «Trade-off» (mejora una cosa y empeora otra; dice hacia dónde se inclina) o «About the same». En anillos y armas se valora cada hueco.
+
+Debajo, «Estimated damage by skill» muestra cuánto cambia cada habilidad: primero las de la build, también las que aún no tienes, y después las demás. Con varios conjuntos de armas, cuenta el que más daño hace con ella; si cambias un arma, solo el suyo.
+
+El daño y la vida son **estimaciones para comparar**, hechas con tu equipo, joyas y pasivas y las reglas de Path of Building. No cuentan gemas de asistencia, efectos condicionales («while on Low Life», «Recently»), precisión, penetración ni daño continuo, y no estiman esbirros ni ataques con escudo. Si el objeto tiene alguna línea de daño que no se cuenta, el panel lo avisa. Tampoco juzga armadura, evasión ni bloqueo. Para una cifra exacta, usa Path of Building.
+
+Tampoco valora joyas, frascos ni «charms». Se desactiva en «Settings».
 
 ### Cómo se cuentan los puntos
 
