@@ -1,3 +1,4 @@
+"""La única lectura del portapapeles, una por pulsación de tecla: ver docs/COMPLIANCE.md."""
 import subprocess
 
 

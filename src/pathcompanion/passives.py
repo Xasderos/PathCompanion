@@ -309,8 +309,8 @@ def link_target(tree, start, target, current):
     for number in sorted(set(target.values()) | {0}):
         def cost(node):
             info = tree.nodes[node]
-            if node in links or node in target:
-                return 0 if {**links, **target}[node] == number else None
+            if node in full:
+                return 0 if full[node] == number else None
             if info.ascendancy or info.needs or any(f in info.flags for f in "smf") or not info.id:
                 return None
             return 1 if node in current else 2  # a igual distancia, por donde ya pasa el personaje

@@ -25,12 +25,14 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja, precios e imágenes (ap
 
 - Python del sistema, GTK4, libadwaita, gtk4-layer-shell y libsoup, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). Los atajos los ejecuta niri: `shortcuts.py` lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`). No edites los demás archivos de niri del usuario.
-- `item.py` interpreta el texto del juego, `pob.py` los códigos de Path of Building, `equipment.py` guarda y compara el equipo, `sync.py` relee la build enlazada cuando cambia, `clipboard.py` hace la lectura única `overlay.py` contiene la aplicación residente y el panel, `window.py` la ventana principal, `itemview.py` la vista de un objeto común a los dos, `rangebar.py` la barra que muestra y ajusta el rango de un modificador, `affixes.py` los tiers y la rareza de los modificadores, `trade.py` los filtros y el enlace de trade, `market.py` consulta poe.ninja a través de `net.py`, `builds.py` gestiona los archivos `.build` y `buildsview.py` su pestaña y su editor, `pobgoal.py` convierte una build de Path of Building en un `.build` e `importview.py` es su ventana, `passives.py` los datos del árbol y las gemas y la ruta entre dos árboles, `attributes.py` los atributos que tiene y exige el personaje, `upgrades.py` las resistencias y las piezas intermedias, `plan.py` las fases para acercar el personaje a una build y `planview.py` su ventana, `goal.py` el plan hacia la build objetivo y el precio de sus recetas, que comparten la ventana y los paneles, `planpanel.py` el panel del plan sobre el juego, `craft.py` la receta para fabricar una pieza rara del plan (la de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata solo si recibe precios), `verdict.py` si un objeto mejora ese plan, `damage.py` la estimación del daño por habilidad y de la vida, `settings.py` guarda los ajustes, `goalmodel.py` los cambios sobre la build objetivo (piezas, afijos, árbol y gemas) sin interfaz, `goalview.py` su editor visual, `gems.py` la compatibilidad de las gemas de asistencia y las metagemas, `treeview.py` el árbol dibujado, `inventory.py` el equipo como en el juego, `characterview.py` la pestaña del personaje, `art.py` los iconos y retratos, `pictures.py` las imágenes reales de poe.ninja, `gemtext.py` lo que hace cada gema, `gemview.py` esa descripción al pasar el ratón, `theme.py` el aspecto (colores propios o del sistema, con el CSS de `assets/look/`) y `tray.py` pone el icono en la barra.
+- Qué hace cada módulo: `./scripts/outline`. Al crear uno, su docstring empieza con una línea que lo explique.
+- `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles: no dupliques su lógica. `goalmodel.py`, `plan.py`, `upgrades.py`, `craft.py` y `verdict.py` solo calculan, sin interfaz ni archivos.
+- `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura). Todo cambio que proponga `plan.py` o `upgrades.py` se comprueba con `Outfit`.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».
-- `assets/mods.json` se genera con `scripts/build_mods.py` a partir de archivos descargados a mano; no se edita. Tiene su propia licencia. `assets/craft.json` sale después, con `scripts/build_craft.py`. Lo mismo `assets/tree.tsv`, `assets/gems.tsv`, `assets/supports.tsv`, `assets/gear.tsv`, `assets/runes.tsv` y `assets/damage.tsv`, con `scripts/build_tree.py`, y `assets/gemtext.tsv`, con `scripts/build_gemtext.py`.
+- Los datos de `assets/` (`.json` y `.tsv`) los generan los `scripts/build_*.py` a partir de archivos descargados a mano: no se editan. Cada script explica sus fuentes y qué genera; `build_craft.py` va después de `build_mods.py`. Tienen sus propias licencias.
 - Imágenes: `assets/look/*.png` son dibujos propios de `scripts/build_look.py`, y `assets/icons/`, de `scripts/build_icons.py` (relieve calculado a partir de cada silueta; `art.py` elige la variante según la base o las etiquetas de la gema); `assets/art/` y `assets/treemap.tsv`, de `scripts/build_art.py` con la exportación oficial del árbol. Las de divisas, materiales y gemas de linaje las descarga `pictures.py` de poe.ninja a `data/pictures/`, nunca al repositorio. No uses iconos del juego de otra procedencia, tampoco de `web.poecdn.com` (`docs/COMPLIANCE.md`).
 - CSS de GTK: el centro de un `border-image` no se pinta (va en los `-fill.png`), un fondo `repeat` más alto que su caja se desborda (`repeat-x`) y la clase `floating` es de libadwaita.
 - Base de datos: `data/pathcompanion.db` (fuera de git).
@@ -38,8 +40,10 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja, precios e imágenes (ap
 
 ## Pendiente
 
-- Tercer conjunto de armas en el `.build` del plan, y metagemas como tales: esperar a que GGG los admita en el formato. Mientras, `gems.py` guarda las metagemas como texto en la descripción y el plan las lee de ahí.
-- Daño y defensas en los pasos del plan (salvo las resistencias elementales, que sí pidió; al valorar un objeto, también pidió comparar por habilidad): el usuario lo retomará más adelante. No añadirlo sin que lo pida.
+Detalle en `docs/PENDIENTE.md`: léelo antes de tocar los `.build`, `pobgoal.py`, `gems.py` o los pasos del plan.
+
+- Esperan a que GGG los admita en el formato `.build`: tercer conjunto de armas, metagemas, joyas, y nivel y calidad de las gemas.
+- No añadir sin que el usuario lo pida: daño y defensas en los pasos del plan, unir las etapas de una guía y traer sus notas.
 
 ## Documentación
 
@@ -48,9 +52,20 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja, precios e imágenes (ap
 ## Comandos
 
 - `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú
-- `./scripts/test` pasa el verificador y los tests
+- `./scripts/test [test_plan | test_plan.PlanTest]` pasa el verificador y los tests, todos o los que se digan; solo detalla los fallos
+- `./scripts/outline [módulo ...]` enseña qué hace cada módulo, o las clases y funciones de los que se digan, con sus líneas
 - `./scripts/integrate` lleva la rama de la sesión a `main` y la sube
 - `./pathcompanion [open]|inspect|plan|equip|link|import|hide|quit|migrate`
+
+## Uso eficiente del contexto
+
+Casi todo el gasto de las sesiones ha sido volcar archivos enteros: lo leído se vuelve a pagar en cada turno.
+
+- Antes de leer código, `./scripts/outline <módulo>` o `git grep -n`; después, solo las líneas necesarias (`sed -n 120,180p`). No hagas `cat` de un módulo de más de 200 líneas ni releas lo que ya está en la conversación.
+- No imprimas `assets/*.json` ni `assets/*.tsv`: tienen líneas enormes. Filtra con un script y limita la salida.
+- De `docs/GUIA.md`, tras `grep -n '^#'`, lee solo la sección que toque. Con `docs/COMPLIANCE.md` manda la regla principal.
+- Mientras editas, pasa los tests del módulo; el hook los pasa todos en cada commit.
+- Capturas de la app: solo si el cambio es visual, recortadas a la zona y varias en una imagen.
 
 ## Sesiones simultáneas
 

@@ -41,6 +41,9 @@ class Effect:
         self.gloves |= other.gloves
 
 
+_NOTHING = Effect()
+
+
 def _line(text):
     """Effect de una línea, o None si no toca los atributos."""
     if text not in _parsed:
@@ -135,7 +138,7 @@ class Outfit:
         supports = [find_gem(g).weights for s in skills for g in s.supports if find_gem(g)]
         self._supports = tuple(5 * sum(bool(w[i]) for w in supports) for i in range(3))
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
-        self._cache, self._effects = {}, {}
+        self._cache, self._effects, self._nodes = {}, {}, {}
         self._slack = {}
         self._slack = {(number, i): lack for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
         self._loose_grip = {number for number in WEAPONS if not self._grips(0, number, self.worn)}
@@ -149,12 +152,17 @@ class Outfit:
                 if weapon_set in (0, number):
                     if "a" in self._tree.nodes[node].flags:
                         open_nodes.append(node)
-                    total.add(self._node(node))
+                    if (effect := self._node(node)) is not _NOTHING:
+                        total.add(effect)
             self._cache[key] = total, open_nodes
         return self._cache[key]
 
     def _node(self, node):
-        return effect_of(self._tree.text(node, *self._owners)[1].split("; "))
+        """Effect de una pasiva, solo para leerlo; _NOTHING si no toca los atributos, como casi todas."""
+        if node not in self._nodes:
+            lines = self._tree.text(node, *self._owners)[1].split("; ")
+            self._nodes[node] = effect_of(lines) if any(map(_line, lines)) else _NOTHING
+        return self._nodes[node]
 
     def _tree_effect(self, index, number):
         """Lo que da el árbol, con los atributos elegidos y lo conseguido fuera de él."""
