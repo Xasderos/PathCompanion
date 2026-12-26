@@ -1,7 +1,7 @@
 """Convierte una build de Path of Building en el contenido de un .build, para usarla como objetivo del plan.
 
 Sigue la forma en que lo exporta el propio Path of Building. Lo que el formato no admite (joyas y metagemas) va en la descripción.
-Si GGG lo admite algún día, el cambio empieza en goal_data: ver «Pendiente» en CLAUDE.md.
+Si GGG lo admite algún día, el cambio empieza en goal_data: ver docs/PENDIENTE.md.
 """
 import re
 from dataclasses import dataclass, field

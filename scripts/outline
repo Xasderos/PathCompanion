@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Índice del código, para leer solo el trozo que hace falta en vez de archivos enteros.
+
+Uso: ./scripts/outline              cada módulo, con sus líneas y para qué sirve
+     ./scripts/outline plan craft   clases y funciones de esos módulos, con sus líneas
+"""
+import ast
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def summary(node):
+    return (ast.get_docstring(node) or "").partition("\n")[0]
+
+
+def entries(body, depth=0):
+    for node in body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            is_class = isinstance(node, ast.ClassDef)
+            name = f"class {node.name}" if is_class else f"{node.name}({ast.unparse(node.args)})"
+            text = summary(node)
+            yield f"{node.lineno}-{node.end_lineno} {'  ' * depth}{name}{f'  # {text}' if text else ''}"
+            if is_class:
+                yield from entries(node.body, depth + 1)
+
+
+def main(wanted):
+    files = [f for folder in ("src/pathcompanion", "scripts", "tests") for f in sorted((ROOT / folder).glob("*.py"))]
+    if not wanted:
+        for file in files:
+            source = file.read_text("utf-8")
+            if source and file.parent.name != "tests":
+                print(f"{file.relative_to(ROOT)} ({source.count(chr(10))}): {summary(ast.parse(source))}")
+        return 0
+    by_name = {f.stem: f for f in files}
+    for name in wanted:
+        file = by_name.get(Path(name).stem)
+        if not file:
+            print(f"outline: unknown module {name}", file=sys.stderr)
+            return 1
+        tree = ast.parse(file.read_text("utf-8"))
+        print(f"== {file.relative_to(ROOT)}: {summary(tree)}", *entries(tree.body), sep="\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

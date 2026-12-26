@@ -64,7 +64,7 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 
 Los términos de uso no permiten copiar los materiales de GGG sin permiso, y no se ha encontrado ninguna norma que autorice los iconos del juego en herramientas de terceros. Revisado el 2026-12-26:
 
-- **Objetos, gemas, orbes, marcos y texturas: dibujos propios**, hechos por `scripts/build_look.py`. No se copian de la web, de wikis ni de los archivos del juego. Única excepción, la siguiente.
+- **Objetos, gemas, orbes, marcos y texturas: dibujos propios**, hechos por `scripts/build_look.py` y `scripts/build_icons.py`. No se copian de la web, de wikis ni de los archivos del juego. Única excepción, la siguiente.
 - **Divisas, materiales y gemas de linaje: imágenes reales de poe.ninja**, aprobadas por el usuario el 2026-12-26 **conociendo esta duda**: no hay permiso explícito de GGG para usarlas, y no hemos podido leer las condiciones de poe.ninja sobre sus imágenes (su web rechaza la consulta). Condiciones:
   - Solo las de `https://assets.poe.ninja/poe2/items/` que indican sus listas de economía. Nunca las de `web.poecdn.com`, que es de GGG: por eso los únicos conservan el dibujo propio.
   - Se guardan en `data/pictures/`, en el equipo del usuario. **Nunca van en el repositorio** ni se redistribuyen.

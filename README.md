@@ -117,13 +117,13 @@ La app está diseñada para respetar las normas de GGG, pero no hay garantía: G
 
 ## Desarrollar
 
-`./scripts/test` pasa el verificador de cumplimiento y los tests. Lee antes [docs/COMPLIANCE.md](docs/COMPLIANCE.md): no se aceptan cambios que lean la memoria, el tráfico o los archivos del juego, ni que automaticen acciones.
+`./scripts/test` pasa el verificador de cumplimiento y los tests; `./scripts/outline` enseña un índice del código. Lee antes [docs/COMPLIANCE.md](docs/COMPLIANCE.md): no se aceptan cambios que lean la memoria, el tráfico o los archivos del juego, ni que automaticen acciones.
 
 `main` no admite commits directos: trabaja en una rama. Para llevar varios cambios a la vez, usa un worktree de git por cada uno; tiene su propia base de datos y no interfiere con la app que tienes abierta. Con permiso de escritura en el repositorio, `./scripts/integrate` une tu rama con `main`, pasa los tests y la sube; si no, envía un pull request.
 
 Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py` y `scripts/build_gemtext.py`; para el arte del árbol, las de `scripts/build_art.py`.
 
-Los iconos y las texturas propios los dibuja `scripts/build_look.py`. Este último y `build_art.py` necesitan Pillow, y `build_look.py` también numpy; la app no los usa.
+Las texturas propias las dibuja `scripts/build_look.py`, y los iconos, `scripts/build_icons.py`. Estos dos y `build_art.py` necesitan Pillow; los dos primeros, también numpy, y `build_icons.py`, `rsvg-convert`. La app no los usa.
 
 ## Licencia
 

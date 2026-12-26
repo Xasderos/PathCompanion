@@ -90,7 +90,7 @@ class CharacterView(Gtk.Box):
         for slot, item in self._me.equipment.items():
             base = slot_base(slot, item)
             note = "DPS?" if slot.startswith("Weapon 1") and slot not in self._exact and not item.dps else ""
-            tiles[slot] = Tile(item.name, item.rarity.lower(), "pc-jewel" if slot.startswith("Jewel") else class_icon(base[0]) if base else slot_icon(slot), note)
+            tiles[slot] = Tile(item.name, item.rarity.lower(), class_icon("Jewels", item.base or item.name) if slot.startswith("Jewel") else class_icon(*base) if base else slot_icon(slot), note)
         inventory = Inventory(self._pressed, self._tip)
         inventory.show_tiles(tiles)
         left = column(0, "stash")
