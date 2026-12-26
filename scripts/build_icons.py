@@ -1,10 +1,11 @@
-"""Dibuja los iconos propios de la app con relieve, luz y materiales. Son originales: ninguno sale del juego. No forma parte de la app.
+"""Dibuja los iconos propios de la app con aspecto pintado y gastado. Son originales: ninguno sale del juego. No forma parte de la app.
 
-Uso: python3 -I scripts/build_icons.py [nombre…]   (necesita numpy, Pillow y rsvg-convert, solo para esto)
-Genera assets/icons/*.png. Con nombres, solo esos.
+Uso: python3 -I scripts/build_icons.py [nombre…]   (necesita numpy, Pillow, rsvg-convert y magick, solo para esto)
+Genera assets/icons/*.png. Con nombres, solo esos dibujos, en todos sus acabados.
 
-Cada icono es una lista de piezas, de atrás adelante. De la silueta de cada una se calcula el relieve por la distancia al borde (una hoja queda
-con su arista, una piedra con sus facetas) y con él la luz, según el material.
+Cada icono es una lista de piezas, de atrás adelante. De la silueta de cada una, algo deformada para que no parezca trazada con regla, se calcula
+el relieve por la distancia al borde, y con él la luz, el desgaste, la suciedad y los arañazos de su material. Al final, un filtro lo reduce a pinceladas.
+Los acabados cambian los materiales: gastado, normal, noble, con runas y único. src/pathcompanion/art.py elige el dibujo y el acabado de cada objeto.
 """
 import io
 import subprocess
@@ -15,12 +16,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ICONS = Path(__file__).resolve().parents[1] / "assets/icons"
 UNIT = 6  # píxeles por unidad al dibujar; el lienzo mide 64 unidades
 SIZE = 64 * UNIT
-OUTPUT, SMALL = 128, 96
+OUTPUT, SMALL, COLORS = 128, 96, 96
 
 
 # Formas: trozos de SVG con el origen en el centro del lienzo
@@ -65,31 +66,94 @@ class Part:
 @dataclass
 class Metal:
     color: tuple
-    grain: float
+    rough: float
     shine: float
+    rust: float  # cuánto cubre el óxido o la pátina
+    stain: tuple = (92, 50, 26)
 
 
 METALS = {
-    "steel": Metal((178, 188, 198), 0.05, 1.0), "iron": Metal((104, 109, 116), 0.13, 0.55), "dark": Metal((62, 62, 68), 0.16, 0.5),
-    "gold": Metal((222, 164, 70), 0.06, 1.0), "bronze": Metal((156, 104, 56), 0.12, 0.7), "silver": Metal((208, 210, 214), 0.05, 1.0),
+    "steel": Metal((150, 154, 156), 0.8, 0.75, 0.22), "iron": Metal((92, 92, 94), 1.2, 0.42, 0.34), "dark": Metal((52, 50, 52), 1.3, 0.35, 0.2),
+    "gold": Metal((186, 134, 58), 0.8, 0.75, 0.3, (62, 44, 22)), "bronze": Metal((134, 90, 50), 1.1, 0.5, 0.36, (48, 66, 52)), "silver": Metal((168, 168, 168), 0.7, 0.85, 0.25, (52, 50, 52)),
+    "rusted": Metal((116, 104, 94), 1.6, 0.35, 0.72, (112, 56, 26)), "tarnished": Metal((116, 86, 48), 1.4, 0.35, 0.55, (50, 44, 30)),
+    "blacksteel": Metal((84, 88, 98), 0.7, 0.95, 0.12, (40, 34, 38)), "verisium": Metal((104, 128, 136), 0.8, 0.85, 0.2, (34, 58, 66)),
+    "relic": Metal((136, 116, 100), 0.8, 0.85, 0.3, (84, 34, 22)),
 }
 CLOTHS = {
-    "wood": ((126, 80, 44), 0.24), "darkwood": ((78, 50, 32), 0.26), "leather": ((124, 76, 44), 0.17), "darkleather": ((74, 49, 34), 0.2),
-    "cloth": ((88, 78, 128), 0.09), "crimson": ((138, 34, 30), 0.12), "green": ((66, 84, 48), 0.14), "bone": ((214, 200, 166), 0.1),
-    "paper": ((222, 206, 170), 0.07), "string": ((222, 212, 186), 0.04), "black": ((18, 15, 13), 0.1), "feather": ((112, 128, 82), 0.2),
+    "wood": (112, 74, 44), "darkwood": (70, 48, 34), "leather": (104, 66, 42), "darkleather": (62, 43, 33), "blackleather": (46, 38, 36), "bloodleather": (92, 38, 28),
+    "cloth": (74, 68, 98), "crimson": (112, 32, 28), "green": (62, 72, 46), "rag": (112, 98, 78), "midnight": (44, 46, 66), "bone": (186, 170, 136), "oldbone": (134, 108, 76), "blackbone": (98, 92, 92), "gildedbone": (196, 146, 78),
+    "paper": (192, 174, 138), "string": (178, 164, 136), "black": (14, 12, 11), "feather": (96, 100, 76), "fur": (104, 84, 64), "greyfur": (92, 90, 88), "rock": (112, 108, 100), "skin": (150, 110, 84),
 }
 STONES = {
-    "ruby": (232, 32, 30), "emerald": (44, 186, 62), "sapphire": (40, 112, 240), "topaz": (250, 178, 30), "amethyst": (158, 66, 226), "diamond": (206, 220, 236),
-    "jade": (64, 168, 124), "amber": (232, 116, 24), "pearl": (236, 224, 214), "lapis": (30, 62, 176), "onyx": (62, 52, 84), "clear": (176, 156, 206),
+    "ruby": (190, 26, 24), "emerald": (36, 142, 56), "sapphire": (34, 88, 196), "topaz": (212, 146, 26), "amethyst": (124, 52, 178), "diamond": (170, 184, 198),
+    "jade": (54, 132, 98), "amber": (194, 92, 20), "pearl": (200, 188, 176), "lapis": (28, 52, 142), "onyx": (52, 44, 70), "clear": (138, 122, 158),
+}
+# Acabado: qué material sustituye a cada uno.
+FINISHES = {
+    "": {},
+    "worn": {"bone": "oldbone", "steel": "rusted", "iron": "rusted", "gold": "tarnished", "silver": "tarnished", "leather": "leather", "cloth": "rag", "crimson": "rag", "ruby": "onyx", "sapphire": "onyx", "emerald": "onyx", "amethyst": "onyx"},
+    "fine": {"bone": "blackbone", "steel": "blacksteel", "bronze": "gold", "leather": "blackleather", "darkleather": "blackleather", "cloth": "midnight", "wood": "darkwood", "green": "blackleather", "fur": "greyfur"},
+    "rune": {"steel": "verisium", "iron": "verisium", "gold": "silver", "bronze": "silver", "ruby": "sapphire", "emerald": "sapphire", "amethyst": "sapphire", "leather": "darkleather", "cloth": "midnight"},
+    "unique": {"bone": "gildedbone", "steel": "relic", "iron": "relic", "bronze": "gold", "silver": "gold", "leather": "bloodleather", "cloth": "crimson", "crimson": "midnight", "green": "bloodleather", "sapphire": "amber", "wood": "darkwood"},
 }
 
 
 # Cálculo
 
-def raster(shapes, view):
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="-32 -32 64 64"><g fill="#fff" transform="{view}">{shapes}</g></svg>'
-    png = subprocess.run(["rsvg-convert"], input=svg.encode(), capture_output=True, check=True).stdout
-    return np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"), float)[..., 3] / 255
+class Painter:
+    """El lienzo de un icono: dónde caen las formas y el azar que las estropea."""
+
+    def __init__(self, name, view):
+        self.view, self.shapes, self.fields = view, {}, {}
+        self.rng = np.random.default_rng(zlib.crc32(name.encode()))  # el mismo en todos los acabados
+        drift = [(self.noise(2.0) * 0.55 + self.noise(1.1) * 0.22) * UNIT for _ in range(2)]
+        y, x = np.mgrid[0:SIZE, 0:SIZE].astype(float)
+        self.x, self.y = np.clip(x + drift[0], 0, SIZE - 1.001), np.clip(y + drift[1], 0, SIZE - 1.001)
+        self.turn = np.pi / 4 if "rotate(45" in view else np.pi / 2
+
+    def raster(self, shapes, bent=True):
+        key = shapes, bent
+        if key not in self.shapes:
+            self.shapes[key] = self._raster(shapes, bent)
+        return self.shapes[key]
+
+    def _raster(self, shapes, bent):
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="-32 -32 64 64"><g fill="#fff" transform="{self.view}">{shapes}</g></svg>'
+        png = subprocess.run(["rsvg-convert"], input=svg.encode(), capture_output=True, check=True).stdout
+        flat = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"), float)[..., 3] / 255
+        if not bent:
+            return flat
+        x, y = self.x.astype(int), self.y.astype(int)
+        fx, fy = self.x - x, self.y - y
+        return (flat[y, x] * (1 - fx) + flat[y, x + 1] * fx) * (1 - fy) + (flat[y + 1, x] * (1 - fx) + flat[y + 1, x + 1] * fx) * fy
+
+    def noise(self, power, stretch=1.0, turn=0.0):
+        """Ruido entre -1 y 1. Encaja consigo mismo: basta desplazar uno ya hecho para tener otro."""
+        fields = self.fields.setdefault((power, stretch, turn), [])
+        if len(fields) >= 2:
+            return np.roll(fields[int(self.rng.integers(2))], tuple(self.rng.integers(0, SIZE, 2)), (0, 1))
+        fy, fx = np.meshgrid(np.fft.fftfreq(SIZE), np.fft.fftfreq(SIZE), indexing="ij")
+        along, across = fx * np.cos(turn) + fy * np.sin(turn), fy * np.cos(turn) - fx * np.sin(turn)
+        radius = np.hypot(along * stretch, across)
+        radius[0, 0] = 1
+        spectrum = np.fft.fft2(self.rng.standard_normal((SIZE, SIZE))) / np.maximum(radius, 0.006) ** power
+        spectrum[0, 0] = 0
+        field = np.real(np.fft.ifft2(spectrum))
+        fields.append(np.clip(field / (2.2 * field.std()), -1, 1))
+        return fields[-1]
+
+    def scratches(self, count):
+        """Arañazos finos en todas direcciones, más a lo largo de la pieza."""
+        image = Image.new("L", (SIZE, SIZE))
+        pen = ImageDraw.Draw(image)
+        for _ in range(count):
+            x, y = self.rng.uniform(0, SIZE, 2)
+            angle = -self.turn + self.rng.normal(0, 0.7) if self.rng.random() < 0.7 else self.rng.uniform(0, np.pi)
+            length = self.rng.uniform(10, 60)
+            bend = self.rng.normal(0, 0.2)
+            points = [(x + np.cos(angle + bend * t) * length * t, y + np.sin(angle + bend * t) * length * t) for t in (0, 0.5, 1)]
+            pen.line(points, fill=int(self.rng.uniform(90, 255)), width=int(self.rng.integers(1, 3)))
+        return np.asarray(image, float) / 255
 
 
 def blur(field, units):
@@ -97,14 +161,19 @@ def blur(field, units):
     radius = max(1, int(units * UNIT * 3))
     kernel = np.exp(-0.5 * (np.arange(-radius, radius + 1) / (units * UNIT)) ** 2)
     kernel /= kernel.sum()
-    size = SIZE + 2 * radius
-    size = 2 ** int(np.ceil(np.log2(size)))
+    size = 2 ** int(np.ceil(np.log2(SIZE + 2 * radius)))
     line = np.fft.rfft(kernel, size)
     for axis in (0, 1):
-        shape = (-1, 1) if axis == 0 else (1, -1)
-        field = np.fft.irfft(np.fft.rfft(field, size, axis) * line.reshape(shape), size, axis)
+        field = np.fft.irfft(np.fft.rfft(field, size, axis) * line.reshape((-1, 1) if axis == 0 else (1, -1)), size, axis)
         field = np.take(field, range(radius, radius + SIZE), axis)
     return field
+
+
+def shifted(field, step, axis):
+    moved = np.roll(field, step, axis)
+    edge = slice(None, step) if step > 0 else slice(step, None)
+    moved[(edge, slice(None)) if axis == 0 else (slice(None), edge)] = 0
+    return moved
 
 
 def distance(mask, limit):
@@ -112,38 +181,16 @@ def distance(mask, limit):
     inside, reach = mask > 0.5, int(limit * UNIT) + 2
     across = np.where(inside, float(reach), 0.0)
     for step in range(1, reach):
-        for side in (1, -1):
-            moved = np.zeros_like(inside)
-            source = inside[:, step:] if side == 1 else inside[:, :-step]
-            if side == 1:
-                moved[:, :-step] = source
-            else:
-                moved[:, step:] = source
-            across = np.where(inside & ~moved, np.minimum(across, step), across)
+        for side in (step, -step):
+            across = np.where(inside & ~shifted(inside, side, 1), np.minimum(across, step), across)
     best = across ** 2
     for step in range(1, reach):
-        for side in (1, -1):
-            moved = np.zeros_like(across)
-            if side == 1:
-                moved[:-step] = across[step:]
-            else:
-                moved[step:] = across[:-step]
-            best = np.minimum(best, moved ** 2 + step ** 2)
+        for side in (step, -step):
+            best = np.minimum(best, shifted(across, side, 0) ** 2 + step ** 2)
     return np.sqrt(best) / UNIT
 
 
-def noise(rng, power, stretch=1.0, turn=0.0):
-    fy, fx = np.meshgrid(np.fft.fftfreq(SIZE), np.fft.fftfreq(SIZE), indexing="ij")
-    along, across = fx * np.cos(turn) + fy * np.sin(turn), fy * np.cos(turn) - fx * np.sin(turn)
-    radius = np.hypot(along * stretch, across)
-    radius[0, 0] = 1
-    spectrum = np.fft.fft2(rng.standard_normal((SIZE, SIZE))) / radius ** power
-    spectrum[0, 0] = 0
-    field = np.real(np.fft.ifft2(spectrum))
-    return np.clip(field / (2.5 * field.std()), -1, 1)
-
-
-LIGHT = np.array((-0.50, -0.62, 0.60))
+LIGHT = np.array((-0.52, -0.66, 0.54))
 LIGHT /= np.linalg.norm(LIGHT)
 HALF = LIGHT + np.array((0, 0, 1))
 HALF /= np.linalg.norm(HALF)
@@ -155,133 +202,201 @@ def normals(height, strength):
     return field / np.linalg.norm(field, axis=-1, keepdims=True)
 
 
-def relief(part, mask, view):
-    away = distance(mask, part.bevel)
-    t = np.clip(away / part.bevel, 0, 1)
-    height = t * part.bevel if part.flat else np.sqrt(1 - (1 - t) ** 2) * part.bevel
-    height = blur(height, 0.12 if part.flat else 0.25)
+def ramp(field, low, high):
+    t = np.clip((field - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def mix(a, b, amount):
+    return a * (1 - amount[..., None]) + b * amount[..., None]
+
+
+def relief(paint, part, mask):
+    key = part.shape, part.bevel, part.cut, part.rise, part.depth, part.flat
+    if key not in paint.shapes:
+        paint.shapes[key] = _relief(paint, part, mask)
+    return paint.shapes[key]
+
+
+def _relief(paint, part, mask):
+    t = np.clip(distance(mask, part.bevel) / part.bevel, 0, 1)
+    height = blur(t * part.bevel if part.flat else np.sqrt(1 - (1 - t) ** 2) * part.bevel, 0.14 if part.flat else 0.28)
     if part.rise:
-        shape = raster(part.rise, view)
-        height += np.sqrt(1 - (1 - np.clip(distance(shape, 0.9) / 0.9, 0, 1)) ** 2) * 0.9
+        height += np.sqrt(1 - (1 - np.clip(distance(paint.raster(part.rise), 0.9) / 0.9, 0, 1)) ** 2) * 0.9
     if part.cut:
-        height -= blur(raster(part.cut, view), 0.18) * 0.9
+        height -= blur(paint.raster(part.cut), 0.32) * (0.75 + 0.45 * paint.noise(1.2))  # surcos de hondura desigual
     return height * part.depth
 
 
-def metal(part, height, rng, turn):
-    kind = METALS[part.material]
-    scratches = noise(rng, 0.6, 0.12, turn)
-    blotches = noise(rng, 1.4)
-    n = normals(height + 0.05 * kind.grain * 10 * noise(rng, 1.1), 1.15)
-    # Lo que refleja: cielo claro arriba a la izquierda, horizonte oscuro y un rebote cálido abajo.
-    up = -(n[..., 0] * 0.62 + n[..., 1] * 0.78) * n[..., 2] * 2
-    sky = np.clip(up * 1.25 + 0.42, 0, 1) ** 1.4
-    ground = np.clip(-up - 0.45, 0, 1) * 0.55
-    diffuse = np.clip(n @ LIGHT, 0, 1)
-    shine = np.clip(n @ HALF, 0, 1) ** 38
-    tone = 0.12 + 0.42 * diffuse + 0.75 * sky * (0.5 + 0.5 * kind.shine)
-    tone *= 1 + kind.grain * (1.5 * scratches + 1.3 * blotches)
+def metal(paint, part, material, height):
+    kind = METALS[material]
+    blotches, pits, dents = paint.noise(1.3), paint.noise(0.35), paint.noise(1.7)
+    grain = paint.noise(0.8, 0.12, paint.turn)
+    scratches = paint.scratches(70)
+    n = normals(height + kind.rough * (0.085 * blotches + 0.028 * pits + 0.16 * dents) - 0.10 * scratches, 1.15)
+    up = -(n[..., 0] * 0.62 + n[..., 1] * 0.78) * n[..., 2] * 2  # lo que refleja: claro arriba a la izquierda, oscuro en el horizonte
+    sky = np.clip(up * 1.05 + 0.32, 0, 1) ** 1.5
+    diffuse, shine = np.clip(n @ LIGHT, 0, 1), np.clip(n @ HALF, 0, 1) ** 22
+    tone = (0.10 + 0.55 * diffuse + 0.62 * sky * (0.4 + 0.6 * kind.shine)) * (1 + 0.20 * blotches + 0.13 * grain + 0.10 * pits)
     color = np.array(kind.color, float)
-    tinted = color[None, None] * tone[..., None]
-    tinted += ground[..., None] * np.array((120, 78, 40)) * kind.shine
-    worn = np.clip(height - blur(height, 0.9), 0, 1) * (0.6 + 0.8 * np.clip(blotches, -0.4, 1))  # cantos gastados
-    return tinted + (shine * 150 * kind.shine + worn * 70)[..., None] * (0.55 + 0.45 * color / color.max())
+    result = color[None, None] * tone[..., None] + (shine * 105 * kind.shine)[..., None] * (0.5 + 0.5 * color / color.max())
+    hollow = np.clip(blur(height, 0.8) - height, 0, 1)
+    rust = ramp(0.55 * paint.noise(1.2) + 0.25 * pits + 1.1 * hollow + kind.rust - 0.5, -0.1, 0.45) * min(1, 0.35 + kind.rust)
+    stain = np.array(kind.stain, float)[None, None] * ((0.35 + 1.0 * diffuse) * (1 + 0.45 * paint.noise(0.6)))[..., None]
+    result = mix(result, stain, rust * 0.9)
+    worn = np.clip(height - blur(height, 0.8), 0, 1) * ramp(blotches + 0.5 * pits, -0.5, 0.7)  # cantos pelados
+    result += (worn * 80 + scratches * diffuse * 34)[..., None] * (0.5 + 0.5 * color / color.max())
+    return 172 * np.tanh(np.maximum(result, 0) / 172)  # sin blancos quemados
 
 
-def cloth(part, height, rng, turn):
-    color, amount = CLOTHS[part.material]
-    if "wood" in part.material:
-        grain = noise(rng, 1.0, 0.05, turn)
-        bumps = grain * 0.22
-    elif part.material in ("cloth", "crimson", "green", "string"):
-        grain = 0.6 * noise(rng, 1.7) + 0.4 * noise(rng, 0.3)
-        bumps = 0.35 * noise(rng, 2.2)
-    elif part.material == "feather":
-        grain, bumps = noise(rng, 0.7, 0.1, turn), 0
+def cloth(paint, part, material, height):
+    color = np.array(CLOTHS[material], float)
+    blotches, fine = paint.noise(1.4), paint.noise(0.4)
+    gloss, power = 0.0, 8
+    if "wood" in material:
+        grain = paint.noise(1.1, 0.05, paint.turn)
+        texture, bumps, gloss = 0.42 * grain + 0.16 * blotches, 0.16 * grain - 0.22 * ramp(np.abs(paint.noise(1.3, 0.07, paint.turn)), 0.10, 0.0), 0.4
+    elif "leather" in material or material == "skin":
+        cracks = ramp(np.abs(paint.noise(1.0)), 0.13, 0.0)
+        texture, bumps, gloss = 0.34 * blotches + 0.16 * fine - 0.28 * cracks, 0.10 * blotches - 0.13 * cracks + 0.03 * fine, 0.6
+    elif "fur" in material or material == "feather":
+        hair = paint.noise(0.7, 0.10, np.pi / 2 + 0.25)
+        texture, bumps = 0.55 * hair + 0.22 * blotches, 0.26 * hair
+    elif material in ("bone", "rock"):
+        cracks = ramp(np.abs(paint.noise(1.2)), 0.07, 0.0)
+        texture, bumps, gloss = 0.26 * blotches + 0.14 * fine - 0.35 * cracks, 0.14 * blotches - 0.12 * cracks + 0.05 * fine, 0.35
     else:
-        grain = 0.65 * noise(rng, 1.5) + 0.35 * noise(rng, 0.5)
-        bumps = 0.14 * noise(rng, 0.9)
-    n = normals(height + bumps, 0.95)
-    diffuse = np.clip(n @ LIGHT, 0, 1)
-    shine = np.clip(n @ HALF, 0, 1) ** (14 if "leather" in part.material or "wood" in part.material else 5)
-    tone = (0.20 + 1.05 * diffuse) * (1 + 1.4 * amount * grain)
-    return np.array(color, float)[None, None] * tone[..., None] + shine[..., None] * np.array((62, 54, 44)) * (0.7 if "leather" in part.material or "wood" in part.material else 0.25)
+        y, x = np.mgrid[0:SIZE, 0:SIZE]
+        weave = np.sin(x * 1.45 + 2 * blotches) * np.sin(y * 1.45)
+        texture, bumps = 0.30 * blotches + 0.13 * fine + 0.10 * weave, 0.55 * paint.noise(2.1) + 0.04 * weave
+    n = normals(height + bumps, 1.0)
+    diffuse, shine = np.clip(n @ LIGHT, 0, 1), np.clip(n @ HALF, 0, 1) ** power
+    result = color[None, None] * ((0.15 + 1.08 * diffuse) * (1 + texture))[..., None] + (shine * gloss * 42)[..., None] * np.array((1.0, 0.88, 0.72))
+    worn = np.clip(height - blur(height, 0.8), 0, 1) * ramp(blotches + 0.6 * fine, -0.4, 0.8)
+    return result + (worn * 60)[..., None] * (0.35 + 0.65 * color / max(color.max(), 60))
 
 
-def stone(part, mask, height):
-    """Piedra tallada: la luz entra por arriba y sale por el lado contrario, y cada faceta devuelve un tono."""
-    color = np.array(STONES[part.material], float)
-    n = normals(height, 1.0)
+def stone(paint, material, mask, height):
+    """Piedra tallada: la luz entra por arriba y sale por el lado contrario. Turbia por dentro y con los cantos mellados."""
+    color = np.array(STONES[material], float)
+    murk = paint.noise(1.3)
+    n = normals(height + 0.05 * murk + 0.02 * paint.noise(0.4), 1.0)
     ys, xs = np.nonzero(mask > 0.5)
-    middle_x, middle_y = xs.mean(), ys.mean()
     y, x = np.mgrid[0:SIZE, 0:SIZE]
-    reach = max(np.ptp(xs), np.ptp(ys)) / 2
-    dx, dy = (x - middle_x) / reach, (y - middle_y) / reach
-    angle, away = np.arctan2(dy, dx), np.hypot(dx, dy)
-    slope = np.clip(1 - n[..., 2], 0, 1)
-    table = np.clip(1 - slope * 9, 0, 1)
-    inner = 0.5 + 0.5 * np.sign(np.sin(angle * 5 + 0.7)) * np.sign(np.sin(away * 9 + 0.4))  # facetas del fondo, vistas a través de la mesa
-    through = np.clip(0.42 + 0.62 * (dx * 0.62 + dy * 0.78), 0, 1.2)
-    diffuse = np.clip(n @ LIGHT, 0, 1)
-    tone = 0.16 + 0.62 * through + 0.62 * np.clip(diffuse - 0.55, 0, 1) * (1 - table) * 2 + table * 0.17 * (inner - 0.4)
-    glow = np.clip(through - 0.55, 0, 1) * 1.1
-    result = color[None, None] * tone[..., None] + glow[..., None] * (0.55 * color + 60)
-    shine = np.clip(n @ HALF, 0, 1) ** 60 * (1 - table) + 0.75 * table * np.clip(1 - np.abs((dx + dy) * 1.25 + 0.55) * 3.2, 0, 1)
-    return result + shine[..., None] * np.array((190, 190, 200))
-
-
-def pearl(part, height):
-    color = np.array(STONES[part.material], float)
-    n = normals(height, 0.8)
+    reach = max(np.ptp(xs), np.ptp(ys), 1) / 2
+    dx, dy = (x - xs.mean()) / reach, (y - ys.mean()) / reach
+    table = np.clip(1 - np.clip(1 - n[..., 2], 0, 1) * 9, 0, 1)
+    inner = np.sign(np.sin(np.arctan2(dy, dx) * 5 + 0.7 + murk)) * np.sign(np.sin(np.hypot(dx, dy) * 7 + 0.4 + murk))
+    through = np.clip(0.36 + 0.55 * (dx * 0.62 + dy * 0.78) + 0.20 * murk, 0, 1.2)
     diffuse, shine = np.clip(n @ LIGHT, 0, 1), np.clip(n @ HALF, 0, 1) ** 40
-    rim = np.clip(-(n[..., 0] + n[..., 1]), -1, 0) * -0.25
-    return color[None, None] * (0.22 + 0.78 * diffuse + rim)[..., None] + shine[..., None] * 170
+    tone = 0.12 + 0.60 * through + 1.1 * np.clip(diffuse - 0.55, 0, 1) * (1 - table) + table * 0.055 * inner
+    if material == "pearl":
+        tone, table = 0.18 + 0.8 * diffuse + 0.08 * murk, table * 0
+    glow = np.clip(through - 0.55, 0, 1)
+    gleam = table * ramp(1 - np.abs((dx + dy) * 1.2 + 0.6 + 0.2 * murk) * 3, 0, 1) * 0.35
+    chips = paint.scratches(18)
+    return color[None, None] * tone[..., None] + glow[..., None] * (0.5 * color + 34) + (shine * (1 - table) * 0.7 + gleam + 0.12 * chips)[..., None] * np.array((170, 166, 160))
 
 
-def draw(name, view, parts):
-    seed = np.random.default_rng(zlib.crc32(name.encode()))
-    turn = np.pi / 4 if "rotate(45" in view else np.pi / 2
+def strokes(pixels, radius):
+    """Filtro de Kuwahara: cada punto toma el color del cuadrante más liso de su alrededor, y quedan manchas como pinceladas."""
+    def box(field, dy, dx):
+        total = np.cumsum(np.cumsum(np.pad(field, ((1 + 2 * radius, 2 * radius), (1 + 2 * radius, 2 * radius)), "edge"), 0), 1)
+        y0, x0 = np.mgrid[0:SIZE, 0:SIZE]
+        y0, x0 = y0 + 2 * radius + dy, x0 + 2 * radius + dx
+        side = radius + 1
+        return (total[y0 + side, x0 + side] - total[y0, x0 + side] - total[y0 + side, x0] + total[y0, x0]) / side ** 2
+
+    light = pixels.mean(-1)
+    best, result = None, np.zeros_like(pixels)
+    for dy in (-radius, 0):
+        for dx in (-radius, 0):
+            spread = box(light ** 2, dy, dx) - box(light, dy, dx) ** 2
+            color = np.stack([box(pixels[..., c], dy, dx) for c in range(3)], -1)
+            chosen = np.ones_like(spread, bool) if best is None else spread < best
+            result[chosen] = color[chosen]
+            best = spread if best is None else np.minimum(best, spread)
+    return result
+
+
+GLYPHS = ("M0 -5V5M0 -5L3 -2M0 -1L3 2", "M-2 5V-5L2 0L-2 1", "M-2 -5V5M2 -5V5M-2 -1L2 1", "M0 5V-5M-3 -2L0 -5L3 -2", "M-2 -5L2 -1L-2 2L2 5", "M0 -5L3 0L0 5L-3 0Z")
+
+
+def runes(paint, canvas, alpha):
+    """Graba hasta cinco runas encendidas donde hay sitio, empezando por lo más ancho."""
+    room = distance(alpha, 9)
+    room *= 1 - 0.25 * np.linspace(0, 1, SIZE)[:, None]
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    drawn = []
+    for number in range(5):
+        row, column = np.unravel_index(np.argmax(room), room.shape)
+        size = min(room[row, column], 6.5)
+        if size < 1.5:
+            break
+        drawn.append(T(f"translate({column / UNIT - 32:.2f} {row / UNIT - 32:.2f}) scale({size * 0.13:.3f})", S(GLYPHS[(number + int(paint.rng.integers(6))) % 6], 1.15)))
+        room = np.where(np.hypot(x - column, y - row) < (size * 1.1 + 4) * UNIT, 0, room)
+    view, paint.view = paint.view, ""
+    marks = paint.raster("".join(drawn), bent=False)
+    paint.view = view
+    halo = blur(marks, 0.9)
+    canvas = canvas * (1 - 0.7 * np.clip(blur(marks, 0.3) * 1.5, 0, 1))[..., None]
+    return canvas + ((marks * (0.62 + 0.3 * paint.noise(1.0)))[..., None] * np.array((104, 196, 206)) + (halo * 0.62)[..., None] * np.array((36, 130, 160))) * alpha[..., None]
+
+
+def inlay(paint, color, height):
+    """Filigrana dorada: las curvas de nivel de un ruido, como un damasquinado."""
+    field = paint.noise(2.0) * 9
+    line = ramp(np.abs(np.sin(field)), 0.42, 0.12) * ramp(paint.noise(1.4), -0.4, 0.1)
+    diffuse = np.clip(normals(height, 1.0) @ LIGHT, 0, 1)
+    return mix(color, np.array((206, 142, 58))[None, None] * (0.3 + 0.9 * diffuse)[..., None], line * 0.8)
+
+
+def draw(name, paint, parts, finish=""):
     canvas, alpha = np.zeros((SIZE, SIZE, 3)), np.zeros((SIZE, SIZE))
     for part in parts:
-        rng = np.random.default_rng(seed.integers(1 << 30))
-        if part.material in ("shine", "ink", "glow"):  # pintura: brillo, sombra o luz de color
-            paint = blur(raster(part.shape, view), 0.1 * part.bevel) * part.depth
-            if part.material == "glow":
-                paint = paint[..., None] * np.array((255, 236, 190)) * 0.8
-                canvas = canvas + paint * alpha[..., None]
+        material = FINISHES[finish].get(part.material, part.material)
+        if material in ("shine", "ink", "glow"):  # pintura: brillo, sombra o luz de color
+            amount = blur(paint.raster(part.shape), 0.1 * part.bevel) * part.depth * alpha
+            if material == "glow":
+                canvas = mix(canvas, np.array((224, 200, 156))[None, None] * (0.82 + 0.25 * paint.noise(0.8))[..., None], np.clip(amount * 0.85, 0, 1))
             else:
-                target = 255.0 if part.material == "shine" else 6.0
-                paint = (paint * alpha)[..., None]
-                canvas = canvas * (1 - paint) + target * paint
+                canvas = mix(canvas, np.full(3, 170.0 if material == "shine" else 6.0)[None, None], np.clip(amount * (0.5 if material == "shine" else 1), 0, 1))
             continue
-        mask = raster(part.shape, view)
-        height = relief(part, mask, view)
-        if part.material in METALS:
-            color = metal(part, height, rng, turn)
-        elif part.material in CLOTHS:
-            color = cloth(part, height, rng, turn)
-        elif part.material == "pearl":
-            color = pearl(part, height)
+        mask = paint.raster(part.shape)
+        height = relief(paint, part, mask)
+        if material in METALS:
+            color = metal(paint, part, material, height)
+        elif material in CLOTHS:
+            color = cloth(paint, part, material, height)
         else:
-            color = stone(part, mask, height)
-        hollow = np.clip(blur(height, 0.7) - height, 0, 1) * (mask > 0.5)  # la suciedad se queda en los huecos
-        color = np.clip(color, 0, 255) * np.clip(1 - 1.5 * hollow, 0.2, 1)[..., None]
-        edge = np.clip(distance(mask, 0.7) / 0.7, 0, 1)
-        color *= (0.32 + 0.68 * edge)[..., None]
-        shadow = np.roll(blur(mask, 0.9), (int(1.0 * UNIT), int(0.7 * UNIT)), (0, 1))  # sombra sobre lo que hay detrás
-        canvas *= (1 - 0.72 * np.clip(shadow, 0, 1))[..., None]
-        canvas = canvas * (1 - mask[..., None]) + color * mask[..., None]
+            color = stone(paint, material, mask, height)
+        if finish == "unique" and part.bevel >= 2 and material in ("relic", "bloodleather", "crimson", "midnight", "darkwood"):
+            color = inlay(paint, color, height)
+        hollow = np.clip(blur(height, 0.8) - height, 0, 1) * (mask > 0.5)  # la mugre se queda en los huecos
+        color = np.clip(color, 0, 255) * np.clip(1 - 1.9 * hollow, 0.12, 1)[..., None]
+        edge = np.clip(distance(mask, 0.8) / 0.8, 0, 1)
+        color *= (0.22 + 0.78 * edge)[..., None]
+        shadow = np.roll(blur(mask, 1.2), (int(1.3 * UNIT), int(0.9 * UNIT)), (0, 1))  # sombra sobre lo que hay detrás
+        canvas *= (1 - 0.82 * np.clip(shadow, 0, 1))[..., None]
+        canvas = mix(canvas, color, mask)
         alpha = np.maximum(alpha, mask)
-    fall = np.linspace(1.10, 0.82, SIZE)[:, None, None]  # más luz arriba
-    canvas = np.clip(canvas * fall, 0, 255)
-    canvas = 255 * (canvas / 255) ** 0.92
-    ring = np.clip(blur(alpha, 0.45) * 2.4, 0, 1)  # contorno oscuro, para que destaque sobre cualquier fondo
-    total = np.maximum(alpha, ring * 0.85)
+    body = normals(blur(alpha, 3.2) * 13 + blur(alpha, 1.2) * 2, 1.0) @ LIGHT  # volumen del conjunto, no solo de cada pieza
+    canvas *= (0.50 + 0.86 * np.clip(body, 0, 1))[..., None]
+    if finish == "rune":
+        canvas = runes(paint, canvas, alpha)
+    y, x = np.mgrid[0:SIZE, 0:SIZE] / SIZE
+    canvas = np.clip(canvas * (1.28 - 0.62 * (0.45 * x + 0.55 * y))[..., None], 0, 255)  # un solo foco, arriba a la izquierda
+    canvas = 0.3 * canvas + 0.7 * strokes(canvas, 2)
+    grey = canvas.mean(-1, keepdims=True)
+    canvas = (grey + (canvas - grey) * 0.88) * np.array((1.05, 0.99, 0.90))  # tono cálido y apagado, como las texturas de la app
+    canvas *= (1 + 0.09 * paint.noise(0.3) + 0.10 * paint.noise(1.0))[..., None]
+    canvas = 255 * np.clip(canvas / 255, 0, 1) ** 1.02
+    ring = np.clip(blur(alpha, 0.7) * 1.5, 0, 1) * 0.7  # sombra suave alrededor en vez de un contorno trazado
+    total = np.maximum(alpha, ring)
     pixels = np.dstack((canvas * alpha[..., None] / np.maximum(total, 1e-6)[..., None], total * 255))
-    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), "RGBA")
-    size = SMALL if name.count("-") > 1 else OUTPUT
+    size = SMALL if name.startswith(("gem", "support")) else OUTPUT
     # Reducir con el color multiplicado por la opacidad evita bordes sucios.
-    return image.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
+    return Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), "RGBA").convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
 
 
 # Dibujos
@@ -481,8 +596,120 @@ for color in ("ruby", "sapphire", "topaz", "amethyst", "diamond", "onyx"):
     ICON[f"charm-{color}"] = ICON["charm"][0], [Part(color if p.material == "emerald" else p.material, p.shape, p.bevel, p.cut, p.rise, p.depth, p.flat) for p in ICON["charm"][1]]
 
 
+def mail(top, bottom, half):
+    """Anillas de una cota de malla."""
+    rows = np.arange(top, bottom, 2.3)
+    return "".join(S("".join(f"M{x:.1f} {y:.1f}a1.2 1.3 0 0 0 2.4 0" for x in np.arange(-half + (i % 2) * 1.2, half, 2.4)), 0.55) for i, y in enumerate(rows))
+
+
+def fringe(top, bottom, half, teeth, seed=3):
+    """Tira de piel con el borde de abajo a mechones."""
+    rng = np.random.default_rng(seed)
+    xs = np.linspace(half, -half, teeth * 2 + 1)
+    return P(f"M{-half} {top}H{half}" + "".join(f"L{x:.1f} {bottom - (rng.uniform(3, 7) if i % 2 == 0 else rng.uniform(-1.5, 1.5)):.1f}" for i, x in enumerate(xs)) + "Z")
+
+
+def curved(blade, cut):
+    """Espada de un filo, con guarda en ese."""
+    return "translate(1 3) rotate(45) scale(0.94)", [A("steel", P(blade), 4.2, cut=S(cut, 0.9), flat=True), A("darkleather", R(-2.3, 17, 4.6, 17, 1), 2.2, cut=wraps(17, 34, 2.5)),
+                  A("bronze", P("M-9 15C-10 11 -6 12 -3 13H5C10 13 11 18 8 21C8 18 6 17 4 17.5H-4C-7 18 -9 17 -9 15Z"), 1.8), A("bronze", P("M-3.5 33C0 31 5 33 5 37C4 41 -2 41 -4 37Z"), 2.4)]
+
+
+def pole(material="wood"):
+    return [shaft(-34, 43, 1.8, material), A("leather", R(-2.3, 8, 4.6, 13, 1), 2.1, cut=wraps(8, 21, 2.5)), band(6, 2.8), band(21, 2.8), A("iron", P("M-2.2 38H2.2L0 45Z"), 1.6)]
+
+
+HEAD = "M0 -28C13 -28 20 -17 18 -2C18 12 9 22 0 28C-9 22 -18 12 -18 -2C-20 -17 -13 -28 0 -28Z"
+FAMILY = {
+    # Cascos
+    "helmet-crown": ("", [A("iron", P("M-17 8C-18 -12 -10 -20 0 -20C10 -20 18 -12 17 8Z"), 7), A("gold", P("M-20 4L-24 -20L-13 -9L-8 -27L0 -11L8 -27L13 -9L24 -20L20 4C8 9 -8 9 -20 4Z"), 2.4, cut=M(S("M8 -20L9 -4M18 -12L16 -2", 0.9))), A("iron", M(P("M18 5L16 22L8 29L5 13L9 7Z")), 3, cut=M(S("M14 9L12 23", 0.8))),
+                          A("iron", P("M-2.5 2H2.5L2 18L0 21L-2 18Z"), 2), A("gold", P("M-21 -1C-8 5 8 5 21 -1L20 6C8 11 -8 11 -20 6Z"), 1.8), A("ruby", P("M0 -1L4 5L0 11L-4 5Z"), 2, flat=True), A("ruby", M(C(11, 4.5, 2)), 1.4)]),
+    "helmet-horned": ("", [A("bone", M(P("M13 -8C22 -7 26 -15 25 -30C32 -18 31 1 14 4Z")), 4, cut=M(S("M19 -6L20 2M23 -9L26 -3", 0.8))), A("iron", P("M-16 4H16L15 21C9 27 4 29 0 29C-4 29 -9 27 -15 21Z"), 3, cut=mail(6, 28, 15)), A("steel", P("M-17 5C-19 -14 -10 -24 0 -24C10 -24 19 -14 17 5C6 1 -6 1 -17 5Z"), 7, cut=M(S("M8 -20C12 -14 13 -7 13 0", 0.8))),
+                           A("bronze", P("M-18 -1C-6 -5 6 -5 18 -1V5C6 1 -6 1 -18 5Z"), 1.6), A("bronze", P("M-2.5 -25H2.5L3 13L0 17L-3 13Z"), 1.8), A("bronze", M(C(9, 0, 1.4), C(15, 1.5, 1.4)), 1), A("iron", M(C(15.5, -3, 4)), 2)]),
+    "helmet-mask": ("", [A("darkleather", P("M-19 -16C-14 -30 14 -30 19 -16L22 4L17 6L-17 6L-22 4Z"), 4), A("bone", P(HEAD), 8, cut=M(S("M4 -22C9 -21 13 -17 14 -12M13 5C12 11 9 16 5 20M4 13L6 18", 1)) + S("M0 -26V-12", 1)), A("black", M(P("M3 -5L15 -10C15 -2 10 2 5 1Z")), 0.8), A("bone", P("M0 -10L3 5L0 9L-3 5Z"), 2), A("black", P("M-8 14C-3 12 3 12 8 14C4 17 -4 17 -8 14Z"), 0.8), A("crimson", M(P("M7 4L15 2L14 5L8 7Z")), 1), A("bronze", M(C(17, -9, 1.6)), 1.1)]),
+    "helmet-cap": ("", [A("feather", P("M8 -12C14 -26 24 -31 30 -29C29 -18 22 -8 11 -4Z"), 2.5, cut=S("M10 -7C16 -17 22 -24 28 -28", 0.9)), A("leather", P("M-16 8C-19 -14 -11 -23 0 -23C11 -23 19 -14 16 8Z"), 8, cut=S("M0 -22V4M-9 -19C-12 -10 -12 -2 -11 5M9 -19C12 -10 12 -2 11 5", 0.8)), A("darkleather", P("M-30 6C-22 -2 -10 0 0 0S22 -2 30 6C24 16 12 20 0 20S-24 16 -30 6Z"), 4, cut=S("M-25 9C-14 3 14 3 25 9", 0.8)), A("leather", P("M-17 0C-6 4 6 4 17 0V-5C6 -1 -6 -1 -17 -5Z"), 1.6), A("bronze", R(-4, -4, 8, 7, 1.5), 1.6, cut=R(-1.5, -2, 3, 3))]),
+    "helmet-circlet": ("", [A("silver", P("M-26 -4C-20 -14 20 -14 26 -4C20 -9 -20 -9 -26 -4Z"), 1.4), A("silver", P("M-26 -5C-26 8 -12 15 0 15S26 8 26 -5C22 4 10 7 0 7S-22 4 -26 -5Z"), 2.4, cut=S("M-24 2C-16 11 16 11 24 2", 0.8)), A("silver", M(P("M4 8C10 2 14 -4 24 -9C22 0 14 8 6 13Z")), 1.6), A("silver", P("M0 -12L8 4L0 24L-8 4Z"), 2), A("sapphire", P("M0 -7L5 4L0 18L-5 4Z"), 3, flat=True), A("amethyst", M(C(14, 6, 2.2)), 1.5)]),
+    # Armaduras
+    "body-mail": ("", [A("iron", P("M-10 -24H10L21 -19L30 0L22 6L17 -4L18 28C6 32 -6 32 -18 28L-17 -4L-22 6L-30 0L-21 -19Z"), 5, cut=mail(-22, 30, 30)), A("darkleather", P("M-9 -26C-5 -17 5 -17 9 -26L12 -22C6 -12 -6 -12 -12 -22Z"), 1.8), A("steel", M(P("M10 -24C19 -26 27 -19 29 -10C23 -12 17 -12 13 -9Z")), 3, cut=M(S("M13 -16C18 -18 23 -16 27 -12", 0.8))), A("leather", P("M-17.5 5C-6 9 6 9 17.5 5V11C6 15 -6 15 -17.5 11Z"), 1.8), A("bronze", R(-4.5, 5, 9, 9, 1.5), 1.8, cut=R(-2, 7.5, 4, 4)), A("leather", P("M-3 13H3L2 27H-2Z"), 1.6)]),
+    "body-mantle": ("", [A("leather", P("M-14 -14H14L18 27C6 31 -6 31 -18 27Z"), 5, cut=M(S("M8 0L10 27", 0.9)) + S("M0 0V29", 0.9)), A("darkleather", P("M-16.5 10C-5 14 5 14 16.5 10L17 16C5 20 -5 20 -17 16Z"), 1.8), A("fur", T("translate(0 2)", fringe(-14, 8, 28, 11)), 4), A("fur", "".join((P("M-10 -25C-22 -25 -30 -14 -30 -2C-22 -4 -14 -4 0 -2C14 -4 22 -4 30 -2C30 -14 22 -25 10 -25C6 -19 -6 -19 -10 -25Z"),)), 8), A("bone", "".join(P(f"M{x - 1.8} {y}L{x} {y + 7}L{x + 1.8} {y}Z") for x, y in ((-10, -12), (-5, -10), (0, -9), (5, -10), (10, -12))), 1.4), A("bronze", M(C(13, -14, 3)), 2), A("bone", P("M-4 9H4L3 18L0 20L-3 18Z"), 2)]),
+    "body-vestment": ("", [A("cloth", P("M-10 -24H10L24 -16L28 4L19 7L15 -4L20 29C7 32 -7 32 -20 29L-15 -4L-19 7L-28 4L-24 -16Z"), 5, cut=M(S("M11 6L15 29M21 -12L23 4", 1.2))), A("steel", P("M0 -19L11 -21C16 -14 16 -5 14 1C5 5 -5 5 -14 1C-16 -5 -16 -14 -11 -21Z"), 6, cut=S("M0 -17V2", 1)), A("steel", M(P("M10 -24C18 -26 26 -20 27 -11C21 -12 16 -12 13 -10Z")), 3), A("crimson", P("M-6 2H6L8 31H-8Z"), 1.8), A("gold", P("M-1.5 9H1.5V14H6V17H1.5V27H-1.5V17H-6V14H-1.5Z"), 1.1), A("gold", P("M-14.5 -1C-5 3 5 3 14.5 -1V4C5 8 -5 8 -14.5 4Z"), 1.5), A("ruby", C(0, 4.5, 2.6), 1.8)]),
+    "body-coat": ("", [A("leather", M(P("M9 -24C19 -24 25 -14 29 8L21 12L13 -3Z")), 4, cut=M(S("M22 3L28 1", 1.4))), A("rag", P("M-9 -22H9L7 28H-7Z"), 2, cut=S("M0 -12V28", 0.8)), A("leather", M(P("M4 -26L12 -25C15 -14 14 -6 13 2L22 30L7 31L3 6L3 -10Z")), 4.5, cut=M(S("M12 6L16 30", 1))), A("darkleather", M(P("M3 -27L12 -25L10 -14L3 -8Z")), 1.8), A("darkleather", P("M-14 0C-5 4 5 4 14 0L15 6C5 10 -5 10 -15 6Z"), 1.6), A("bronze", R(-4, 1, 8, 7, 1.3), 1.5, cut=R(-1.8, 3, 3.6, 3)), A("bronze", M(C(5.5, -3, 1.2), C(6, 12, 1.2), C(7, 18, 1.2)), 0.9)]),
+    "body-garb": ("", [A("rag", M(P("M9 -23C20 -22 26 -12 29 4L20 8L13 -4Z")), 4, cut=M(S("M19 -14L24 4", 1.1))), A("green", P("M-10 -25L0 -16L10 -25C15 -16 14 -4 12 4L18 29C6 32 -6 32 -18 29L-12 4C-14 -4 -15 -16 -10 -25Z"), 5, cut=S("M8 -20L-10 2M13 9L15 28M-7 10L-9 29M4 9L5 30", 1.2)), A("rag", P("M8 -26L13 -22L-10 3L-13 -1Z"), 1.8, cut=S("M10 -23L-11 1", 0.6)), A("crimson", P("M-13 1C-5 5 5 5 13 1L14 9C5 13 -5 13 -14 9Z"), 2, cut=S("M-12 5C-5 9 5 9 12 5", 0.8)), A("crimson", P("M5 9L11 9L13 25L8 23L6 26Z"), 1.6), A("bone", M(C(24, -4, 2)), 1.4)]),
+    "body-raiment": ("", [A("feather", M(P("M10 -24C22 -29 30 -21 31 -11L26 -13L27 -5L21 -9L20 -2L12 -10Z")), 3, cut=M(S("M14 -20L28 -12M14 -17L22 -7", 0.8))), A("cloth", P("M-10 -25L0 -18L10 -25C15 -15 13 -5 12 2L21 29C7 32 -7 32 -21 29L-12 2C-13 -5 -15 -15 -10 -25Z"), 5, cut=M(S("M9 7L15 28", 1.4))), A("midnight", M(P("M5 -20L10 -22L11 3L13 27L6 31L4 4Z")), 1.8), A("silver", P("M-9 -25L0 -16L9 -25L11 -20L0 -9L-11 -20Z"), 1.6), A("silver", P("M-12.5 0C-5 4 5 4 12.5 0V4C5 8 -5 8 -12.5 4Z"), 1.4), A("amethyst", P("M0 -14L4 -9L0 -3L-4 -9Z"), 2, flat=True), A("silver", C(0, 5, 3.5), 2), A("amethyst", C(0, 5, 1.8), 1.2)]),
+    # Botas
+    "boots-sabatons": ("", [A("iron", P("M-13 -16H8L7 6H-14Z"), 3, cut=mail(-15, 5, 14)), A("steel", P("M-15 -19C-8 -16 3 -16 10 -19L9 -10C3 -7 -8 -7 -14 -10Z"), 2), A("steel", P("M-15 4C-8 7 2 7 8 3L14 9C6 14 -8 14 -17 11Z"), 2.2), A("steel", P("M-17 10C-8 14 6 13 14 8L21 13C12 19 -4 21 -17 19Z"), 2.2), A("steel", P("M20 12C28 15 32 22 30 26H-17V18C-2 21 13 19 20 12Z"), 3), A("bronze", M(C(0, 0, 0.1)) + C(-10, 7.5, 1.4) + C(4, 7.5, 1.4) + C(10, 13, 1.4) + C(-11, 15, 1.4), 1)]),
+    "boots-leggings": ("", [A("leather", P("M-13 -30H11L7 6C13 10 22 13 25 19C27 22 26 25 25 27H-16Z"), 4, cut=S("M-8 -28L-9 8M6 8C2 13 -6 14 -14 13", 0.9)), A("steel", P("M-10 -21C-4 -25 6 -24 10 -19L8 -9C4 -4 -4 -4 -9 -9Z"), 5, cut=S("M0 -23V-6", 0.9)), A("steel", P("M-8 -5C-3 -2 3 -2 7 -5L5 7C2 10 -5 10 -8 7Z"), 3), A("darkleather", P("M-14 -28C-6 -25 5 -25 12 -28L11 -23C5 -20 -6 -20 -13 -23Z"), 1.5), A("darkleather", P("M-15 9C-6 12 4 11 9 8L12 11C6 16 -7 17 -16 15Z"), 1.6), A("dark", P("M-17 25H27V29H-17Z"), 1.2)]),
+    "boots-shoes": ("", [A("rag", P("M-13 -16H5L5 8H-14Z"), 3, cut=S("M-13 -11L5 -14M-13 -6L5 -9M-14 -1L5 -4", 0.8)), A("leather", P("M-17 -1C-8 3 2 1 7 -4C12 6 24 9 29 17C31 21 30 25 29 27H-18Z"), 5, cut=S("M10 6C6 11 3 17 4 26", 0.9)), A("string", S("M8 1L13 8M13 0L8 9M14 5L18 12M19 5L13 12", 1.1), 0.7), A("darkleather", P("M-17 -4C-8 0 2 -2 7 -7L9 -1C2 5 -8 7 -18 3Z"), 1.6), A("bronze", C(-5, 2, 2.2), 1.5), A("dark", P("M-19 25H31V29H-19Z"), 1.2)]),
+    "boots-sandals": ("", [A("skin", P("M-13 -24H3L4 4C10 9 22 14 28 21C29 24 28 25 26 25H-14Z"), 6), A("leather", P("M-14 -22L4 -13L4 -9L-14 -18Z") + P("M4 -22L-14 -13V-9L4 -18Z") + P("M-14 -8L4 1V5L-14 -4Z") + P("M4 -7L-14 2V6L4 -3Z") + P("M-14 9C-4 12 6 10 11 6L15 9C8 16 -4 17 -14 15Z") + P("M19 12L24 15C20 21 17 23 13 25H8C14 22 17 18 19 12Z"), 1.6), A("gold", C(-5, -14, 2.4) + C(-5, 0, 2.4), 1.6), A("sapphire", C(1, 12, 2.4), 1.7), A("leather", P("M-17 23H29C32 25 31 29 28 29H-17Z"), 1.6)]),
+    # Guantes
+    "gloves-mitts": ("rotate(8)", [A("steel", P("M-13 3L-23 -9C-25 -15 -19 -18 -15 -13L-10 -6Z"), 4), A("steel", P("M-12 -14C-12 -25 -4 -29 3 -28C11 -27 14 -20 13 -12L12 -2H-13Z"), 5, cut=S("M-12 -17C-4 -21 6 -21 13 -16", 1)), A("steel", P("M-14 -9C-4 -13 6 -13 14 -8L13 1C4 -3 -4 -3 -13 0Z"), 3), A("steel", P("M-13 -2C-4 -6 5 -6 13 -1L11 11H-12Z"), 3), A("leather", P("M-12 9H12L17 26C7 30 -7 30 -17 26Z"), 3.5, cut=S("M-6 13L-9 27M6 13L9 27", 0.9)), A("iron", P("M-14 14H14L16 20H-16Z"), 1.6), A("bronze", C(-9, 17, 1.4) + C(0, 17, 1.4) + C(9, 17, 1.4) + C(-8, -5, 1.4) + C(8, -5, 1.4), 1)]),
+    "gloves-cuffs": ("", [A("steel", T("translate(-13 2) rotate(-10)", P("M-10 -22C-3 -26 5 -26 12 -22L9 20C4 24 -4 24 -9 20Z")), 5, cut=T("translate(-13 2) rotate(-10)", S("M-9 -14C-3 -17 5 -17 11 -14M-8 12C-3 15 4 15 9 12", 1))), A("steel", T("translate(13 3) rotate(10)", P("M-12 -22C-5 -26 3 -26 10 -22L9 20C4 24 -4 24 -9 20Z")), 5, cut=T("translate(13 3) rotate(10)", S("M-11 -14C-5 -17 3 -17 9 -14M-9 12C-4 15 3 15 8 12", 1))), A("bronze", T("translate(-13 2) rotate(-10)", P("M1 -11L6 -1L1 9L-4 -1Z")) + T("translate(13 3) rotate(10)", P("M-1 -11L4 -1L-1 9L-6 -1Z")), 2), A("ruby", T("translate(-13 2) rotate(-10)", C(1, -1, 2.4)) + T("translate(13 3) rotate(10)", C(-1, -1, 2.4)), 1.6)]),
+    "gloves-wraps": ("rotate(8)", [A("skin", P("M-12 -4C-14 -20 -8 -25 0 -25C9 -25 14 -20 13 -8L11 2H-11Z"), 5, cut=S("M-6 -24V-12M0 -25V-12M6.5 -24V-12", 1.2)), A("skin", P("M-13 2L-19 -7C-20 -12 -14 -14 -11 -10L2 -7C5 -4 3 0 0 0Z"), 3), A("rag", P("M-14 -9L13 -13L14 -7L-14 -2Z") + P("M-14 -2L13 -5L13 1L-13 5Z"), 2, cut=S("M-13 -5L13 -9M-13 2L13 -2", 0.7)), A("rag", P("M-12 4L12 1L13 8L-12 11Z") + P("M-12 10L13 7L14 15L-13 18Z") + P("M-13 17L14 14L15 22L-14 25Z") + P("M-14 24L15 21L16 27C6 30 -6 31 -15 29Z"), 2.2, cut=S("M-12 14L13 11M-13 21L14 18", 0.7)), A("rag", P("M12 22L21 26L18 28L22 32L13 28Z"), 1.2)]),
+    # Una mano
+    "sword-curved": curved("M4.5 13H-3.5C-2 0 -3 -12 -9 -24C-13 -32 -17 -37 -22 -40C-9 -38 2 -28 5 -14C7 -4 6 4 4.5 13Z", "M1.5 9C2 -6 -1 -20 -11 -32"),
+    "sword-short": (TILT, [A("steel", M(P("M0 -34C3 -28 8 -22 7.5 -14C7 -6 5 -2 6 9H0Z")), 7, cut=S("M0 -24V6", 1.8), flat=True), A("darkwood", R(-2.6, 14, 5.2, 17, 1.2), 2.4, cut=wraps(14, 31, 3)), A("bronze", P("M-10 8H10L11 13C6 16 -6 16 -11 13Z"), 2.2), A("bronze", P("M-6 31C-4 29 4 29 6 31C7 36 4 39 0 39S-7 36 -6 31Z"), 2.8)]),
+    "dagger-kris": (TILT, [A("steel", P("M1 -42C5 -35 -3 -31 1 -25C6 -19 -3 -15 1 -9C5 -4 1 1 5 6H-4C-5 0 -1 -3 -4 -9C-7 -15 1 -19 -4 -25C-7 -31 1 -35 1 -42Z"), 3.5, cut=S("M0 -34C2 -31 -4 -28 -1 -24C3 -18 -4 -15 -1 -9C1 -4 0 0 0 4", 0.7), flat=True), A("bronze", P("M-9 4C-4 8 5 7 11 2C11 8 6 12 0 12S-8 9 -9 4Z"), 2), A("darkwood", P("M-2.5 12H2.5L4 24C6 29 2 33 -2 31C-4 29 -3 26 -3 22Z"), 2.5, cut=wraps(13, 26, 3)), A("emerald", C(1, 28.5, 2), 1.4)]),
+    "dagger-knife": (TILT, [A("steel", P("M-3 6V-24C-2 -31 2 -36 7 -40C8 -28 6 -14 5 6Z"), 4.5, cut=S("M-1 2V-24", 0.8), flat=True), A("bronze", R(-5, 5, 11.5, 4, 1.4), 1.8), A("bone", P("M-3 9H4L5 20C6 27 4 30 0 30C-4 30 -5 26 -3 20Z"), 3.2, cut=S("M-3 15H4.5M-3 21H5", 0.8)), A("bronze", C(0.5, 13, 1.2) + C(0.5, 25, 1.2), 0.9)]),
+    "claw-hook": ("", [A("bone", P("M-20 12C-27 -4 -20 -22 -4 -29C-9 -18 -11 -8 -8 10Z") + P("M-5 10C-9 -8 0 -24 16 -29C9 -18 6 -6 8 10Z") + P("M10 12C9 -4 16 -16 29 -20C23 -10 21 0 21 12Z"), 5, cut=S("M-17 4C-20 -6 -15 -17 -8 -23M-1 4C-3 -8 4 -18 11 -24M14 6C14 -3 19 -11 25 -16", 0.8)), A("fur", T("translate(0 8)", fringe(0, 18, 24, 9)), 3), A("leather", P("M-23 7C-9 2 9 2 23 7L21 17C9 12 -9 12 -21 17Z"), 2.4, cut=S("M-20 12C-8 7 8 7 20 12", 0.8)), A("iron", M(C(8, 8.5, 1.8), C(16, 10.5, 1.8)), 1.3)]),
+    "axe-crescent": (HEAVY, [HAFT[0], A("steel", P("M1 -29L9 -31C12 -38 16 -43 22 -47C32 -33 32 -13 20 0C16 -4 12 -10 10 -17L1 -19Z"), 7, cut=S("M21 -38C26 -29 25 -17 20 -8", 1), flat=True), A("bronze", R(-3.6, -34, 7.2, 19, 1.5), 2.2, cut=S("M-3 -29H3M-3 -20H3", 0.8)), A("steel", P("M0 -44L3 -34H-3Z"), 2.5, flat=True), *HAFT[1:]]),
+    "axe-cleaver": (HEAVY, [HAFT[0], A("steel", P("M-3 -42H17L22 -36L21 -12L17 -8C10 -12 6 -12 -3 -12Z"), 5, cut=S("M4 -36H13M19 -32V-16", 0.9) + C(14, -34, 1.8), flat=True), A("iron", R(-4, -40, 6.5, 27, 1.2), 2), A("bronze", C(-0.5, -34, 1.5) + C(-0.5, -26, 1.5) + C(-0.5, -18, 1.5), 1), *HAFT[1:]]),
+    "mace-hammer": (HEAVY, [HAFT[0], A("steel", P("M-12 -38H12L16 -35V-19L12 -16H-12L-16 -19V-35Z"), 4, cut=M(S("M9 -36V-18", 0.9)), flat=True), A("bronze", R(-4, -40, 8, 26, 1.5), 2), A("bronze", C(0, -27, 3), 2), *HAFT[1:]]),
+    "mace-club": (HEAVY, [A("darkwood", P("M-3 38L-2.5 10L-8 -22C-9 -36 -5 -42 1 -42C8 -42 11 -35 8 -20L3 10L3 38Z"), 6, cut=S("M-3 -30L-1 8M4 -28L1 4", 0.8)), A("iron", R(-9, -20, 18, 4, 1.4) + R(-9.5, -33, 19, 4, 1.4), 1.6), A("steel", P("M-8 -37L-16 -34L-8 -31Z") + P("M9 -37L17 -34L9 -31Z") + P("M-8 -24L-15 -20L-7 -17Z") + P("M8 -24L15 -20L7 -17Z") + P("M-3 -41L1 -49L5 -41Z"), 2.2, flat=True), A("steel", C(0, -26, 2.6), 2), A("leather", R(-3.2, 16, 6.4, 19, 1), 2.6, cut=wraps(16, 35, 3.2))]),
+    "mace-pick": (HEAVY, [HAFT[0], A("steel", P("M0 -33C12 -34 22 -29 29 -17C20 -23 10 -24 0 -22Z"), 5, flat=True), A("steel", P("M0 -36H-10L-14 -34V-20L-10 -18H0Z"), 3, flat=True), A("bronze", R(-4, -38, 8, 22, 1.5), 2.2, cut=S("M-3 -32H3M-3 -22H3", 0.8)), A("steel", P("M0 -46L3 -38H-3Z"), 2.4, flat=True), *HAFT[1:]]),
+    "flail-twin": ("", [A("darkwood", S("M-24 25L-7 6", 4.4), 2.2), A("leather", S("M-23 24L-15 15", 5.2), 2.4), A("iron", "".join(C(x, y, 2.1, 1.7) for x, y in ((-7, 1), (-8, -4), (-8, -9), (-1, 3), (4, 2), (9, 3), (14, 6)))), A("bronze", C(-6, 5, 3), 2), A("steel", "".join(T(f"translate({x} {y}) rotate({a})", P("M-2.2 -7L0 -13L2.2 -7Z")) for x, y in ((-7, -18), (18, 14)) for a in range(0, 360, 60)), 2, flat=True), A("iron", C(-7, -18, 8) + C(18, 14, 8), 6.5), A("bronze", C(-24.5, 25.5, 3.2), 2.2)]),
+    "sceptre-bone": (HEAVY, [A("darkwood", R(-2.2, -16, 4.4, 52, 1.5), 2.2, cut=wraps(-4, 30, 2.4, 4)), A("bone", P("M0 -42C10 -42 12 -34 11 -28C10 -23 6 -22 5 -16H-5C-6 -22 -10 -23 -11 -28C-12 -34 -10 -42 0 -42Z"), 6, cut=S("M-2 -18V-22M2 -18V-22", 0.8)), A("black", M(C(5, -30, 2.8, 3.2)) + P("M0 -28L1.8 -24H-1.8Z"), 0.8), A("bronze", R(-4, -17, 8, 4, 1.3), 1.8), A("feather", P("M-4 -12L-13 2L-9 3L-3 -7Z") + P("M4 -12L11 5L7 4L2 -7Z"), 1.8), A("bone", C(0, 37, 3.6), 2.6)]),
+    "wand-bone": (TILT, [A("bone", P("M-3 -30C-6 -36 -1 -40 1 -36C4 -40 8 -35 4 -30C2 -22 2 -10 2.5 4H-2.5C-2 -10 -2 -22 -3 -30Z"), 3, cut=S("M0 -26V0", 0.7)), A("darkleather", R(-2.8, 3, 5.6, 22, 1.3), 2.5, cut=wraps(3, 25, 2.9)), A("string", S("M-3 -6L3 -9M-3 -3L3 -6M-3 -13L3 -16", 1.1), 0.7), A("bone", P("M-3 24H3C7 28 4 33 0 31C-4 33 -7 28 -3 24Z"), 2.5), A("emerald", C(0.5, -31, 2.4), 1.6)]),
+    "wand-twisted": (TILT, [A("darkwood", S("M0 32C5 22 -5 14 0 4C5 -4 -4 -10 0 -18", 4.4), 2.4), A("darkwood", S("M0 -16C-10 -20 -9 -34 1 -38M0 -16C9 -18 11 -28 6 -33", 3), 1.6), A("amethyst", P("M0 -33L4.5 -26L0 -18L-4.5 -26Z"), 3, flat=True), A("bronze", P("M-4 -14L4 -17L4.5 -12L-3.5 -9Z") + P("M-4 18L4 15V20L-4 23Z"), 1.5)]),
+    # Dos manos
+    "greatsword-saw": (HEAVY, [A("steel", M(P("M0 -44L6 -36L4 -33L8 -29L5 -25L9 -20L6 -16L10 -11L6.5 -7L9 -1L7 5H0Z")), 7, cut=S("M0 -34V2", 1.5), flat=True), A("darkleather", R(-2.6, 12, 5.2, 24, 1), 2.4, cut=wraps(12, 36, 2.9)), A("iron", M(P("M0 5H8L17 9L15 -2L21 7L17 14H0Z")), 2.2), A("ruby", C(0, 9.5, 2.6), 1.8), A("iron", P("M-3.5 35H3.5L5 39L0 45L-5 39Z"), 2.2)]),
+    "greatsword-curved": (HEAVY, [A("steel", P("M5 7H-4C-2 -8 -4 -18 -9 -28C-12 -34 -16 -39 -21 -42C-6 -42 6 -31 9 -16C10 -7 8 0 5 7Z"), 6, cut=S("M2 3C4 -12 0 -26 -10 -36", 1.1), flat=True), A("darkleather", R(-2.5, 11, 5, 25, 1), 2.3, cut=wraps(11, 36, 2.8)), A("bronze", P("M-11 9C-8 5 9 4 13 8C11 13 -8 14 -11 9Z"), 2.4), A("crimson", P("M-2 36L5 35L9 45L4 42L1 46L-1 41L-5 43Z"), 1.6), A("bronze", C(0, 37, 3.4), 2.4)]),
+    "greataxe-halberd": (HEAVY, [*pole(), A("steel", P("M0 -50L3.5 -38L2 -32H-2L-3.5 -38Z"), 3.4, flat=True), A("steel", P("M1 -36L9 -36L18 -42C24 -34 24 -22 17 -12L9 -19L1 -19Z"), 6, cut=S("M14 -34C17 -29 17 -23 14 -18", 0.9), flat=True), A("steel", P("M-1 -33L-15 -30L-10 -25L-1 -22Z"), 3.5, flat=True), A("bronze", R(-3.4, -37, 6.8, 21, 1.4), 2, cut=S("M-3 -31H3M-3 -22H3", 0.8))]),
+    "greataxe-glaive": (HEAVY, [*pole("darkwood"), A("steel", P("M3 -14H-4C-5 -24 -6 -32 -2 -41C1 -47 7 -50 13 -51C13 -42 14 -26 3 -14Z"), 6, cut=S("M0 -18C-1 -28 1 -38 8 -46", 1), flat=True), A("steel", P("M-3 -26L-11 -31L-5 -20Z"), 2, flat=True), A("bronze", P("M-5 -16H4L3 -7H-4Z"), 2), A("crimson", P("M-4 -8L4 -8L7 4L3 1L1 6L-2 1L-6 4Z"), 1.6)]),
+    "greatmace-maul": (HEAVY, [HAFT[0], A("rock", P("M-15 -41L10 -44L20 -36L19 -20L10 -13L-13 -15L-20 -24L-19 -35Z"), 7, cut=S("M-12 -34L-4 -28L-8 -19M8 -38L6 -30L14 -25", 0.9)), A("iron", R(-4.5, -45, 9, 33, 1.5) + P("M-20 -31H20V-25H-20Z"), 1.8), A("iron", C(0, -28, 4), 2.6), A("bronze", M(C(12, -28, 1.7)), 1.2), *HAFT[1:]]),
+    "greatmace-club": (HEAVY, [A("darkwood", P("M-3 42L-3 12L-12 -18C-15 -34 -10 -44 0 -45C11 -45 15 -34 12 -17L4 12L3 42Z"), 9, cut=S("M-5 -36C-7 -26 -3 -10 -1 8M5 -37C7 -26 4 -12 2 4", 1)), A("iron", P("M-13 -22H13L12 -16H-12Z") + P("M-14 -36H14L14 -30H-14Z"), 1.8), A("steel", M(P("M13 -39L22 -35L13 -29Z"), P("M12 -24L20 -19L11 -14Z")) + P("M-4 -44L0 -53L4 -44Z") + P("M-3.5 -30L0 -23L3.5 -30L0 -36Z"), 2.4, flat=True), A("fur", T("translate(0 4)", fringe(0, 10, 5.5, 4)), 1.8), A("leather", R(-3.6, 18, 7.2, 20, 1), 2.8, cut=wraps(18, 38, 3.6))]),
+    "spear-forked": ("translate(-1 1) rotate(45) scale(0.93)", [*pole(), A("steel", P("M-1.8 -24L-2.5 -40L0 -48L2.5 -40L1.8 -24Z"), 2.6, flat=True), A("steel", M(P("M0 -24C7 -24 8 -30 7 -36L10 -46L12.5 -35C13 -24 8 -18 0 -17Z")), 2.8, flat=True), A("bronze", R(-3.4, -21, 6.8, 9, 1.4), 2, cut=S("M-3 -17H3", 0.8))]),
+    "spear-barbed": ("translate(-1 1) rotate(45) scale(0.93)", [*pole("darkwood"), A("steel", M(P("M0 -48L5 -34L10 -27L5 -28L10 -19L4 -21L3 -14H0Z")), 5, cut=S("M0 -38V-18", 0.9), flat=True), A("string", S("M-3 -13L3 -11M-3 -10L3 -8M-3 -7L3 -5", 1.4), 0.9), A("feather", P("M2 -8L10 4L6 4L1 -3Z") + P("M-2 -8L-8 5L-5 5L-1 -2Z"), 1.5)]),
+    "quarterstaff-crescent": ("translate(-4 4) rotate(45) scale(0.84)", [shaft(-34, 40, 2.2, "darkwood"), A("leather", R(-2.8, -10, 5.6, 20, 1), 2.5, cut=wraps(-10, 10, 3)), A("steel", P("M0 -32C-9 -33 -13 -40 -11 -49C-7 -41 7 -41 11 -49C13 -40 9 -33 0 -32Z"), 4, flat=True), A("bronze", R(-3.4, -34, 6.8, 8, 1.4), 2), band(-13, 3.3), band(10, 3.3), A("steel", P("M-3 35H3L2 42L0 46L-2 42Z"), 2.4, flat=True), A("bronze", R(-3.2, 30, 6.4, 6, 1.4), 2), A("crimson", P("M-2 -26L-8 -15L-5 -15L-1 -21Z") + P("M2 -26L7 -14L4 -15L1 -21Z"), 1.4)]),
+    "quarterstaff-bladed": (TILT, [shaft(-32, 32, 2.3), A("leather", R(-2.9, -10, 5.8, 20, 1), 2.6, cut=wraps(-10, 10, 3)), *(A("steel", T(f"rotate({a})", P("M-3 -20C-6 -30 -4 -39 3 -45C5 -37 6 -28 3 -20Z")), 4.5, cut=T(f"rotate({a})", S("M0 -23C-1 -30 0 -36 2 -40", 0.8)), flat=True) for a in (0, 180)), A("iron", R(-3.8, -23, 7.6, 7, 1.4) + R(-3.8, 16, 7.6, 7, 1.4), 2), band(-13, 3.4), band(10, 3.4)]),
+    "staff-crook": (HEAVY, [A("darkwood", S("M0 43C2 28 -2 10 0 -14C1 -26 12 -26 12 -34C12 -42 2 -45 -5 -40C-10 -35 -6 -28 -1 -30", 4.2), 2.3), A("darkwood", S("M0 -12L-7 -20M1 2L7 -4", 2.4), 1.3), A("green", P("M-7 -20C-13 -22 -13 -28 -10 -30C-6 -28 -5 -24 -7 -20Z") + P("M7 -4C13 -5 15 -11 13 -14C8 -13 6 -9 7 -4Z") + P("M12 -30C18 -30 21 -35 20 -39C15 -39 12 -35 12 -30Z"), 1.6), A("emerald", C(1.5, -36, 3.6), 2.6), A("leather", R(-2.8, 8, 5.6, 14, 1), 2.4, cut=wraps(8, 22, 3)), A("string", S("M-3 -8L3 -10M-3 -5L3 -7", 1.3), 0.9)]),
+    "staff-skull": (HEAVY, [shaft(-24, 44, 2.1, "darkwood"), A("bone", M(P("M3 -28C12 -28 17 -36 14 -47C11 -40 8 -37 2 -37Z")), 3), A("bone", P("M0 -42C9 -42 10 -35 9 -30C8 -26 5 -25 4 -19H-4C-5 -25 -8 -26 -9 -30C-10 -35 -9 -42 0 -42Z"), 5), A("black", M(C(4, -31, 2.5, 2.8)) + P("M0 -28L1.5 -25H-1.5Z"), 0.8), A("glow", M(C(4, -31, 1)), 2, depth=0.7), A("iron", R(-3.4, -20, 6.8, 7, 1.4), 2), A("rag", P("M-3 -13L3 -14L7 2L3 -1L1 5L-2 0L-6 3Z"), 1.6), A("leather", R(-2.6, 8, 5.2, 13, 1), 2.4, cut=wraps(8, 21, 2.8)), A("iron", P("M-2.5 38H2.5L0 46Z"), 1.6)]),
+    "bow-recurve": ("translate(1 1) rotate(45) scale(0.94)", [A("string", S("M12 -36V36", 0.9), 0.8), A("darkwood", P("M19 -43C13 -45 9 -41 8 -36C5 -28 -9 -24 -8.5 -9L-6 0L-8.5 9C-9 24 5 28 8 36C9 41 13 45 19 43C15 42 14 39 13 35C11 26 -2 22 -2 9V-9C-2 -22 11 -26 13 -35C14 -39 15 -42 19 -43Z"), 3, cut=S("M-5 -12C-4 -22 5 -27 9 -35M-5 12C-4 22 5 27 9 35", 0.8)), A("bone", P("M19 -44C13 -46 9 -42 8 -37L13 -35C14 -39 15 -42 19 -44Z") + P("M19 44C13 46 9 42 8 37L13 35C14 39 15 42 19 44Z"), 1.8), A("leather", P("M-9 -8H-1V8H-9Z"), 2.8, cut="".join(S(f"M-9 {y + 1}L-1 {y - 1}", 0.8) for y in (-5, -2, 1, 4))), A("string", S("M-8 -14L0 -12M-7 -17L1 -15M-8 14L0 12M-7 17L1 15", 1.2), 0.8)]),
+    "bow-great": ("translate(1 1) rotate(45) scale(0.94)", [A("string", S("M13 -40V40M10 -40V40", 0.8), 0.7), A("iron", P("M16 -43C0 -41 -13 -28 -12 -10L-8 0L-12 10C-13 28 0 41 16 43C6 33 -3 24 -4 10V-10C-3 -24 6 -33 16 -43Z"), 3.4, cut=S("M-8 -12C-8 -24 1 -33 8 -38M-8 12C-8 24 1 33 8 38", 0.9)), A("steel", P("M-11 -20L-19 -24L-9 -28Z") + P("M-11 20L-19 24L-9 28Z"), 2, flat=True), A("bronze", P("M-13 -11H-2V-7H-12Z") + P("M-13 11H-2V7H-12Z") + P("M17 -44L8 -42L10 -35Z") + P("M17 44L8 42L10 35Z"), 1.5), A("darkleather", P("M-11 -8H-2V8H-11Z"), 3, cut="".join(S(f"M-11 {y + 1}L-2 {y - 1}", 0.8) for y in (-5, -2, 1, 4)))]),
+    "crossbow-cannon": (HEAVY, [A("wood", P("M-4 -8H4L6 12L8 34L2 41H-3L-5 12Z"), 3.2, cut=S("M0 0V24", 1)), A("iron", P("M-7 -40H7L6 -4H-6Z"), 6, cut=S("M-7 -30H7M-6.5 -14H6.5", 1)), A("bronze", R(-9, -43, 18, 7, 1.8) + R(-8, -24, 16, 5, 1.5) + R(-8, -7, 16, 5, 1.5), 2.2), A("black", C(0, -42.5, 4.5, 1.6), 0.8), A("steel", P("M7 -26L22 -20L20 -15L7 -17Z") + P("M-7 -26L-22 -20L-20 -15L-7 -17Z"), 2.4), A("iron", S("M4 13C11 15 11 22 5 23", 2), 1), A("bronze", R(-4.5, 32, 12, 4, 1), 1.6)]),
+    # Mano izquierda
+    "tower-stone": ("", [A("rock", P("M-20 -26L-6 -30L8 -29L20 -25L21 0L19 23L6 30L-7 29L-19 24L-21 0Z"), 5, cut=S("M-16 -20L-8 -12L-12 -3M14 -22L10 -14M12 24L8 16L14 10", 1)), A("rock", P("M0 -21C8 -21 12 -15 11 -6C11 4 7 9 5 18H-5C-7 9 -11 4 -11 -6C-12 -15 -8 -21 0 -21Z"), 4, cut=M(S("M3 -9L9 -12", 1.6)) + S("M-5 9H5", 1.6) + S("M0 -8V2", 1.2)), A("iron", M(P("M15 -27L21 -25L22 -12L16 -13Z"), P("M16 12L21 11L19 24L14 26Z")), 1.6), A("bronze", M(C(18.5, -19, 1.4), C(17.5, 18, 1.4)), 1)]),
+    "tower-spiked": ("", [A("steel", M(P("M18 -22L29 -27L19 -13Z"), P("M19 10L30 14L18 20Z")) + P("M-5 -27L0 -32L5 -27Z"), 2.6, flat=True), A("iron", P("M-18 -26C-6 -29 6 -29 18 -26L20 0L17 22L0 31L-17 22L-20 0Z"), 3), A("steel", P("M-14 -22C-5 -25 5 -25 14 -22L16 0L13 19L0 26L-13 19L-16 0Z"), 5, cut=S("M0 -24V25M-15 0H15", 1.2)), A("bronze", P("M0 -13L11 0L0 13L-11 0Z"), 2.4), A("ruby", P("M0 -8L6.5 0L0 8L-6.5 0Z"), 3, flat=True), A("bronze", M(C(16.5, -20, 1.5), C(18, 0, 1.5), C(14, 19, 1.5)), 1)]),
+    "targe-hide": ("", [A("fur", "".join(T(f"rotate({a})", P("M-6 -20L-3 -30L0 -26L4 -31L6 -20Z")) for a in range(0, 360, 24)), 3), A("leather", C(0, 0, 23), 8, cut="".join(T(f"rotate({a})", S("M0 -20V-9", 0.9)) for a in range(0, 360, 60))), A("bone", M(P("M4 -4C14 -6 18 -13 16 -21C12 -15 8 -13 2 -12Z")), 3), A("bone", P("M0 -13C7 -13 8 -7 7 -2L4 5L3 14H-3L-4 5L-7 -2C-8 -7 -7 -13 0 -13Z"), 4), A("black", M(P("M2 -5L6 -6L5 -2L2 -1Z")), 0.7), A("string", "".join(T(f"rotate({a})", S("M-2 -22L2 -20", 1.2)) for a in range(0, 360, 20)), 0.8)]),
+    "crest-sun": ("", [A("gold", "".join(T(f"rotate({a})", P("M-4 -20L0 -31L4 -20Z")) for a in range(0, 360, 30)), 2, flat=True), A("silver", C(0, 0, 23), 3), A("cloth", C(0, 0, 18.5), 5, cut="".join(T(f"rotate({a})", S("M0 -17V-10", 1)) for a in range(15, 375, 30))), A("gold", C(0, 0, 10.5), 3, cut=C(0, 0, 8)), A("amethyst", C(0, 0, 6.5), 4, flat=True)]),
+    "buckler-spiked": ("", [A("steel", "".join(T(f"rotate({a})", P("M-3.5 -21L0 -31L3.5 -21Z")) for a in range(0, 360, 45)), 2.2, flat=True), A("iron", C(0, 0, 23.5), 3), A("darkwood", C(0, 0, 19), 4, cut=S("M-11 -16V16M-4 -19V19M4 -19V19M11 -16V16", 0.8)), A("iron", R(-20, -2.5, 40, 5, 1) + R(-2.5, -20, 5, 40, 1), 1.6), A("steel", P("M0 -10L8 0L0 10L-8 0Z"), 6, flat=True)]),
+    "focus-antler": ("", [A("bone", M(S("M0 24C8 16 6 8 10 0C14 -8 22 -10 24 -22M10 0C8 -10 10 -18 6 -28M17 -8C24 -8 28 -12 29 -16", 4)), 2.2), A("darkwood", P("M-7 12C-3 9 3 9 7 12L4 29L0 32L-4 29Z"), 3, cut=S("M0 12V29", 0.8)), A("string", S("M-6 15L6 13M-6 18L6 16M-5 21L5 19", 1.3), 0.9), A("emerald", P("M0 -14L7 -4L0 9L-7 -4Z"), 4, flat=True), A("string", S("M0 -14L-7 -20M0 -14L7 -20", 0.8), 0.6)]),
+    "focus-crystal": ("", [A("sapphire", P("M-3 14L-14 -8L-11 -18L-4 -8Z") + P("M3 14L14 -10L12 -20L4 -8Z"), 4, flat=True), A("sapphire", P("M-6 14L-7 -14L0 -31L7 -14L6 14Z"), 5, flat=True), A("silver", P("M-16 8L-9 14H9L16 8L13 20L6 24L4 30H-4L-6 24L-13 20Z"), 2.6, cut=S("M-11 18H11", 0.8)), A("amethyst", C(0, 18.5, 2.6), 1.8)]),
+    # Cinturones
+    "belt-plate": ("", [A("darkleather", P("M-31 -8C-14 1 14 1 31 -8V8C14 17 -14 17 -31 8Z"), 3), A("steel", M(P("M9 -5L19 -7V13L9 15Z"), P("M21 -8L30 -11V8L21 12Z")), 2.4, cut=M(S("M14 -4V12M25.5 -7V8", 0.8))), A("steel", P("M-10 -14H10L14 -8V14L10 20H-10L-14 14V-8Z"), 3, flat=True), A("bronze", P("M0 -10L8 3L0 16L-8 3Z"), 2.2), A("ruby", C(0, 3, 3.6), 2.4)]),
+    "belt-sash": ("", [A("crimson", P("M5 4L15 5L19 30L12 27L9 31Z") + P("M-2 6L6 6L4 31L-1 27L-5 30Z"), 2.4, cut=S("M9 8L13 27M2 9L0 27", 0.9)), A("crimson", P("M-31 -11C-14 -3 14 -3 31 -11V5C14 13 -14 13 -31 5Z"), 4, cut=S("M-30 -6C-14 2 14 2 30 -6M-30 0C-14 8 14 8 30 0", 1.1)), A("string", P("M-31 -11C-14 -3 14 -3 31 -11V-9C14 -1 -14 -1 -31 -9Z"), 0.9), A("crimson", P("M-6 -7C0 -11 9 -9 10 -2C12 5 6 11 0 10C-7 10 -10 -2 -6 -7Z"), 4, cut=S("M-5 -2C0 -5 5 -4 9 0M-5 4C0 1 4 2 8 5", 0.9)), A("gold", C(22, -2, 2) + C(-22, -2, 2), 1.4)]),
+}
+ICON |= FAMILY
+_KINDS = ("sword greatsword dagger claw axe greataxe mace greatmace spear flail staff quarterstaff wand sceptre bow crossbow talisman trap shield tower crest targe buckler focus quiver "
+          "helmet body gloves boots belt")
+GEAR = [name for name in ICON if name.split("-")[0] in _KINDS.split()]
+# Las clases que tienen bases Runeforged o Runemastered.
+RUNIC = {name for name in GEAR if name.split("-")[0] not in "claw axe greataxe staff trap flail sceptre quiver belt shield".split()}
+
+
+PLAIN, WORKED = ("",), ("", "worn", "fine", "unique")
+FAMILIES = {name: (*WORKED, "rune") if name in RUNIC else WORKED for name in GEAR}  # los demás, solo con el acabado normal
+
+
 def build(name):
-    draw(name, *ICON[name]).save(ICONS / f"pc-{name}.png", optimize=True)
+    view, parts = ICON[name]
+    paint = Painter(name, view)
+    for finish in FAMILIES.get(name, PLAIN):
+        image = io.BytesIO()
+        draw(name, paint, parts, finish).save(image, "PNG")
+        target = ICONS / f"pc-{name}{'_' if finish else ''}{finish}.png"
+        # 96 colores bastan para algo de este tamaño y ocupan menos de la mitad.
+        subprocess.run(["magick", "png:-", "-dither", "FloydSteinberg", "-colors", str(COLORS), "-strip", "-define", "png:compression-level=9", f"png8:{target}"],
+                       input=image.getvalue(), check=True)
 
 
 if __name__ == "__main__":

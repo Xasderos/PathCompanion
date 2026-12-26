@@ -25,6 +25,42 @@ _STONES = [(re.compile(rf"\b({words})\b"), stone) for words, stone in (
     ("Topaz|Solar|Corona|Grounding|Golden Charm", "topaz"), ("Amethyst", "amethyst"), ("Amber", "amber"), ("Jade", "jade"), ("Lapis|Lazuli", "lapis"),
     ("Pearl|Pearlescent|Lunar", "pearl"), ("Diamond|Prismatic|Stellar|Silver", "diamond"), ("Iron", "iron"),
     ("Dusk|Gloam|Penumbra|Tenebrous|Abyssal|Absent|Stone", "onyx"))]
+# Familia de dibujo por una palabra de la base; la primera que coincide. Sin nada, el dibujo principal de su clase. Los dibujos, en scripts/build_icons.py.
+_FAMILIES = {icon: [(re.compile(rf"\b({words})\b"), family) for words, family in rows] for icon, rows in {
+    "helmet": [("Hood", "dex"), ("Mask", "mask"), ("Cap", "cap"), ("Greathelm|Visage|Visor", ""), ("Crown", "crown"), ("Helm", "horned"),
+               ("Tiara", "int"), ("Circlet|Wreath", "circlet")],
+    "body": [("Mantle|Fur|Pelt", "mantle"), ("Mail|Ringmail|Platemail|Armour", "mail"), ("Plate|Cuirass", ""), ("Vestments|Regalia", "vestment"),
+             ("Vest", "dex"), ("Coat|Jacket", "coat"), ("Garb|Garment|Markings", "garb"), ("Robe", "int"), ("Raiment", "raiment")],
+    "boots": [("Greaves|Caligae|Cuisses", ""), ("Sabatons", "sabatons"), ("Leggings", "leggings"), ("Boots", "dex"), ("Shoes", "shoes"),
+              ("Slippers", "int"), ("Sandals", "sandals")],
+    "gloves": [("Gauntlets|Manchettes", ""), ("Mitts|Fists", "mitts"), ("Cuffs|Bands", "cuffs"), ("Bracers", "dex"), ("Wraps", "wraps"), ("Gloves", "int")],
+    "sword": [("Scimitar|Sickle|Cutlass|Kopis|Falchion|Sabre|Messer|Machete", "curved"), ("Shortsword|Broadsword|Blade", "short")],
+    "greatsword": [("Arced|Lithe|Khanda|Energy", "curved"), ("Saw|Flamberge|Dread|Cursed|Hungering|Tyrant|Rippled|Primordial", "saw")],
+    "dagger": [("Kris|Dirk|Hexed", "kris"), ("Knife|Shank|Cinquedea|Piercer|Breaker", "knife")],
+    "claw": [("Crude|Wolfbone|Hooked|Sharktooth|Talon", "hook")],
+    "axe": [("Crescent|Bearded|Battle", "crescent"), ("Cleaver", "cleaver")],
+    "greataxe": [("Halberd", "halberd"), ("Glaive", "glaive")],
+    "mace": [("Hammer|Forgehammer", "hammer"), ("Club|Morning Star", "club"), ("Pick|Warpick", "pick")],
+    "greatmace": [("Maul|Sledge", "maul"), ("Greatclub", "club")],
+    "spear": [("Forked|Pronged|Crossblade|Winged|Branched|Guardian", "forked"),
+              ("Barbed|Jagged|Spiked|Hunting|Bladed|Akoyan|Stalking|Seaglass", "barbed")],
+    "flail": [("Twin|Ring|Chain|Tearing", "twin")],
+    "sceptre": [("Rattling|Lupine|Omen|Devouring|Wrath", "bone")],
+    "wand": [("Bone|Withered|Torture|Offering|Siphoning", "bone"), ("Twisted|Attuned|Primordial|Fork|Acrid|Volatile", "twisted")],
+    "staff": [("Druidic|Rotwood|Perching|Pyrophyte|Chiming|Ashen", "crook"), ("Reaping|Dark|Ravenous|Rending|Paralysing|Roaring", "skull")],
+    "quarterstaff": [("Crescent|Lunar|Waxing|Arcing|Gothic|Sinister", "crescent"), ("Bladed|Slicing|Razor|Steelpoint|Barbarous|Striking", "bladed")],
+    "bow": [("Recurve|Composite|Tribal|Rider|Cavalry|Zealot|Cultist", "recurve"),
+            ("Greatbow|Warbow|Heavy|Obliterator|Dualstring|Double|Twin|Gemini|Artillery|Warmonger|Fanatic", "great")],
+    "crossbow": [("Cannon|Cannonade|Bombard|Siege|Instrument|Construct|Cumbrous", "cannon")],
+    "tower": [("Stone|Effigial|Ancestor|Vaal|Tawhoan|Aged|Glacial", "stone"),
+              ("Rampart|Bulwark|Phalanx|Defiant|Blacksteel|Fortress|Royal|Noble|Heraldric|Metalworked|Goldworked|Cultist", "spiked")],
+    "targe": [("Pelage|Fur-lined|Feathered|Mammoth|Soaring|Avian|Hardwood", "hide")],
+    "crest": [("Sectarian|Seer|Descry|Empyreal|Deified|Glowering|Sekheman|Vaal|Jingling|Omen", "sun")],
+    "buckler": [("Spiked|Spikeward|Gutspike|Edged|Bladeguard|Wooden|Oak|Iron|Plated", "spiked")],
+    "focus": [("Twig|Antler|Staghorn|Druidic|Voodoo|Plumed|Woven|Wreath", "antler"), ("Crystal|Leyline|Radiant|Tonal|Arrayed|Attuned|Oracular", "crystal")],
+    "belt": [("Plate|Mail|Heavy|Ornate|Double", "plate"), ("Linen|Long|Fine|Obi|Invoking|Sinew", "sash")],
+}.items()}
+_WORN, _FINE = 33, 65  # niveles que exige una base: por debajo, gastada; desde el segundo, noble
 # Símbolo de una gema: el primero que coincide con sus etiquetas.
 _SIGILS = [("minion", {"Minion", "Undead", "Companion"}), ("fire", {"Fire"}), ("cold", {"Cold"}), ("lightning", {"Lightning"}), ("chaos", {"Chaos"}),
            ("projectile", {"Projectile", "Ammunition", "Grenade"}), ("melee", {"Melee", "Strike", "Slam", "Attack", "Warcry"}),
@@ -32,25 +68,28 @@ _SIGILS = [("minion", {"Minion", "Undead", "Companion"}), ("fire", {"Fire"}), ("
 _loaded = {}
 
 
-def class_icon(item_class, name=""):
+def class_icon(item_class, name="", unique=False):
     """Nombre del icono de una clase de objeto. Lo que no se equipa son divisas y similares.
 
-    Con su base o el nombre de un único, el de su variante: armadura pesada, de cuero o de tela, o joya con su piedra.
+    Con su base o el nombre de un único, el dibujo de su familia, según cómo se llama la base, con el acabado de su nivel; o la joya con su piedra.
     """
     icon = _CLASS_ICONS.get(item_class, "orb")
-    if icon in ("helmet", "body", "gloves", "boots"):
+    gear = find_gear(name)
+    if gear and gear.base:
+        name, unique = gear.base, True
         gear = find_gear(name)
-        if gear and gear.base:
-            gear = find_gear(gear.base)
-        needs = gear.needs if gear else ()
-        kind = ("", "dex", "int")[needs.index(max(needs))] if needs else ""
-    elif icon in ("ring", "amulet", "charm", "jewel"):
-        gear = find_gear(name)
-        text = gear.base if gear and gear.base else name
-        kind = next((stone for pattern, stone in _STONES if pattern.search(text)), "")
+    if icon in ("ring", "amulet", "charm", "jewel"):
+        kind = next((stone for pattern, stone in _STONES if pattern.search(name)), "")
     else:
-        kind = ""
-    return f"pc-{icon}-{kind}" if kind and _exists(f"pc-{icon}-{kind}") else f"pc-{icon}"
+        kind = next((family for pattern, family in _FAMILIES.get(icon, ()) if pattern.search(name)), None)
+        if kind is None:  # sin familia conocida, por el atributo que más exige
+            needs = gear.needs if gear and icon in ("helmet", "body", "gloves", "boots") else ()
+            kind = ("", "dex", "int")[needs.index(max(needs))] if needs else ""
+    found = f"pc-{icon}-{kind}" if kind and _exists(f"pc-{icon}-{kind}") else f"pc-{icon}"
+    level = gear.level if gear else 0
+    finishes = ("unique" if unique else "", "rune" if name.startswith(("Runeforged ", "Runemastered ")) else "",
+                "worn" if name and level < _WORN else "fine" if level >= _FINE else "")
+    return next((f"{found}_{finish}" for finish in finishes if finish and _exists(f"{found}_{finish}")), found)
 
 
 def _exists(icon):

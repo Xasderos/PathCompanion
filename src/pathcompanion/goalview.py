@@ -387,7 +387,7 @@ class GoalEditor(Adw.Dialog):
         tiles = {}
         for slot, piece in self._gear.pieces.items():
             rarity = "unique" if piece.unique else "rare"
-            tiles[slot] = Tile(piece.name, rarity, class_icon(piece.item_class, piece.base or piece.name) if piece.item_class else "pc-orb",
+            tiles[slot] = Tile(piece.name, rarity, class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb",
                                f"+{self._gear.earlier[slot]}" if self._gear.earlier.get(slot) else "", bool(self._stray(piece)))
         self._inventory.show_tiles(tiles, self._slot)
 
@@ -448,7 +448,7 @@ class GoalEditor(Adw.Dialog):
     def _piece_view(self, piece):
         box = column(12, "piece")
         head = Gtk.Box(spacing=14, css_classes=["piece-head", f"tile-{'unique' if piece.unique else 'rare'}"])
-        head.append(Gtk.Image(icon_name=class_icon(piece.item_class, piece.base or piece.name) if piece.item_class else "pc-orb", pixel_size=64))
+        head.append(Gtk.Image(icon_name=class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb", pixel_size=64))
         texts = column(1)
         texts.set_hexpand(True)
         texts.set_valign(Gtk.Align.CENTER)
@@ -602,7 +602,7 @@ class GoalEditor(Adw.Dialog):
         options = []
         for name, item_class, base in slot_uniques(slot):
             detail = " · ".join(filter(None, (base, gear_level(name) and f"Level {gear_level(name)}")))
-            options.append(((name, item_class, base), class_icon(item_class, base or name), name, f"{detail}\n{' · '.join(find_gear(name).modifiers[:4])}", item_class))
+            options.append(((name, item_class, base), class_icon(item_class, base or name, True), name, f"{detail}\n{' · '.join(find_gear(name).modifiers[:4])}", item_class))
 
         def chosen(unique):
             piece = self._ensure(slot)
@@ -612,7 +612,7 @@ class GoalEditor(Adw.Dialog):
         self._pick("Choose a unique", options, chosen)
 
     def _pick_affix(self, piece, side, choices):
-        options = [(number, class_icon(piece.item_class, piece.base), ladder_text(tiers, -1), f"{len(tiers)} {'tier' if len(tiers) == 1 else 'tiers'}, the best from item level {tiers[-1].level}", "")
+        options = [(number, class_icon(piece.item_class, piece.base, bool(piece.unique)), ladder_text(tiers, -1), f"{len(tiers)} {'tier' if len(tiers) == 1 else 'tiers'}, the best from item level {tiers[-1].level}", "")
                    for number, tiers in enumerate(choices)]
 
         def chosen(number):

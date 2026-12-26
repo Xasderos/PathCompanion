@@ -123,7 +123,7 @@ La app está diseñada para respetar las normas de GGG, pero no hay garantía: G
 
 Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py` y `scripts/build_gemtext.py`; para el arte del árbol, las de `scripts/build_art.py`.
 
-Las texturas propias las dibuja `scripts/build_look.py`, y los iconos, `scripts/build_icons.py`. Estos dos y `build_art.py` necesitan Pillow; los dos primeros, también numpy, y `build_icons.py`, `rsvg-convert`. La app no los usa.
+Las texturas propias las dibuja `scripts/build_look.py`, y los iconos, `scripts/build_icons.py`. Estos dos y `build_art.py` necesitan Pillow; los dos primeros, también numpy, y `build_icons.py`, `rsvg-convert` e ImageMagick. La app no los usa.
 
 ## Licencia
 
