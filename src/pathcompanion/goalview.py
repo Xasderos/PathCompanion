@@ -4,6 +4,8 @@ from gi.repository import Adw, GLib, Gtk, Pango
 from pathcompanion.art import class_icon, gem_icon
 from pathcompanion.builds import field_text, parse, snapshot
 from pathcompanion.craft import craft
+from pathcompanion.gemtext import gem_text
+from pathcompanion.gemview import describe, gem_tip
 from pathcompanion.gems import MAX_SOCKETS, compatible, is_meta, misfits, read_metas, write_metas
 from pathcompanion.goalmodel import (
     GoalGear, GoalTree, add_skill, add_support, ladder_text, remove_entry, replace_gem, slot_bases, slot_uniques)
@@ -83,12 +85,12 @@ def piece_tip(piece):
 class Picker(Adw.Dialog):
     """Lista con buscador. «options» es [(valor, icono, título, detalle, grupo)]; «chosen» recibe el valor.
 
-    Los valores de «doubtful» no se ofrecen hasta que se activa el interruptor «doubt».
+    Los valores de «doubtful» no se ofrecen hasta que se activa el interruptor «doubt». «tip(valor)» da lo que se ve al pasar por encima.
     """
 
-    def __init__(self, title, options, chosen, doubtful=(), doubt=""):
+    def __init__(self, title, options, chosen, doubtful=(), doubt="", tip=None):
         super().__init__(title=title, content_width=480, content_height=620, css_classes=["picker"])
-        self._options, self._chosen = options, chosen
+        self._options, self._chosen, self._tip = options, chosen, tip
         self._names = [f"{title} {detail}".casefold() for _, _, title, detail, _ in options]
         self._model = Gtk.StringList()
         search = Gtk.SearchEntry(placeholder_text="Search by name or effect", hexpand=True)
@@ -133,9 +135,16 @@ class Picker(Adw.Dialog):
         self._model.splice(0, self._model.get_n_items(), found)
         self._stack.set_visible_child_name("list" if found else "none")
 
-    @staticmethod
-    def _setup(_, item):
+    def _setup(self, _, item):
         box = Gtk.Box(spacing=12)
+        if self._tip:
+            def asked(_, x, y, keyboard, tooltip):
+                content = self._tip(self._options[int(item.get_item().get_string())][0]) if item.get_item() else None
+                tooltip.set_custom(content)
+                return content is not None
+
+            box.set_has_tooltip(True)
+            box.connect("query-tooltip", asked)
         box.append(Gtk.Image(pixel_size=32))
         texts = column(1)
         texts.append(Gtk.Label(xalign=0, wrap=True, css_classes=["base"]))
@@ -166,6 +175,8 @@ def gem_options(kinds, by_kind=False):
         if gem.id and gem.kind in kinds:
             icon = gem_icon(gem.id)
             detail = "Lineage" if gem.kind == "l" else f"Tier {gem.tier}" if gem.kind == "s" and gem.tier else ""
+            text = gem_text(gem.id)
+            detail = " · ".join(filter(None, (detail, text and text.description)))
             group = ("Supports" if gem.kind in ("s", "l") else "Skills") if by_kind else colors[icon.rsplit("-", 1)[-1]]
             found.append((gem.id, icon, gem.name, detail, group))
     return sorted(found, key=lambda o: o[2])
@@ -174,13 +185,14 @@ def gem_options(kinds, by_kind=False):
 def gem_card(skill, change=None, choose=None, remove=None):
     """Una habilidad con sus gemas de asistencia engarzadas. Con las funciones se puede cambiar; sin ellas, solo se muestra.
 
-    «skill» es {"id", "support_skills"}. «choose(entrada o None)» elige una asistencia nueva o cambia la que recibe.
+    «skill» es {"id", "support_skills"} y, si se sabe, "level", el de la gema. «choose(entrada o None)» elige una asistencia nueva o cambia la que recibe.
     """
     card = column(8, "gem-card")
     top = Gtk.Box(spacing=12)
     icon = Gtk.Image(icon_name=gem_icon(skill["id"]), pixel_size=52, css_classes=["gem"])
     if change:
-        button = Gtk.Button(child=icon, tooltip_text="Change this skill", css_classes=["gem-button", "flat"])
+        button = Gtk.Button(child=icon, css_classes=["gem-button", "flat"])
+        button.update_property([Gtk.AccessibleProperty.LABEL], [f"Change {gem_name(skill['id'])}"])
         button.connect("clicked", lambda _: change())
         top.append(button)
     else:
@@ -189,6 +201,7 @@ def gem_card(skill, change=None, choose=None, remove=None):
     texts.set_hexpand(True)
     texts.set_valign(Gtk.Align.CENTER)
     texts.append(label(gem_name(skill["id"]), "name", width=22))
+    describe(top, skill["id"], skill.get("level", 0), "Click the icon to change this skill." if change else "")
     if levels := field_text(skill, "level_interval"):
         texts.append(label(f"Level {levels}" if "-" in levels else f"From level {levels}", "dim"))
     top.append(texts)
@@ -206,11 +219,12 @@ def gem_card(skill, change=None, choose=None, remove=None):
         box.append(Gtk.Label(label=name, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, justify=Gtk.Justification.CENTER, max_width_chars=9,
                              width_chars=8, css_classes=["slot-name", *(["worse"] if bad else [])]))
         if choose:
-            button = Gtk.Button(child=box, tooltip_text=f"{bad or f'{name}.'} Click to change or remove it.", css_classes=["gem-button", "flat"])
+            button = Gtk.Button(child=box, css_classes=["gem-button", "flat"])
+            describe(button, entry["id"], note="Click to change or remove it.", problem=bad)
             button.connect("clicked", lambda _, entry=entry: choose(entry))
             supports.append(button)
         else:
-            box.set_tooltip_text(bad or name)
+            describe(box, entry["id"], problem=bad)
             supports.append(box)
     for number in range(len(entries), MAX_SOCKETS if choose or not entries else len(entries)):
         if choose and number == len(entries):
@@ -599,9 +613,9 @@ class GoalEditor(Adw.Dialog):
 
         self._pick(f"Add a {side}", sorted(options, key=lambda o: o[2].lstrip("+(0123456789-)% ")), chosen)
 
-    def _pick(self, title, options, chosen):
+    def _pick(self, title, options, chosen, tip=None):
         if options:
-            Picker(title, options, chosen).present(self)
+            Picker(title, options, chosen, tip=tip).present(self)
         else:
             self.toast("There is no data for this slot.")
 
@@ -741,7 +755,7 @@ class GoalEditor(Adw.Dialog):
         self._metas_changed()
 
     def _pick_gem(self, title, kinds, chosen):
-        self._pick(title, gem_options(kinds), chosen)
+        self._pick(title, gem_options(kinds), chosen, gem_tip)
 
     def _pick_inner(self, skill, entry, chosen):
         """Elige lo que va engarzado: primero, solo lo que funciona con la habilidad y con lo demás que lleva."""
@@ -750,9 +764,9 @@ class GoalEditor(Adw.Dialog):
         options = [o for o in gem_options(("", "s", "l") if meta else ("s", "l"), meta) if o[0] not in others]
         doubtful = {o[0] for o in options if not compatible(skill["id"], o[0], others)}
         name = gem_name(skill["id"])
-        options = [(gem, icon, title, " · ".join(filter(None, (detail, gem in doubtful and f"Does not seem to work with {name}"))), group)
+        options = [(gem, icon, title, " · ".join(filter(None, (gem in doubtful and f"Does not seem to work with {name}", detail))), group)
                    for gem, icon, title, detail, group in options]
-        Picker("Choose a gem to put inside" if meta else "Choose a support gem", options, chosen, doubtful, f"Show also what does not work with {name}").present(self)
+        Picker("Choose a gem to put inside" if meta else "Choose a support gem", options, chosen, doubtful, f"Show also what does not work with {name}", gem_tip).present(self)
 
     def _support(self, skill, entry, changed):
         if entry is None:

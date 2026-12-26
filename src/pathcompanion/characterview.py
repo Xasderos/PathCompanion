@@ -45,7 +45,7 @@ class CharacterView(Gtk.Box):
         if me.skills:
             grid = gem_grid()
             for skill in me.skills:
-                entry = {"id": skill.gem, "support_skills": [{"id": gem} for gem in skill.supports]}
+                entry = {"id": skill.gem, "level": skill.level, "support_skills": [{"id": gem} for gem in skill.supports]}
                 grid.append(Gtk.FlowBoxChild(focusable=False, child=gem_card(entry)))
             stack.add_titled_with_icon(Gtk.ScrolledWindow(child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER), "gems", "Gems", "pc-gem-int")
         self.append(stack)

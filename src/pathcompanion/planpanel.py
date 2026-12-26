@@ -1,6 +1,7 @@
 """Panel del plan para tener a la vista sobre el juego: una fase cada vez, con sus pasos para marcar."""
 from gi.repository import Gtk
 
+from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, message_view
 
 WIDTH = 44
@@ -98,14 +99,18 @@ class PlanPanel(Gtk.Box):
         line.append(check)
         texts = column(1)
         texts.set_hexpand(True)
-        texts.append(label(step.title, width=WIDTH - 6))
+        title = label(step.title, width=WIDTH - 6)
+        describe_step(title, step, step.title)
+        texts.append(title)
         if step.detail:
             texts.append(label(step.detail, "dim", width=WIDTH - 6))
         line.append(texts)
         if step.lines:
             lines = column(1)
             for title, detail in step.lines:
-                lines.append(label(f"• {title}", "affix", width=WIDTH - 6))
+                item = label(f"• {title}", "affix", width=WIDTH - 6)
+                describe_step(item, step, title)
+                lines.append(item)
                 if detail:
                     lines.append(label(detail, "dim", width=WIDTH - 6))
             lines.set_visible(self._open.get(step.key, first))

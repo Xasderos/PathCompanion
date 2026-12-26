@@ -1,6 +1,7 @@
 """Ventana del plan: progreso hacia la build y los pasos de cada fase."""
 from gi.repository import Adw, GLib, Gtk
 
+from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
 
 
@@ -123,8 +124,11 @@ class PlanDialog(Adw.Dialog):
         box.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {step.title}"])
         box.connect("toggled", lambda box: self._toggle(step.key, box.get_active()))
         row.add_prefix(box)
+        describe_step(row, step, step.title)
         for title, detail in step.lines:
-            row.add_row(_plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail))
+            line = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail)
+            describe_step(line, step, title)
+            row.add_row(line)
         if step.craft:
             row.add_row(self._recipe(step.craft))
         if step.search:

@@ -119,7 +119,7 @@ La app está diseñada para respetar las normas de GGG, pero no hay garantía: G
 
 `./scripts/test` pasa el verificador de cumplimiento y los tests. Lee antes [docs/COMPLIANCE.md](docs/COMPLIANCE.md): no se aceptan cambios que lean la memoria, el tráfico o los archivos del juego, ni que automaticen acciones.
 
-Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py`; para el arte del árbol, las de `scripts/build_art.py`.
+Para actualizar tiers, pesos y filtros tras un parche, sigue las instrucciones de `scripts/build_mods.py` y, después, las de `scripts/build_craft.py`. Para el árbol y las gemas, las de `scripts/build_tree.py` y `scripts/build_gemtext.py`; para el arte del árbol, las de `scripts/build_art.py`.
 
 Los iconos y las texturas propios los dibuja `scripts/build_look.py`. Este último y `build_art.py` necesitan Pillow, y `build_look.py` también numpy; la app no los usa.
 

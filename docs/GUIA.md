@@ -84,7 +84,7 @@ Muestra tu personaje activo. Si has importado varios, cámbialo pulsando su nomb
 
 - **Equipment:** tu equipo colocado como en el inventario del juego, con los conjuntos de armas en «I» y «II». Pasa el ratón por una pieza para ver sus modificadores o púlsala para abrir sus detalles. «DPS?» indica que falta el daño de esa arma. Al lado están tus resistencias, estimadas, y la vida y las defensas que suman las piezas.
 - **Passives:** tu árbol. Arrastra para moverlo y usa la rueda para acercarlo.
-- **Gems:** tus habilidades con sus gemas de asistencia.
+- **Gems:** tus habilidades con sus gemas de asistencia. Pasa el ratón por una gema para ver [lo que hace](#qué-hace-cada-gema).
 
 Esta pestaña solo muestra lo que importas de Path of Building. Para probar cambios, personaliza una build.
 
@@ -121,6 +121,14 @@ Límites:
 - El planificador del juego no admite metagemas. La app las apunta en la descripción de la build («Meta gem: Cast on Critical with Comet»), así que en el juego se ven como texto. Con metagemas, el plan cuenta también lo que llevan engarzado.
 - Edita lo que la build lleva al final. Las piezas anteriores, para subir de nivel, se conservan sin cambios.
 - Las líneas en rojo de «Other lines» no pueden salir al azar en esa base, o no les queda sitio. Pueden ser implícitos o venir de esencias o de la profanación.
+
+### Qué hace cada gema
+
+Pasa el ratón por una gema para ver sus etiquetas, su descripción y sus efectos con cifras. Funciona en la pestaña «Character», en el editor de builds, en la lista para elegir gema y en los pasos del plan, también en el panel sobre el juego. En esa lista, además, la descripción está a la vista y puedes buscar por ella.
+
+- Los efectos de tus habilidades son los del nivel de tu gema. En los demás sitios, los de nivel 20.
+- Son los valores de la gema sola: no cuentan tu equipo, tus pasivas, la calidad ni las gemas de asistencia.
+- Los textos están en inglés, como en el juego. Unas pocas gemas no traen todos sus efectos en los datos de Path of Building.
 
 ### Planificar el camino
 

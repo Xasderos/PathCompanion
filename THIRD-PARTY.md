@@ -9,7 +9,7 @@ El código de PathCompanion y sus gráficos propios se publican bajo GPL-3.0-or-
 | Arte del árbol: iconos, marcos y retratos | `assets/art/` | La misma exportación oficial | Propiedad de GGG; el repositorio no indica licencia |
 | Pesos de los modificadores | Dentro de `assets/mods.json` | Krakenbul, publicados por [PoE2DB](https://poe2db.tw/us/weightings) | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): atribución, sin uso comercial y compartir igual |
 | Modificadores, niveles y rangos | `assets/mods.json`, `assets/craft.json` | [repoe-fork](https://github.com/repoe-fork/poe2) | Repositorio MIT; no aclara los derechos sobre los datos |
-| Gemas, equipo, runas, daño, recetas y filtros de trade | `assets/gems.tsv`, `supports.tsv`, `gear.tsv`, `runes.tsv`, `damage.tsv` y parte de `tree.tsv`, `mods.json` y `craft.json` | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | MIT (texto abajo) |
+| Gemas, equipo, runas, daño, recetas y filtros de trade | `assets/gems.tsv`, `supports.tsv`, `gemtext.tsv`, `gear.tsv`, `runes.tsv`, `damage.tsv` y parte de `tree.tsv`, `mods.json` y `craft.json` | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | MIT (texto abajo) |
 
 Los archivos se han adaptado: se han seleccionado, combinado y convertido de formato con los programas `scripts/build_*.py`. Más detalles en [assets/mods-LICENSE.md](assets/mods-LICENSE.md) y [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
 
