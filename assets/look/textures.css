@@ -1,0 +1,71 @@
+/* Texturas del aspecto propio: las dibuja scripts/build_look.py. Los marcos son border-image, así que valen para cualquier tamaño; GTK no pinta su centro, que va aparte en los «-fill.png». */
+/* repeat-x en las franjas: GTK desborda un fondo «repeat» más alto que su caja y tapa lo que hay debajo. */
+window:not(.companion) { background: #100d0a url("stone.png") repeat; }
+window.csd.dialog-window, dialog > sheet, dialog sheet, floating-sheet > sheet { background: #13100c url("leather.png") repeat; }
+headerbar, .banner { background: #1b1610 url("metal.png") repeat-x; }
+headerbar { border-bottom: 2px solid #6d5130; box-shadow: 0 1px 0 #0a0806, 0 4px 10px alpha(black, 0.5); }
+.banner { background: url("rule.png") bottom center no-repeat, linear-gradient(to right, alpha(#120e0a, 0.2), alpha(#0b0907, 0.75)), url("leather.png") repeat-x; box-shadow: inset 0 -14px 20px -12px alpha(black, 0.8); }
+toolbarview > .bottom-bar { background: #17120d url("metal.png") repeat-x; border-top: 2px solid #6d5130; }
+toolbarview, viewstack, scrolledwindow, preferencespage, .background { background-color: transparent; }
+
+.panel { border: none; padding: 9px; background: url("panel-fill.png") center / 100% 100% no-repeat; border-image: url("panel.png") 9 / 9px stretch; border-radius: 0; }
+.panel .item-header { margin: 0; }
+.stash { background: url("panel-fill.png") center / 100% 100% no-repeat; border-image: url("panel.png") 9 / 9px stretch; }
+.stat-panel, .gem-card, .affix-group, .piece-head, .map-panel, .verdict { border-color: transparent; border-radius: 0; border-width: 4px; background-color: #17130e; border-image: url("card.png") 4 / 4px stretch; }
+.stat-panel, .gem-card, .affix-group, .map-panel, .verdict { background: url("card-fill.png") center / 100% 100% no-repeat; background-origin: border-box; background-clip: border-box; }
+.gem-card:hover { border-image-source: url("slot-hover.png"); }
+list.boxed-list, .card { background: url("card-fill.png") center / 100% 100% no-repeat; border: none; box-shadow: none; border-radius: 0; padding: 4px; border-image: url("card.png") 4 / 4px stretch; }
+list.boxed-list > row { background: none; border-radius: 0; border-bottom: 1px solid alpha(#8a6537, 0.28); transition: background 160ms; }
+list.boxed-list > row:last-child { border-bottom: none; }
+list.boxed-list > row.activatable:hover, .picker-list > row:hover { background: linear-gradient(to right, alpha(#d9a55a, 0.17), alpha(#d9a55a, 0.03)); }
+popover > contents { border-radius: 0; border: none; padding: 9px; background: url("panel-fill.png") center / 100% 100% no-repeat; box-shadow: 0 6px 18px alpha(black, 0.6); border-image: url("panel.png") 9 / 9px stretch; }
+tooltip { background: url("panel-fill.png") center / 100% 100% no-repeat; border: none; border-radius: 0; padding: 9px; box-shadow: 0 6px 18px alpha(black, 0.6); border-image: url("panel.png") 9 / 9px stretch; }
+tooltip .panel { border-image: none; background: none; padding: 0; margin: -4px; }
+
+.slot, .slot.empty { border: none; border-radius: 0; background-color: #0c0a08; border-image: url("slot.png") 4 / 4px stretch; box-shadow: none; }
+.slot:hover, .slot.chosen { border-image-source: url("slot-hover.png"); }
+.slot.chosen { box-shadow: 0 0 16px alpha(#e2a850, 0.55); }
+.slot.bad { box-shadow: 0 0 0 1px #ff8a78; }
+
+button.text-button, button.pill, dropdown:not(.flat) > button, .linked > button, .add-card, .panel button.text-button, .panel .body button.suggested-action {
+  border: none; border-radius: 0; background: url("button-fill.png") center / 100% 100% no-repeat; box-shadow: none; color: #ecd9b4; text-shadow: 0 1px 2px black;
+  border-image: url("button.png") 5 / 5px stretch; padding: 6px 16px; transition: all 160ms ease-out; }
+button.text-button:hover, button.pill:hover, dropdown:not(.flat) > button:hover, .linked > button:hover, .add-card:hover {
+  border-image-source: url("button-hover.png"); background: url("button-hover-fill.png") center / 100% 100% no-repeat; color: #fff2d2; }
+button.text-button:active, button.pill:active, .linked > button:active, .linked > button:checked, dropdown > button:checked {
+  border-image-source: url("button-active.png"); background: url("button-active-fill.png") center / 100% 100% no-repeat; color: #ffd58a; }
+button.text-button:active, button.pill:active { transform: translateY(1px); }
+button.suggested-action, .panel .body button.suggested-action { border-image-source: url("button-main.png"); background: url("button-main-fill.png") center / 100% 100% no-repeat; color: #fff6e0; font-weight: 600; }
+button.suggested-action:hover, .panel .body button.suggested-action:hover { border-image-source: url("button-main-hover.png"); background: url("button-main-hover-fill.png") center / 100% 100% no-repeat; }
+button.destructive-action, button.destructive { border-image-source: url("button-danger.png"); background: url("button-danger-fill.png") center / 100% 100% no-repeat; color: #ffe4de; }
+button.text-button:disabled { opacity: 0.45; }
+.panel .body button.text-button { padding: 3px 12px; }
+.panel .body button.flat, button.flat.text-button, expander-row button.flat { border-image: none; background: none; }
+button.flat:hover { background: alpha(#d9a55a, 0.16); }
+
+.linked > button:checked { box-shadow: inset 0 -3px 0 #d9a55a, inset 0 2px 6px black; }
+
+viewswitcher button { border-radius: 0; border-bottom: 3px solid transparent; transition: all 200ms ease-out; background: none; }
+viewswitcher button image { opacity: 0.6; transition: all 200ms ease-out; }
+viewswitcher button:hover image { opacity: 1; transform: translateY(-1px) scale(1.08); }
+viewswitcher button:checked { border-bottom-color: #d9a55a; background: linear-gradient(to top, alpha(#d9a55a, 0.24), transparent); color: #ffe2ad; }
+viewswitcher button:checked image { opacity: 1; }
+
+progressbar trough, scale trough { background: #070605; border: 1px solid #4b3a25; border-radius: 3px; box-shadow: inset 0 1px 2px black; }
+progressbar > trough > progress { border-radius: 2px; box-shadow: inset 0 3px 2px -1px alpha(white, 0.3), inset 0 -3px 3px -1px alpha(black, 0.4); }
+progressbar:not(.resist) > trough > progress { background: linear-gradient(to bottom, #f0c176, #9b6420); }
+progressbar trough, progressbar progress { min-height: 9px; }
+scale trough { min-height: 5px; } scale highlight { background: linear-gradient(to bottom, #f0c176, #9b6420); border-radius: 2px; }
+scale slider { min-width: 15px; min-height: 15px; border-radius: 2px; border: 1px solid #2a1a08; background: linear-gradient(135deg, #ffe7b0, #b98238 55%, #6b430f); box-shadow: 0 1px 3px black; transform: rotate(45deg) scale(0.86); transition: all 140ms; }
+scale slider:hover { box-shadow: 0 0 9px #f0b45e; }
+scale marks indicator { min-height: 4px; background: #8a6537; }
+switch { border-radius: 3px; background: #0a0806; border: 1px solid #6d5130; transition: all 200ms; }
+switch:checked { background: linear-gradient(to bottom, #a8702a, #6a3f12); }
+switch > slider { border-radius: 2px; background: linear-gradient(135deg, #f7e1b0, #a87431); }
+checkbutton check { border-radius: 2px; border: 1px solid #8a6537; background: #0a0806; transition: all 160ms; }
+checkbutton check:checked { background: linear-gradient(to bottom, #d39a4a, #7d4c17); color: #1b1006; }
+entry, searchentry, .paste, row.entry { border-radius: 2px; }
+entry { background: #0a0806; border: 1px solid #5f482c; box-shadow: inset 0 2px 4px alpha(black, 0.7); }
+entry:focus-within { border-color: #d9a55a; box-shadow: inset 0 2px 4px alpha(black, 0.7), 0 0 8px alpha(#d9a55a, 0.35); outline: none; }
+toast { border-radius: 0; border-image: url("panel.png") 9 / 9px stretch; background: url("panel-fill.png") center / 100% 100% no-repeat; padding: 12px 18px; }
+banner > revealer > widget { background: linear-gradient(to right, #3a2a12, #4d3817 50%, #3a2a12); color: #ffe9bf; border-bottom: 1px solid #8a6537; }

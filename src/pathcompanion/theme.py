@@ -3,6 +3,8 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from pathcompanion.art import LOOK, add_icons
+
 # Deben leerse sobre fondo claro y oscuro. edge: bordes; gold: títulos y mejores tiers; affix: modificadores.
 PALETTE = {True: {"normal": "#d6d2c8", "magic": "#9a9cff", "rare": "#f0e27a", "unique": "#d27a3c", "currency": "#b9ab86",
                   "edge": "#5f4c2f", "gold": "#d9b877", "affix": "#a9b0ff"},
@@ -16,57 +18,22 @@ OWN_COLORS = {
     "accent_color": "#d9b877", "destructive_bg_color": "#8f2d24", "destructive_fg_color": "#ffffff",
     "error_bg_color": "#8f2d24", "error_fg_color": "#ffffff", "error_color": "#ff8a78", "success_color": "#8fc77c",
 }
-CSS = """
-window.companion { background: transparent; }
-.panel { background: var(--window-bg-color); color: var(--window-fg-color); border: 1px solid @pc_edge; border-radius: 3px; font-size: 13px; }
-.panel .body { padding: 8px 12px 12px 12px; }
-.item-header { padding: 6px 44px; border-bottom: 1px solid @pc_edge; }
-.name { font-family: "Fontin SmallCaps", "Noto Serif", serif; font-size: 17px; font-weight: 600; }
-.base { font-family: "Fontin SmallCaps", "Noto Serif", serif; font-size: 13px; }
-preferencesgroup > box > box.header label.heading { font-family: "Fontin SmallCaps", "Noto Serif", serif; color: @pc_gold; }
-.panel separator { min-height: 1px; background: linear-gradient(to right, transparent, @pc_edge 30%, @pc_edge 70%, transparent); }
-.dim { color: alpha(var(--window-fg-color), 0.72); font-size: 12px; }
-.affix { color: @pc_affix; }
-.rangebar { color: @pc_gold; border-radius: 3px; }
-.rangebar:focus-visible { outline: 1px solid @pc_gold; }
-.dots { color: @pc_gold; letter-spacing: 2px; }
-.flag { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; }
-.flag.bad { color: var(--error-color); border-color: alpha(var(--error-color), 0.5); }
-.better { color: var(--success-color); } .worse { color: var(--error-color); }
-.mixed, .headline.same { color: @pc_gold; }
-.verdict { border: 1px solid alpha(@pc_edge, 0.7); border-radius: 3px; padding: 6px 9px; font-size: 12px; }
-.verdict .section { color: @pc_gold; margin-top: 5px; }
-.headline { font-size: 14px; font-weight: 600; }
-.plan-panel .done { opacity: 0.5; }
-.plan-panel .step { padding: 3px 0; }
-.plan-panel .body button.flat { border: none; padding: 3px 8px; }
-.tier { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
-.tier.top { border-color: @pc_gold; color: @pc_gold; background: alpha(@pc_gold, 0.14); }
-.tier.good { border-color: alpha(@pc_gold, 0.6); color: @pc_gold; }
-.price { font-size: 18px; font-weight: 600; color: @pc_gold; }
-.number { font-weight: 600; font-feature-settings: "tnum"; }
-.keycap { border: 1px solid @pc_edge; border-radius: 3px; padding: 3px 8px; font-size: 13px; }
-.paste { border: 1px solid @pc_edge; }
-.corner { color: var(--window-fg-color); }
-.panel button, .actions button { border-radius: 3px; }
-.panel button.text-button, .actions button.text-button { border: 1px solid @pc_edge; }
-.panel .body button { padding: 3px 12px; min-height: 24px; }
-.panel .body button.suggested-action { border: 1px solid var(--accent-bg-color); }
-.card, list.boxed-list { border-radius: 4px; }
-"""
+CSS = (LOOK / "base.css").read_text("utf-8")
 
 
 class Theme:
     def __init__(self, display):
         self._system = True
         self._reload = 0
+        add_icons(display)
         base = Gtk.CssProvider()
         base.load_from_string(CSS)
         Gtk.StyleContext.add_provider_for_display(display, base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self._colors = Gtk.CssProvider()
+        self._textures = Gtk.CssProvider()
         self._palette = Gtk.CssProvider()
         # Por encima de gtk.css, que GTK solo lee al arrancar.
-        for provider in (self._colors, self._palette):
+        for provider in (self._colors, self._palette, self._textures):
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         self._folder = Path(GLib.get_user_config_dir()) / "gtk-4.0"
         self._monitor = Gio.File.new_for_path(str(self._folder)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
@@ -74,8 +41,19 @@ class Theme:
         self._style = Adw.StyleManager.get_default()
         self._style.connect("notify::dark", lambda *_: self._load_palette())
 
-    def apply(self, system):
+    def apply(self, system, animations=True):
         self._system = system
+        # Al desactivarlas, GTK se salta también las transiciones del CSS. Si el sistema ya las tiene quitadas, no se fuerzan.
+        settings = Gtk.Settings.get_default()
+        settings.reset_property("gtk-enable-animations")
+        if not animations:
+            settings.set_property("gtk-enable-animations", False)
+        self._animations = animations
+        # Las texturas son oscuras: no encajan con los colores del sistema.
+        if system:
+            self._textures.load_from_string("")
+        else:
+            self._textures.load_from_path(str(LOOK / "textures.css"))
         self._style.set_color_scheme(Adw.ColorScheme.DEFAULT if system else Adw.ColorScheme.FORCE_DARK)
         file = self._folder / "gtk.css"
         if not system:
@@ -94,7 +72,7 @@ class Theme:
         for name, color in PALETTE[self._style.get_dark()].items():
             css += f"@define-color pc_{name} {color};\n"
             if name not in ("edge", "gold", "affix"):
-                css += (f".rarity-{name} {{ color: {color}; }}\n.item-header.rarity-{name} {{ border-bottom-color: alpha({color}, 0.55);"
+                css += (f".rarity-{name} {{ color: {color}; }}\n.tile-{name} {{ background-image: radial-gradient(circle at 50% 42%, alpha({color}, 0.34), alpha({color}, 0.06) 70%); }}\n.item-header.rarity-{name} {{ border-bottom-color: alpha({color}, 0.55);"
                         f" background: linear-gradient(to bottom, alpha({color}, 0.22), alpha({color}, 0.05)); }}\n")
         self._palette.load_from_string(css)
 
@@ -106,5 +84,5 @@ class Theme:
 
     def _changed_once(self):
         self._reload = 0
-        self.apply(self._system)
+        self.apply(self._system, self._animations)
         return GLib.SOURCE_REMOVE

@@ -1,6 +1,7 @@
 """Ajustes de la aplicación. Los que no se han cambiado usan su valor por defecto."""
 DEFAULTS = {
     "system_theme": 0,   # colores del sistema en lugar de los propios
+    "animations": 1,     # transiciones y animaciones de la interfaz
     "horizontal": 0,     # 0 izquierda, 1 centro, 2 derecha
     "vertical": 1,       # 0 arriba, 1 centro, 2 abajo
     "margin": 24,        # píxeles hasta el borde

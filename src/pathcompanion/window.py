@@ -6,7 +6,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from pathcompanion import equipment, sync
 from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
+from pathcompanion.characterview import CharacterView
 from pathcompanion.goal import price_recipe
+from pathcompanion.goalview import GoalEditor
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import item_view, price_view, save_buttons, trade_button, verdict_view
 from pathcompanion.plan import plan_build
@@ -16,7 +18,6 @@ from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 from pathcompanion.trade import can_search, prepare
 
-SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"]
 ACTION_HELP = {
     "inspect": "After you copy an item in game with Ctrl+C, compares it with your gear, shows its tiers and prepares the trade search.",
     "equip": "After you copy an item in game with Ctrl+C, saves it as equipped.",
@@ -67,22 +68,22 @@ def paste_box(hint, on_text):
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app, open_db):
-        super().__init__(application=app, title="PathCompanion", default_width=880, default_height=720)
+        super().__init__(application=app, title="PathCompanion", default_width=1180, default_height=880)
         self._open_db = open_db
         self._shown = None
         self._pasted = None
         self._plan = None  # ventana del plan abierta
 
-        self._stack = Adw.ViewStack()
+        self._stack = Adw.ViewStack(enable_transitions=True, transition_duration=220)
         self._character_page = Adw.Bin()
-        self._stack.add_titled_with_icon(self._character_page, "character", "Character", "avatar-default-symbolic")
-        self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspect", "system-search-symbolic")
-        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan,
+        self._stack.add_titled_with_icon(self._character_page, "character", "Character", "pc-character")
+        self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspect", "pc-inspect")
+        self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan, self._customise,
                                        app.plans.goal, self._set_goal, self._build_renamed)
-        self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "view-list-symbolic")
+        self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "pc-tome")
         self._shortcuts_page = Adw.Bin()
-        self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic")
-        self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Settings", "preferences-system-symbolic")
+        self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Shortcuts", "pc-keys")
+        self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Settings", "pc-cog")
 
         for name, handler in (("link", self._choose_build), ("import", self._import_code),
                               ("remove", self._confirm_remove), ("about", self._about)):
@@ -90,7 +91,12 @@ class MainWindow(Adw.ApplicationWindow):
             action.connect("activate", lambda *_, handler=handler: handler())
             self.add_action(action)
 
-        header = Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=self._stack, policy=Adw.ViewSwitcherPolicy.WIDE))
+        switcher = Adw.ViewSwitcher(stack=self._stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        header = Adw.HeaderBar(title_widget=switcher)
+        # En una ventana estrecha, el nombre de cada pestaña va debajo de su icono.
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 900px"))
+        narrow.add_setter(switcher, "policy", Adw.ViewSwitcherPolicy.NARROW)
+        self.add_breakpoint(narrow)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._menu(), primary=True,
                                        tooltip_text="Main menu"))
         self._toasts = Adw.ToastOverlay(child=self._stack)
@@ -143,7 +149,9 @@ class MainWindow(Adw.ApplicationWindow):
             warning = sync.refresh(db, active) if active else ""
             return (equipment.list_characters(db), warning,
                     equipment.load_equipment(db, active) if active else {},
-                    equipment.exact_slots(db, active) if active else set())
+                    equipment.exact_slots(db, active) if active else set(),
+                    equipment.load_character(db, active)[1] if active else None,
+                    equipment.load_quest_points(db, active) if active else None)
 
         state = self._database(load)
         if state == self._shown:
@@ -157,48 +165,20 @@ class MainWindow(Adw.ApplicationWindow):
         buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
         buttons.append(Gtk.Button(label="Link saved build", action_name="win.link", css_classes=["pill", "suggested-action"]))
         buttons.append(Gtk.Button(label="Import a code", action_name="win.import", css_classes=["pill"]))
-        return Adw.StatusPage(icon_name="avatar-default-symbolic", title="Add your character", child=buttons,
+        return Adw.StatusPage(icon_name="pc-character", title="Add your character", child=buttons,
                               description="Import your character in Path of Building, save the build and link it here.")
 
-    def _character_view(self, characters, warning, equipped, exact):
-        page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup()
-        page.add(group)
+    def _character_view(self, characters, warning, _equipped, exact, me, quests):
         active = next((c for c in characters if c[4]), None)
-
-        selector = Adw.ComboRow(title="Active character", model=Gtk.StringList.new([c[1] for c in characters]))
-        selector.set_selected(characters.index(active) if active else Gtk.INVALID_LIST_POSITION)
-        selector.connect("notify::selected", lambda row, _: self._activate(characters[row.get_selected()][0]))
-        group.add(selector)
-        if not active:
-            return page
-        _, _, class_name, level, _, path = active
-        group.add(text_row(class_name or "Unknown class", f"Level {level}"))
-        if path:
-            source = text_row("Synced with Path of Building", warning or path.replace(str(Path.home()), "~", 1))
-            if warning:
-                source.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
-        else:
-            source = text_row("Imported once", "Link the saved build to keep your gear up to date.", activatable=True)
-            source.set_action_name("win.link")
-            source.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        group.add(source)
-
-        gear = Adw.PreferencesGroup(title="Gear", description="Choose a piece to see its details.")
-        page.add(gear)
-        order = {slot: index for index, slot in enumerate(SLOT_ORDER)}
-        for slot in sorted(equipped, key=lambda s: (order.get(s, len(order)), s)):
-            item = equipped[slot]
-            row = text_row(item.name, " · ".join(filter(None, (slot, item.base))), activatable=True)
-            if slot in exact:
-                row.add_suffix(Gtk.Label(label="Copied from the game", css_classes=["dimmed", "caption"]))
-            elif slot.startswith("Weapon 1"):
-                row.add_suffix(Gtk.Label(label="DPS missing", css_classes=["warning", "caption"]))
-            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-            row.connect("activated", lambda _, item=item, slot=slot: self._show_item(item, slot))
-            gear.add(row)
-        if not equipped:
-            gear.set_description("The build has no equipped items.")
+        if active:
+            return CharacterView(characters, active, warning, me, exact, quests, self._activate, self._show_item)
+        group = Adw.PreferencesGroup(title="Choose your character")
+        for character in characters:
+            row = text_row(character[1], f"Level {character[3]} {character[2]}", activatable=True)
+            row.connect("activated", lambda _, character=character: self._activate(character[0]))
+            group.add(row)
+        page = Adw.PreferencesPage()
+        page.add(group)
         return page
 
     def _activate(self, character):
@@ -383,6 +363,16 @@ class MainWindow(Adw.ApplicationWindow):
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
+    # Editor de la build objetivo
+
+    def _customise(self, build):
+        def worn(db):
+            active = equipment.active_character(db)
+            return equipment.load_equipment(db, active) if active else {}
+
+        page = self._builds_page
+        GoalEditor(build, page.save, page.add_copy, lambda: self._show_plan(build.path), self._database(worn)).present(self)
+
     # Plan
 
     def _show_plan(self, path):
@@ -527,11 +517,13 @@ class MainWindow(Adw.ApplicationWindow):
 
         theme = switch("system_theme", "Use system theme",
                        "The panel and window follow your desktop colours. Otherwise they use their own, inspired by Path of Exile.")
-        theme.connect("notify::active", lambda *_: self.get_application().reload_theme())
+        animations = switch("animations", "Animations", "Transitions between pages and effects on buttons and panels.")
+        for row in (theme, animations):
+            row.connect("notify::active", lambda *_: self.get_application().reload_theme())
         self._phase_row = number("phase_points", "Passives per plan phase", "Fewer passives means more, shorter phases.")
         page = Adw.PreferencesPage()
         for title, description, rows in (
-            ("Appearance", "", (theme,)),
+            ("Appearance", "", (theme, animations)),
             ("Panel position", "Changes apply the next time you inspect an item.", (
                 choice("horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("vertical", "Vertical", ["Top", "Centre", "Bottom"]),

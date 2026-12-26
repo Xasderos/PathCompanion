@@ -84,7 +84,7 @@ class _Wanted:
         return f"Until level {self.end}" if self.end < MAX_LEVEL else ""
 
 
-def _wanted(entries, level=0):
+def wanted_entries(entries, level=0):
     """Elementos con sus niveles, sin los que ya no hacen falta a este nivel. Un nivel suelto significa «desde ese nivel»."""
     found = []
     for entry in entries:
@@ -199,7 +199,7 @@ class _Planner:
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus = dict(self.outfit.choices), self.outfit.bonus
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
-                    [w.entry["id"] for w in _wanted(self.data.get("skills", []), now)], self.targets, outfit)
+                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, outfit)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
@@ -207,7 +207,7 @@ class _Planner:
     # Pasivas
 
     def _target_passives(self):
-        wanted = _wanted(self.data.get("passives", []))
+        wanted = wanted_entries(self.data.get("passives", []))
         end = max((w.end for w in wanted), default=0)
         found, unknown = {}, []
         self.starts = {}
@@ -656,15 +656,15 @@ class _Planner:
         """([(nivel, paso)], [pasos con las gemas de linaje], [paso con lo que la build no usa])"""
         mine = [(gem_name(s.gem), [gem_name(g) for g in s.supports]) for s in self.me.skills]
         steps, rare, used, have = [], [], set(), 0
-        wanted = _wanted(self.data.get("skills", []), self.me.level)
+        wanted = wanted_entries(self.data.get("skills", []), self.me.level)
         for item in wanted:
             gem_id = item.entry["id"]
             name, gem = gem_name(gem_id), find_gem(gem_id)
             supports = [(gem_name(s.entry["id"]), " · ".join(filter(None, (s.until, plain_text(s.entry)))), s.start)
-                        for s in _wanted(item.entry.get("support_skills", []), self.me.level)]
+                        for s in wanted_entries(item.entry.get("support_skills", []), self.me.level)]
             names = [s[0] for s in supports]
             hard = {}  # gema de linaje -> las que la sustituyen mientras tanto
-            for position, support in enumerate(_wanted(item.entry.get("support_skills", []), self.me.level)):
+            for position, support in enumerate(wanted_entries(item.entry.get("support_skills", []), self.me.level)):
                 found, title = find_gem(support.entry["id"]), names[position]
                 easier = self._meanwhile(support.entry["id"], names)
                 if found and found.kind == "l":
@@ -715,7 +715,7 @@ class _Planner:
     def _gear_steps(self):
         """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
         steps, owned = [], self._owned()
-        wanted = _wanted(self.data.get("inventory_slots", []), self.me.level)
+        wanted = wanted_entries(self.data.get("inventory_slots", []), self.me.level)
         # Si un hueco cambia de pieza con el nivel, su objetivo es la que toca ahora.
         for item in sorted(wanted, key=lambda w: (w.start > self.me.level, w.start)):
             entry = item.entry
@@ -728,7 +728,7 @@ class _Planner:
             # Path of Building pone el nombre de la pieza en las primeras líneas.
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
             known = find_gear(unique) if unique else None
-            wants = [_unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
+            wants = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
             stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
             owned_already = bool(unique.casefold() in names if unique else titled)
             self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", wants, owned_already))
@@ -770,7 +770,7 @@ class _Planner:
     def _owned(self):
         """Huecos que ya tienen la pieza de la build."""
         found = set()
-        for item in _wanted(self.data.get("inventory_slots", []), self.me.level):
+        for item in wanted_entries(self.data.get("inventory_slots", []), self.me.level):
             slot = SLOTS.get((item.entry["inventory_id"], item.entry.get("slot_x") or 0))
             if current := self.me.equipment.get(slot):
                 unique = str(item.entry.get("unique_name") or "").strip()
@@ -795,7 +795,7 @@ def _listed(lacking):
     return " and ".join(f"+{amount:.0f} {attribute}" for attribute, amount in lacking.items() if attribute != "grip")
 
 
-def _unnumbered(row):
+def unnumbered(row):
     """Una línea de una lista numerada, sin su número."""
     head, dot, rest = row.partition(". ")
     return rest if dot and head.isdigit() else row
@@ -872,7 +872,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
     def supports(entries):
         """Las gemas de linaje, desde el nivel al que se dejan; antes, una más fácil de su familia."""
         found, names = [], {gem_name(e["id"]) for e in entries}
-        for support in _wanted(entries, now):
+        for support in wanted_entries(entries, now):
             gem = find_gem(support.entry["id"])
             found.append(dict(support.entry))
             if not gem or gem.kind != "l":
@@ -891,6 +891,6 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
     if plan.ascendancy:
         result["ascendancy"] = plan.ascendancy
     for key in ("skills", "inventory_slots"):
-        result[key] = [noted(item) for item in _wanted(data.get(key, []), now)]
+        result[key] = [noted(item) for item in wanted_entries(data.get(key, []), now)]
     result["inventory_slots"] += stand_ins
     return result

@@ -121,13 +121,17 @@ def find_gem(gem_id):
     return _loaded["gems"].get(gem_id.rsplit("/", 1)[-1])
 
 
+def all_gems():
+    find_gem("")
+    return _loaded["gems"].values()
+
+
 def simpler_supports(gem):
     """Gemas de asistencia de la misma familia que se graban con gemas sin tallar de un tier menor, de más fácil a más difícil."""
     if not gem.family or gem.kind not in ("s", "l"):
         return []
-    find_gem("")
     top = gem.tier if gem.kind == "s" else 9
-    found = {g.name: g for g in _loaded["gems"].values() if g.id and g.family == gem.family and g.kind == "s" and 0 < g.tier < top}
+    found = {g.name: g for g in all_gems() if g.id and g.family == gem.family and g.kind == "s" and 0 < g.tier < top}
     return sorted(found.values(), key=lambda g: (g.tier, g.name))
 
 

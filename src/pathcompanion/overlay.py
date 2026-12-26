@@ -61,7 +61,8 @@ class Companion(Adw.Application):
     def reload_theme(self):
         db = self._open_db()
         try:
-            self._theme.apply(bool(load_settings(db)["system_theme"]))
+            settings = load_settings(db)
+            self._theme.apply(bool(settings["system_theme"]), bool(settings["animations"]))
         finally:
             db.close()
 

@@ -1,0 +1,180 @@
+import copy
+import unittest
+
+from pathcompanion.affixes import load_data, template
+from pathcompanion.goalmodel import (
+    Affix, GoalGear, GoalTree, _ladders, add_skill, add_support, read_affix, read_piece, remove_entry, replace_gem, slot_bases, slot_uniques)
+from pathcompanion.passives import load_tree
+from pathcompanion.plan import SLOTS, make_plan
+from pathcompanion.pob import Build, parse_pob_item
+from test_plan import GEMS, build, grow, steps
+
+TREE = load_tree()
+RING = {"inventory_id": "Ring1", "additional_text": "Rare Ring\nSapphire Ring\n+30% to Fire Resistance\n+80 to maximum Life\nSomething odd"}
+
+
+class AffixTest(unittest.TestCase):
+    def test_every_tier_of_every_base_gives_its_own_text(self):
+        seen = set()
+        for item_class, bases in load_data()["bases"].items():
+            for base, index in bases.items():
+                if index in seen:
+                    continue
+                seen.add(index)
+                for side, tiers in _ladders(item_class, base):
+                    for number in (0, len(tiers) - 1):
+                        made = Affix("", side, tiers)
+                        made.move(number + 0.5)
+                        self.assertEqual(template(made.text), template(tiers[number].lines[0]))
+                        if template(made.text) == template(tiers[0].lines[0]):  # en las tablas, un tier dice «an» y otro, un número
+                            self.assertEqual(read_affix(item_class, base, made.text, [side]).side, side)
+                        self.assertEqual(made.index, number)
+
+    def test_reads_and_moves(self):
+        affix = read_affix("Rings", "Sapphire Ring", "+92 to maximum Life")
+        self.assertEqual(affix.side, "prefix")
+        low, tier = affix.position, affix.tier
+        affix.move(affix.position)
+        self.assertEqual((affix.text, affix.tier), ("+92 to maximum Life", tier))
+        affix.move(99)
+        self.assertEqual(affix.tier, 1)
+        affix.move(-1)
+        self.assertEqual(affix.tier, len(affix.tiers))
+        self.assertLess(affix.position, low)
+        self.assertIsNone(read_affix("Rings", "Sapphire Ring", "Something odd"))
+
+
+class GearTest(unittest.TestCase):
+    def test_edits_only_the_final_piece(self):
+        early = RING | {"level_interval": [1, 40], "future": 1}
+        data = {"name": "x", "inventory_slots": [early, dict(RING, level_interval=[41, 100], future=2)]}
+        gear = GoalGear(data)
+        before = copy.deepcopy(early)
+        piece = gear.pieces["Ring 1"]
+        self.assertEqual((piece.base, len(piece.side("prefix")), len(piece.side("suffix")), piece.others, gear.earlier["Ring 1"]),
+                         ("Sapphire Ring", 1, 1, ["Something odd"], 1))
+        tiers = piece.choices("suffix")[0]
+        piece.add("suffix", tiers)
+        self.assertNotIn(tiers, piece.choices("suffix"))
+        piece.store()
+        self.assertEqual(data["inventory_slots"][0], before)
+        self.assertEqual((data["inventory_slots"][1]["future"], data["inventory_slots"][1]["level_interval"]), (2, [41, 100]))
+        again = read_piece("Ring 1", data["inventory_slots"][1])
+        self.assertEqual([a.text for a in again.affixes], [a.text for a in piece.affixes])
+
+    def test_a_side_never_has_more_than_three(self):
+        piece = read_piece("Ring 1", dict(RING))
+        while choices := piece.choices("suffix"):
+            piece.add("suffix", choices[0])
+        self.assertEqual(len(piece.side("suffix")), 3)
+
+    def test_base_change_keeps_what_fits_and_shows_the_rest(self):
+        piece = read_piece("Body Armour", {"inventory_id": "BodyArmour1", "additional_text": "Rusted Cuirass\n+100 to maximum Life\n50% increased Armour"})
+        silk = next(b for c, b in slot_bases("Body Armour") if not any("increased Armour" in t[0].lines[0] for _, t in _ladders(c, b)))
+        piece.set_base("Body Armours", silk)
+        self.assertEqual(([a.text for a in piece.affixes], piece.others), (["+100 to maximum Life"], ["50% increased Armour"]))
+
+    def test_uniques(self):
+        self.assertIn(("Headhunter", "Belts", "Heavy Belt"), slot_uniques("Belt"))
+        piece = read_piece("Belt", {"inventory_id": "Belt1", "additional_text": "Rare Belt\nHeavy Belt\n+80 to maximum Life"})
+        piece.set_unique("Headhunter", "Belts", "Heavy Belt")
+        piece.store()
+        self.assertEqual(piece.entry, {"inventory_id": "Belt1", "unique_name": "Headhunter"})
+        self.assertTrue(piece.lines)
+        piece.set_base("Belts", "Heavy Belt")
+        piece.store()
+        self.assertEqual(piece.entry, {"inventory_id": "Belt1", "additional_text": "Rare Belt\nHeavy Belt"})
+
+    def test_new_pieces_in_every_slot_reach_the_plan(self):
+        data = build({}, inventory_slots=[])
+        gear = GoalGear(data)
+        for slot in dict.fromkeys(SLOTS.values()):
+            if "Set 3" not in slot:
+                gear.create(slot)
+        self.assertEqual(set(GoalGear(data).pieces), set(gear.pieces))
+        self.assertTrue(gear.clash)
+        plan = make_plan(Build("Ranger", "", 80, {}, {}, []), data)
+        self.assertEqual(sum(s.key.startswith("gear:") for s in steps(plan)), len(gear.pieces))
+        gear.remove("Belt")
+        self.assertNotIn("Belt", GoalGear(data).pieces)
+
+    def test_copies_what_the_character_wears(self):
+        item = parse_pob_item("Rarity: RARE\nDoom Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n+30% to Fire Resistance")
+        data = {"name": "x"}
+        piece = GoalGear(data).create("Ring 2", item)
+        self.assertEqual((piece.title, piece.base), ("Doom Loop", "Sapphire Ring"))
+        self.assertIn("+30% to Fire Resistance", data["inventory_slots"][0]["additional_text"])
+
+
+class TreeTest(unittest.TestCase):
+    def goal(self, count=30, **data):
+        return GoalTree(build(grow(TREE.starts["Ranger"], count), **data))
+
+    def test_adds_the_shortest_path_and_removes_what_hangs(self):
+        goal = self.goal()
+        before = dict(goal.taken)
+        far = next(n for n in grow(TREE.starts["Ranger"], 200) if n not in before and not set(TREE.nodes[n].near) & before.keys())
+        added, removed = goal.toggle(far)
+        self.assertGreater(len(added), 1)
+        self.assertFalse(removed or goal.loose())
+        first = next(n for n in added if set(TREE.nodes[n].near) & before.keys())
+        _, removed = goal.toggle(first)
+        self.assertLessEqual(removed, added)
+        self.assertFalse(goal.loose())
+
+    def test_keeps_notes_and_levelling_entries(self):
+        data = build(grow(TREE.starts["Ranger"], 5))
+        for entry in data["passives"]:
+            entry |= {"level_interval": [1, 90], "additional_text": "note"}
+        spare = next(n for n in grow(TREE.starts["Ranger"], 20) if n not in GoalTree(data).taken)
+        early = {"id": TREE.nodes[spare].id, "level_interval": [1, 30]}
+        data["passives"].append(early)
+        goal = GoalTree(data)
+        self.assertNotIn(spare, goal.taken)
+        goal.toggle(spare)
+        self.assertIn(early, data["passives"])
+        self.assertEqual(GoalTree(data).taken, goal.taken)  # las nuevas no convierten al resto en provisionales
+        self.assertEqual(sum(e.get("additional_text") == "note" for e in data["passives"]), 5)
+        goal.toggle(spare)
+        self.assertIn(early, data["passives"])
+        self.assertEqual(len(goal.taken), 5)
+
+    def test_weapon_sets(self):
+        goal = self.goal()
+        node = next(n for n in grow(TREE.starts["Ranger"], 60) if n not in goal.taken)
+        added, _ = goal.toggle(node, 2)
+        self.assertEqual({goal.taken[n] for n in added}, {2})
+        beyond = next((n for n in TREE.nodes[node].near if n not in goal.taken and goal._allowed(n)), None)
+        if beyond:  # el conjunto 1 no puede pasar por las pasivas del 2
+            self.assertFalse(goal.preview(beyond, 1)[0] & added)
+        self.assertEqual(goal.points()[2][2][0], len(added))
+
+    def test_ascendancy(self):
+        goal = self.goal()
+        start = TREE.starts["Ranger1"]
+        node = next(n for n in TREE.nodes[start].near)
+        goal.toggle(node, 1)
+        self.assertEqual((goal.taken[node], goal.points()[3]), (0, 1))
+        self.assertFalse(goal.visible(TREE.starts["Witch1"]))
+        goal.set_ascendancy("Witch1")
+        self.assertNotIn(node, goal.taken)
+        self.assertTrue(goal.loose())
+        goal.drop(goal.loose())
+        self.assertFalse(goal.loose())
+        self.assertEqual(goal._data["ascendancy"], "Witch1")
+
+
+class SkillTest(unittest.TestCase):
+    def test_gems(self):
+        data = {"name": "x"}
+        skill = add_skill(data, GEMS + "SkillGemAbyssalPact")
+        for _ in range(7):
+            add_support(skill, GEMS + "SupportGemFastForward")
+        self.assertEqual(len(skill["support_skills"]), 5)
+        replace_gem(skill | {"level_interval": 3}, "y")
+        remove_entry(data, "skills", skill)
+        self.assertEqual(data["skills"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,10 @@
 """Pestaña «Builds»: lista de archivos .build y su editor."""
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
+from pathcompanion.art import portrait
 from pathcompanion.builds import FIELDS, GENERAL, BuildError, Library, entry_summary, entry_title, field_text, set_field, snapshot
+from pathcompanion.passives import load_tree
+from pathcompanion.treeview import ascendancy_name
 
 LABELS = {
     "name": "Name", "author": "Author", "ascendancy": "Ascendancy (identifier)", "link": "Link", "description": "Description",
@@ -30,6 +33,25 @@ def _icon_button(icon, tooltip, action):
     return button
 
 
+def _ascendancy(identifier):
+    tree = load_tree()
+    return ascendancy_name(tree, identifier) if identifier in tree.ascendancies else identifier
+
+
+def _more_button(actions):
+    """Menú con las acciones menos usadas, para que el nombre de la build tenga sitio."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    popover = Gtk.Popover(child=box)
+    for icon, label, action in actions:
+        content = Gtk.Box(spacing=10)
+        content.append(Gtk.Image(icon_name=icon))
+        content.append(Gtk.Label(label=label, xalign=0))
+        button = Gtk.Button(child=content, css_classes=["flat"])
+        button.connect("clicked", lambda _, action=action: (popover.popdown(), action()))
+        box.append(button)
+    return Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text="More actions", valign=Gtk.Align.CENTER, css_classes=["flat"], popover=popover)
+
+
 def folder_dialog(window, on_path):
     def chosen(chooser, result):
         try:
@@ -43,12 +65,13 @@ def folder_dialog(window, on_path):
 
 
 class BuildsPage(Adw.Bin):
-    def __init__(self, window, folder, choose_folder, plan, goal, set_goal, renamed):
+    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed):
         super().__init__()
         self._window = window
         self._folder = folder
         self._choose_folder = choose_folder
         self._plan = plan
+        self._customise = customise
         self._goal = goal
         self._set_goal = set_goal
         self._renamed = renamed
@@ -73,13 +96,13 @@ class BuildsPage(Adw.Bin):
     def _setup(self, problem):
         button = Gtk.Button(label="Choose folder", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
         button.connect("clicked", lambda _: self._choose_folder())
-        return Adw.StatusPage(icon_name="folder-symbolic", title="Choose your builds folder", child=button,
+        return Adw.StatusPage(icon_name="pc-tome", title="Choose your builds folder", child=button,
                               description=f"{problem} {FOLDER_HELP} You can also paste the path in “Settings”.".strip())
 
     def _list(self, builds):
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup(title="Build Planner builds", description=(
-            "Click one to edit it, or “Plan” to bring your character closer to it. The star marks your goal: "
+            "Click one to customise its gear, passives and gems, or “Plan” to bring your character closer to it. The star marks your goal: "
             "the one shown in the plan panel and used to judge items." if builds else
             "The folder is empty. Add a downloaded .build file or create a new build."))
         buttons = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
@@ -97,21 +120,31 @@ class BuildsPage(Adw.Bin):
         data = build.data
         if data:
             counts = [f"{len(data[kind])} {LISTS[kind][0].lower()}" for kind in ("passives", "skills") if data.get(kind)]
-            row = _row(data["name"], " · ".join(filter(None, (field_text(data, "author"), field_text(data, "ascendancy"), *counts))))
-            row.connect("activated", lambda _: self._edit(build.path))
+            row = _row(data["name"], " · ".join(filter(None, (field_text(data, "author"), _ascendancy(field_text(data, "ascendancy")), *counts))))
+            row.connect("activated", lambda _: self._open(build.path, self._customise))
+            if picture := portrait("", field_text(data, "ascendancy")):
+                row.add_prefix(Adw.Clamp(maximum_size=52, width_request=52, height_request=52, overflow=Gtk.Overflow.HIDDEN, valign=Gtk.Align.CENTER, css_classes=["portrait", "small"],
+                                         child=Gtk.Picture(paintable=Gdk.Texture.new_from_filename(picture), content_fit=Gtk.ContentFit.COVER)))
             is_goal = build.path.name == self._goal()
             row.add_prefix(_icon_button("starred-symbolic" if is_goal else "non-starred-symbolic", "Stop using it as your goal" if is_goal else "Set as your goal",
                                         lambda: self._change_goal("" if is_goal else build.path.name, data["name"])))
             plan = Gtk.Button(label="Plan", valign=Gtk.Align.CENTER, tooltip_text="See the steps to bring your character closer to this build")
             plan.connect("clicked", lambda _: self._plan(build.path))
+            plan.add_css_class("suggested-action")
+            customise = Gtk.Button(label="Customise", valign=Gtk.Align.CENTER, tooltip_text="Change bases, modifiers, passives and gems before planning")
+            customise.connect("clicked", lambda _: self._open(build.path, self._customise))
+            row.add_suffix(customise)
             row.add_suffix(plan)
-            row.add_suffix(_icon_button("edit-copy-symbolic", "Duplicate", lambda: self._duplicate(build.path)))
-            row.add_suffix(_icon_button("document-edit-symbolic", "Rename", lambda: self._rename(build)))
+            row.add_suffix(_more_button((
+                ("document-properties-symbolic", "Edit names, notes and levels", lambda: self._open(build.path, self._edit)),
+                ("document-edit-symbolic", "Rename", lambda: self._rename(build)),
+                ("edit-copy-symbolic", "Duplicate", lambda: self._duplicate(build.path)),
+                ("user-trash-symbolic", "Delete", lambda: self._delete(build)))))
         else:
             row = _row(build.path.name, build.problem)
             row.set_activatable(False)
             row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
-        row.add_suffix(_icon_button("user-trash-symbolic", "Delete", lambda: self._delete(build)))
+            row.add_suffix(_icon_button("user-trash-symbolic", "Delete", lambda: self._delete(build)))
         return row
 
     def _run(self, work, done):
@@ -205,17 +238,24 @@ class BuildsPage(Adw.Bin):
             lambda library: library.delete(build.path), f"{name} moved to the bin"))
         dialog.present(self._window)
 
-    def _edit(self, path):
+    def _open(self, path, editor):
         try:
             build = self._library.load(path)
         except BuildError as error:
             self.reload()
             self._window.toast(str(error))
             return
-        BuildEditor(build, self._save).present(self._window)
+        editor(build)
 
-    def _save(self, build):
+    def _edit(self, build):
+        BuildEditor(build, self.save).present(self._window)
+
+    def save(self, build):
+        """Guarda los cambios de una build. Devuelve el motivo si no se puede."""
         return self._run(lambda library: self._renamed(build.path.name, library.save(build).name), "Build saved")
+
+    def add_copy(self, data):
+        return self._run(lambda library: library.add_data(data), f"{data['name']} created")
 
 
 class BuildEditor(Adw.Dialog):

@@ -60,6 +60,13 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.
 
+## Imágenes del juego
+
+Los términos de uso no permiten copiar los materiales de GGG sin permiso, y no se ha encontrado ninguna norma que autorice los iconos del juego en herramientas de terceros. Revisado el 2026-12-26:
+
+- **Objetos, gemas, orbes, marcos y texturas: dibujos propios**, hechos por `scripts/build_look.py`. No se copian de la web, de wikis ni de los archivos del juego.
+- **Árbol de pasivas** (iconos, marcos y retratos de clase): solo de la exportación oficial que enlazan los Developer Docs, [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export). No indica licencia; está en `assets/art/` para poder retirarla entera si GGG lo pide.
+
 ## Archivos .build del planificador
 
 Aprobado por el usuario el 2026-12-25. La app añade, duplica, renombra, modifica y elimina archivos `.build` en la carpeta `BuildPlanner` del usuario. Es la única excepción a no tocar archivos relacionados con el juego.
