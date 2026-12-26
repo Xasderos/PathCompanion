@@ -544,6 +544,10 @@ class MainWindow(Adw.ApplicationWindow):
                 choice("horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("vertical", "Vertical", ["Top", "Centre", "Bottom"]),
                 number("margin", "Distance from the edge", "In pixels. Does not apply when centred.", 4))),
+            ("Mouse", "For the item and plan panels.", (
+                number("free_mouse", "Seconds to reach the panel",
+                       "The game can keep the mouse from entering a panel. When one opens, the mouse is freed until you enter it, click or this time passes. "
+                       "Meanwhile the game does not receive the mouse. 0 turns it off."),)),
             ("Closing the panel", "", (
                 switch("auto_hide", "Hide automatically",
                        "When off, the panel stays until you close it. Messages always hide."),
