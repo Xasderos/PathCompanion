@@ -291,10 +291,34 @@ class GoalEditor(Adw.Dialog):
         """Vuelve a construir las tres páginas a partir de los datos."""
         data = self._build.data
         self._gear, self._tree = GoalGear(data), GoalTree(data)
+        self._third = self._has_third()
         self._gear_page.set_child(self._make_gear())
         self._tree_page.set_child(self._make_tree())
         self._show_gems()
+        self._leave_third()
         self._refresh_state()
+
+    def _has_third(self):
+        return self._tree.third or any("Set 3" in slot for slot in self._gear.pieces)
+
+    def _update_third(self):
+        """Ofrece el tercer conjunto de armas, o deja de hacerlo, si el último cambio lo da o lo quita."""
+        if (third := self._has_third()) != self._third:
+            self._third = third
+            self._set_buttons[3].set_visible(third)
+            self._leave_third()
+            self._draw_inventory()
+
+    def _leave_third(self):
+        """Sin tercer conjunto, no puede seguir elegido."""
+        if self._third:
+            return
+        if self._set_buttons[3].get_active():
+            self._set_buttons[0].set_active(True)
+        if "Set 3" in self._slot:
+            self._slot = "Weapon 1"
+            self._draw_inventory()
+            self._show_piece(False)
 
     def _changed(self, topic=None):
         now = snapshot(self._build.data)
@@ -303,6 +327,7 @@ class GoalEditor(Adw.Dialog):
                 self._history.append(self._last)
             self._last = now
         self._topic = topic
+        self._update_third()
         self._refresh_state()
 
     def _refresh_state(self):
@@ -384,7 +409,7 @@ class GoalEditor(Adw.Dialog):
             rarity = "unique" if piece.unique else "rare"
             tiles[slot] = Tile(piece.name, rarity, class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb",
                                f"+{self._gear.earlier[slot]}" if self._gear.earlier.get(slot) else "", bool(self._stray(piece)), art_name(piece.unique, piece.base))
-        self._inventory.show_tiles(tiles, self._slot)
+        self._inventory.show_tiles(tiles, self._slot, self._third)
 
     @staticmethod
     def _stray(piece):
@@ -664,13 +689,15 @@ class GoalEditor(Adw.Dialog):
         box = Gtk.Box(spacing=8, halign=Gtk.Align.START, valign=Gtk.Align.END, css_classes=["map-panel"])
         box.append(Gtk.Label(label="New passives", css_classes=["dim"]))
         group = Gtk.Box(css_classes=["linked"])
-        first = None
-        for number, text in enumerate(("Shared", "Set I", "Set II")):
+        first, self._set_buttons = None, []
+        for number, text in enumerate(("Shared", "Set I", "Set II", "Set III")):
             button = Gtk.ToggleButton(label=text, active=number == 0, group=first, css_classes=[f"set-{number}"])
             first = first or button
             button.connect("toggled", lambda b, number=number: b.get_active() and setattr(self._canvas, "weapon_set", number))
             group.append(button)
+            self._set_buttons.append(button)
         box.append(group)
+        self._set_buttons[3].set_visible(self._third)
         return box
 
     def _ascend(self, dropdown, _):
