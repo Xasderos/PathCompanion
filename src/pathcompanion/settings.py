@@ -32,6 +32,7 @@ DEFAULTS = {
     "plan_horizontal": 0, # posición del panel del plan, como la del otro
     "plan_vertical": 0,
     "plan_follow": 1,    # el .build del plan enseña la fase por la que se va y se pone al día con ella
+    "plan_only_next": 1, # y de su árbol, solo lo siguiente que asignar o devolver, no lo que ya se tiene
     "plan_advance": 1,   # al completar una fase, el panel del plan pasa a la siguiente que se pueda hacer
     "plan_ahead": 5,     # de cuántos niveles por venir enseña el plan en qué gastar los puntos, vaya por la fase que vaya; 0 para ninguno
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build

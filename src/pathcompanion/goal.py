@@ -90,7 +90,7 @@ class Found:
     def file_data(self):
         """El contenido del .build del plan: por la fase en la que va o, según los ajustes, entero."""
         focus = progress.focus(self.plan, self.checks, self.postponed) if self.settings["plan_follow"] else None
-        return plan_build(self.plan, self.data, self.settings["lineage_level"], focus)
+        return plan_build(self.plan, self.data, self.settings["lineage_level"], focus, bool(self.settings["plan_only_next"]))
 
     def place(self, item, raw):
         """(dónde encaja en el plan junto a los guardados, si ya lo está)"""

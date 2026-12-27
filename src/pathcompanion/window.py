@@ -661,6 +661,8 @@ class MainWindow(Adw.ApplicationWindow):
                 number("unique_options", "Easier uniques to suggest", "Similar ones of lower rarity, until you get the one in the build. 0 hides them."),
                 switch("plan_follow", "Saved plan follows your phase",
                        "The .build of the plan shows the phase you are in and is updated as you tick steps or equip items. Otherwise it shows every phase at once and each save is a new file."),
+                switch("plan_only_next", "Light up only what to do next",
+                       "In that .build, the tree shows the next passives to take and to refund, instead of also lighting the ones you already have."),
                 switch("early_tree", "Change the tree first when it pays off",
                        "When your passives can give the attributes your gear and gems need, now or later, those changes come before looking for them on gear."),
                 switch("plan_runes", "Include runes", "Cheap ones for the gear you wear now, and the ones in the build at the end."),

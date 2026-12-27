@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathcompanion import equipment
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
-from pathcompanion.pob import PobError, parse_build, parse_pob_item
+from pathcompanion.pob import Build, PobError, Skill, parse_build, parse_pob_item
 from pathcompanion.upgrades import character_resistances
 from pathcompanion.verdict import outfit_now
 from test_item import BOW, RING
@@ -89,6 +89,12 @@ class PobTest(unittest.TestCase):
 
 
 class EquipmentTest(unittest.TestCase):
+    def test_gems_repeated_by_path_of_building_count_once(self):
+        # Al importar varias veces sin borrar las gemas anteriores, Path of Building las deja todas.
+        first, last = Skill("A", ["x"], 10), Skill("A", ["x", "y"], 12)
+        character = equipment.import_build(self.db, "Repeated", Build("Ranger", "", 70, {}, {}, [first, Skill("B", [], 5), last]))
+        self.assertEqual(equipment.load_character(self.db, character)[1].skills, [Skill("B", [], 5), last])
+
     def setUp(self):
         self.db = open_database(":memory:")
         self.addCleanup(self.db.close)

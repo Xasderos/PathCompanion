@@ -154,8 +154,9 @@ class OverviewTest(unittest.TestCase):
         view = read(made, set(), out)
         self.assertEqual({view.steps[s.key].status for p in tree for s in p.steps}, {POSTPONED})
         # A medias, lo demás de esa devolución se puede seguir haciendo.
-        view = read(made, set(), {min(out)})
-        self.assertEqual({view.steps[s.key].status for s in reach}, {WAITING})
+        several = next(s for p in tree for s in p.steps if s.key.startswith("out:") and len(s.parts) > 1)
+        view = read(made, set(), {several.parts[0]})
+        self.assertNotIn(POSTPONED, {view.steps[s.key].status for p in tree for s in p.steps})
 
     def test_postponing_reaches_everything_that_follows(self):
         trial, first, second = Step("trial:1", "Trial"), Step("ascend:1", "First"), Step("ascend:2", "Second", level=60)

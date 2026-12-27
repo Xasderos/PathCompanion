@@ -129,7 +129,11 @@ def load_character(db, character):
             skills[number].supports.append(gem)
         else:
             skills[number] = Skill(gem, level=gem_level)
-    return name, Build(class_name, ascendancy, level, load_equipment(db, character), passives, list(skills.values()), attributes, choices=choices)
+    # Path of Building añade las gemas otra vez en cada importación si no se le pide borrar las anteriores: vale la última copia.
+    # Contarlas todas multiplicaba los atributos que exigen las gemas de asistencia.
+    latest = {skill.gem: number for number, skill in skills.items()}
+    skills = [skill for number, skill in skills.items() if latest[skill.gem] == number]
+    return name, Build(class_name, ascendancy, level, load_equipment(db, character), passives, skills, attributes, choices=choices)
 
 
 def load_checks(db, character, build):

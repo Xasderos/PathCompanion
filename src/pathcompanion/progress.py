@@ -7,7 +7,7 @@ from pathcompanion.plan import Focus, gem_name
 
 # SPARE: ya no hace falta, por lo que se ha marcado. POSTPONED: el usuario ha dejado para más adelante todo lo que le queda.
 DONE, READY, WAITING, LATER, SPARE, POSTPONED = "done", "ready", "waiting", "later", "spare", "postponed"
-MAX_NEXT = 3
+MIN_NEXT = 3  # pasos que proponer, si los hay; más, si se puede avanzar en más direcciones
 # Qué parte del personaje confirma cada clase de paso. En las que llevan un hueco, el hueco.
 _AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems", "swap": "attributes", "option": "options",
           "anoint": "Amulet", "anoint-now": "Amulet"}
@@ -258,8 +258,10 @@ def _why(step, piece):
 
 def _side(step):
     """En qué dirección hace avanzar: el árbol, las gemas, el equipo o, lo demás, la suya."""
+    if step.key.startswith(("ascend", "trial:")):
+        return "ascendancy"
     place = area(keys(step)[0])
-    return "tree" if place in ("tree", "attributes") else place if place in ("gems", "options") else "gear" if place else step.key.partition(":")[0]
+    return place if place in ("tree", "attributes", "gems", "options") else "gear" if place else step.key.partition(":")[0]
 
 
 def _several(ready, states):
@@ -268,8 +270,8 @@ def _several(ready, states):
     sides = {}
     for found in main:
         sides.setdefault(_side(found[1]), found)
-    chosen = [*sides.values()][:MAX_NEXT]
-    chosen += [found for found in ready if found not in chosen][:MAX_NEXT - len(chosen)]
+    chosen = [*sides.values()]
+    chosen += [found for found in ready if found not in chosen][:max(0, MIN_NEXT - len(chosen))]
     return [found for found in ready if found in chosen]
 
 
@@ -383,6 +385,27 @@ def read(plan, checks, postponed=frozenset(), ahead=0):
     return view
 
 
+def next_tree(plan, view):
+    """Los pasos del siguiente cambio del árbol: qué devolver y hacia qué ir con esos puntos, vaya por la fase que vaya.
+
+    Si todo eso es del tercer conjunto de armas, que el planificador del juego no dibuja, también el cambio que le sigue.
+    """
+    found = []
+    for phase in plan.phases if view.steps else ():
+        for step in phase.steps if phase.moves else ():
+            status = view.steps[step.key].status
+            if status in (DONE, SPARE, POSTPONED):
+                continue
+            if not step.key.startswith(("in:", "out:")):  # antes hacen falta atributos
+                return found
+            if not step.safe and phase is not plan.phases[view.current]:  # antes hay que cambiar alguna pieza
+                return found
+            found.append(step)
+            if step.key.startswith("in:") and any(not key.partition("#")[0].endswith(":3") for key in keys(step)):
+                return found
+    return found
+
+
 def focus(plan, checks, postponed=frozenset()):
     """Por dónde va el plan, para que su .build enseñe esa fase (plan.plan_build)."""
     view = read(plan, checks, postponed)
@@ -395,8 +418,11 @@ def focus(plan, checks, postponed=frozenset()):
             found.spare.add(step.key)
         elif status == POSTPONED:
             found.postponed |= {step.key, *keys(step)} - found.done
-        elif status == READY and step.key.startswith("in:"):
+        elif status == READY and step.key.startswith(("in:", "ascend-in:")):
             found.open |= set(keys(step))
+    following = next_tree(plan, view)
+    found.tree = [step.key for step in following]
+    found.open |= {key for step in following if step.safe for key in keys(step)}
     return found
 
 

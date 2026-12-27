@@ -202,7 +202,7 @@ La prioridad máxima es que **puedas llevar siempre tu equipo**. En cada fase el
 - No propone runas, piezas intermedias ni cambios de resistencias que te impidan llevar el resto o una pieza que viene después.
 - Si un cambio te quita atributos que pedirá una pieza posterior, su paso avisa: «Later you will need +N Strength».
 - Si aun así falta algo, el paso empieza por «First get +N Strength»: consíguelo antes de hacer el cambio.
-- Cuenta también las gemas de la build, las que tienes y las que faltan: lo que exige cada habilidad al subir de nivel contigo y los 5 puntos que suma cada gema de asistencia, desde que toca engarzarla. Con eso elige las pasivas de atributo libres («Choose Intelligence: your gems need it»). Si aun así falta algo, un paso «Get +N Intelligence for your gems» dice qué gema lo exige, cuánto hará falta más adelante y si el propio plan lo cubre después. El árbol de la build no se cambia por las gemas, pero sí el orden y el atributo de las pasivas que ya tienes (ver «Cuándo conviene cambiar antes el árbol»). «Skill gem level to plan for», en «Settings», es el nivel de gema hasta el que cuenta (20).
+- Cuenta también las gemas de la build, las que tienes y las que faltan: lo que exige cada habilidad al subir de nivel contigo y los 5 puntos que suma cada gema de asistencia, desde que toca engarzarla. Con eso elige las pasivas de atributo libres («Choose Intelligence: your gems need it»). Si aun así falta algo, un paso «Get +N Intelligence to use X» dice qué gema de la build lo exige, cuánto hará falta más adelante y si el propio plan lo cubre después. El árbol de la build no se cambia por las gemas, pero sí el orden y el atributo de las pasivas que ya tienes (ver «Cuándo conviene cambiar antes el árbol»). «Skill gem level to plan for», en «Settings», es el nivel de gema hasta el que cuenta (20).
 - Si ya te faltan atributos para algo que llevas, la primera fase es «Wear all your gear»: qué pieza o gema es y cuánto falta. Si el juego no la marca en rojo, es un efecto que la app no cuenta: marca el paso como hecho.
 
 Las fases son:
@@ -217,6 +217,8 @@ Las fases son:
 8. **Objetivos a largo plazo**, de menos a más raro: los únicos de tier 0 y 1, las mejores runas y las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia. Aquí van también los últimos huecos de las gemas secundarias.
 
 Las fases son un orden de prioridad, no una cola: mientras consigues equipo o gemas sigues subiendo de nivel, y esos puntos tienen su sitio sin esperar a que acabes la fase (ver «As you level up», en «Seguir el plan»). Si aún tienes pasivas por reasignar, eso va antes: los puntos nuevos parten de ese árbol.
+
+Reasignar tampoco tiene que esperar. El plan lo reparte en cambios pequeños, cada uno con lo que se devuelve y la notable a la que lleva («Refund 2 shared passives · to take X», «Reach X»), y puedes ir haciéndolos mientras consigues equipo y gemas. Solo esperan los que te impedirían llevar algo que llevas puesto.
 
 ### Cuándo conviene cambiar antes el árbol
 
@@ -238,6 +240,13 @@ Al guardar el plan como `.build`, cada elemento dice en el planificador del jueg
 - **Descripción**: los pasos de tu nivel actual, uno a uno. Lo que hay que devolver ahora solo aparece ahí, porque el formato no permite marcarlo en el árbol.
 
 Lo que no lleva fase ya lo tienes.
+
+**Solo enciende lo que toca.** El planificador ilumina igual lo que ya tienes y lo que te falta, así que el archivo no lleva las pasivas que ya tienes. Lo que veas encendido es lo siguiente que hacer:
+
+- **No la tienes**: asígnala. Al pasar el ratón dice «Take it now», o el nivel, y hacia qué notable va.
+- **Ya la tienes**: devuélvela. Lo dice en rojo («Refund it now») y para qué.
+
+Se enseña un cambio cada vez, hasta la siguiente notable: márcalo en la app y el archivo pasa al siguiente. Sin nada que reasignar, al subir de nivel se enciende el punto de cada nivel. Las del tercer conjunto de armas no se pueden dibujar y salen en la descripción. Con «Light up only what to do next» desactivado en «Settings», se ve el árbol entero de tu fase.
 
 **Sigue tu fase.** A tu nivel, el archivo enseña el árbol, las gemas y el equipo de la fase por la que vas:
 
@@ -349,7 +358,7 @@ Se desactiva en «Settings» con «Explain how to craft gear».
 
 Arriba del todo está lo que importa ahora:
 
-- **«Do next»**: hasta tres pasos que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Siempre que se puede son de cosas distintas (árbol, gemas, equipo…), para avanzar en varias a la vez. Púlsalos para ir a su sitio en el plan.
+- **«Do next»**: lo que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Lleva el primer paso de cada cosa (árbol, ascendencia, gemas, equipo…), para avanzar en varias a la vez, y al menos tres si los hay. Púlsalos para ir a su sitio en el plan.
 - **«As you level up»**: en qué gastar cada uno de los próximos niveles, vayas por la fase que vayas: pasivas, gemas y piezas. Márcalos al llegar, sin tener que actualizar antes el personaje. Se enseñan cinco niveles; se cambia en «Settings», «Levels to plan ahead» (0 lo oculta).
 - **«Progress»**: cuántos pasos llevas de todo el plan y cuánto de la build tiene ya tu personaje. Las notas del plan están plegadas en «What this plan takes into account».
 
@@ -372,7 +381,7 @@ En cada paso puede poner:
 
 Al posponer algo se pospone también lo que lo necesita, que lo dice con «Postponed with: X» y vuelve solo al recuperarlo: las pasivas a las que se llega por ella, las runas de esa pieza, las pasivas que gastan los puntos de esa devolución, lo que sigue a esa prueba de ascendencia, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. También las piezas provisionales y las que solo dan resistencias, y los pasos de gemas que se quedarían sin los atributos que exigen al nivel al que el plan las cuenta; de varias opciones para un hueco, basta con que puedas llevar una. 
 
-También se pospone lo que solo hacía falta para ello: si dejas para más adelante una pieza o una gema, los pasos que consiguen atributos para ella («Get +X for your gems» y los cambios de atributo de tus pasivas) esperan con ella, salvo que los necesite otra cosa que sigue en el plan. Si hacen falta, pero menos, el paso dice cuánto basta por ahora. Las pasivas de la build no, porque la build las pide de todas formas.
+También se pospone lo que solo hacía falta para ello: si dejas para más adelante una pieza o una gema, los pasos que consiguen atributos para ella («Get +X to use…» y los cambios de atributo de tus pasivas) esperan con ella, salvo que los necesite otra cosa que sigue en el plan. Si hacen falta, pero menos, el paso dice cuánto basta por ahora. Las pasivas de la build no, porque la build las pide de todas formas.
 
 Las gemas nunca detienen el árbol, porque siempre puedes usarlas a un nivel menor. El plan sigue contando con que harás lo pospuesto.
 
@@ -438,6 +447,7 @@ Los puntos se cuentan por conjunto de armas, como en el juego: con cada uno vale
 
 Límites:
 
+- Si Path of Building repite una habilidad, porque al importar no borró las gemas anteriores, cuenta la última copia.
 - La clase no se puede cambiar: si la build es de otra, un aviso lo indica y el plan solo se acerca a su árbol, sin la ascendencia.
 - El coste en oro sale de los datos de Path of Building y es aproximado: cuenta todas las pasivas al mismo precio, también las de cada conjunto de armas.
 - Los pasos para cambiar de ascendencia, los actos de las recompensas de resistencia y que una runa se pueda sustituir proceden de guías de la comunidad, no de GGG.

@@ -352,8 +352,17 @@ class PlanTest(unittest.TestCase):
         for number, phase in enumerate(plan.phases, 1):
             tree, entries, text = shown(90, checks)
             if phase.level <= 90:
-                spend = {int(k.split(":")[1]): int(k.split(":")[2]) for k in focus(plan, checks).open}  # los puntos libres no esperan a su fase
-                self.assertEqual(tree, phase.passives | spend)
+                # El siguiente cambio del árbol no espera a su fase.
+                expected, spend = dict(phase.passives), set()
+                opened = focus(plan, checks).open - {k for s in phase.steps for k in keys(s)}
+                for key in (k for p in plan.phases for s in p.steps for k in keys(s) if k in opened):
+                    kind, node, weapon_set = key.partition("#")[0].split(":")
+                    if kind == "take":
+                        expected[int(node)] = int(weapon_set)
+                        spend.add(int(node))
+                    else:
+                        expected.pop(int(node), None)
+                self.assertEqual(tree, expected)
                 self.assertIn(f"You are in phase {number} of {len(plan.phases)}", text)
                 self.assertEqual({e["additional_text"].partition(",")[0] for e in entries.values()
                                   if "take it now" in e.get("additional_text", "") and TREE.by_id[e["id"]] not in spend} - {f"Phase {number}"}, set())
@@ -367,6 +376,36 @@ class PlanTest(unittest.TestCase):
         step = next(s for s in plan.phases[1].steps if s.key.startswith("in:"))
         self.assertFalse({int(k.split(":")[1]) for k in step.parts} & shown(90, checks, set(step.parts))[0].keys())
         self.assertTrue(any("Refund it after phase" in e.get("additional_text", "") for e in shown(90, set())[1].values()))
+
+    def test_the_tree_lights_only_what_to_do_next(self):
+        me = Build("Ranger", "", 90, {}, grow(TREE.starts["Ranger"], 90, 2))
+        data = build(grow(TREE.starts["Ranger"], 113, 1))
+        plan, checks, taken = make_plan(me, data), set(), dict(me.passives)
+        tree_steps = [s for p in plan.phases for s in p.steps if s.key.startswith(("in:", "out:"))]
+        for _ in range(len(tree_steps)):
+            following = focus(plan, checks)
+            if not following.tree:
+                break
+            result = parse(json.dumps(plan_build(plan, data, focus=following, only_next=True)).encode())
+            lit = {TREE.by_id[e["id"]]: e for e in result["passives"] if e.get("level_interval", [1])[0] <= 90}
+            some = {k for s in tree_steps if s.key in following.tree for k in keys(s)} - checks
+            self.assertEqual({int(k.split(":")[1]) for k in some}, lit.keys())
+            for key in some:
+                node = int(key.split(":")[1])
+                self.assertIn("Refund it" if key.startswith("give:") else "Take it", lit[node]["additional_text"])
+                self.assertEqual(node in taken, key.startswith("give:"))
+            for key in some:
+                node = int(key.split(":")[1])
+                taken.pop(node) if key.startswith("give:") else taken.update({node: 0})
+            checks |= some
+        self.assertEqual(taken, plan.phases[-1].passives)
+        # Sin nada que reasignar, cada nivel enciende lo suyo.
+        me.passives = grow(TREE.starts["Ranger"], points_at(90), 1)
+        data = build(grow(TREE.starts["Ranger"], 120, 1))
+        plan = make_plan(me, data)
+        result = plan_build(plan, data, focus=focus(plan, set()), only_next=True)
+        self.assertEqual({p["id"] for p in result["passives"]} & {TREE.nodes[n].id for n in me.passives}, set())
+        self.assertIn([95, 100], [p.get("level_interval") for p in result["passives"]])
 
     def test_the_build_file_keeps_the_stand_in_until_the_phase_of_the_unique(self):
         self.me.level = 70
