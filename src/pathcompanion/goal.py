@@ -8,10 +8,11 @@ from pathcompanion.craft import craft
 from pathcompanion.item import Item
 from pathcompanion.kept import View, place
 from pathcompanion.market import Prices
+from pathcompanion.moment import advise
 from pathcompanion.plan import Plan, make_plan
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
-from pathcompanion.verdict import judge, outfit_now, same_piece, wear_checks
+from pathcompanion.verdict import outfit_now, same_piece, wear_checks
 
 OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes", "plan_anoints")
 
@@ -52,7 +53,8 @@ class Found:
         return next(f for f in fits if f.raw == (known or raw)), bool(known)
 
     def judge(self, item):
-        return judge(item, self.me, self.plan, self.settings["resist_goal"], self.quests)
+        """[Verdict] por hueco: si compensa llevarlo y en qué momento del plan."""
+        return advise(item, self.me, self.plan, self.settings["resist_goal"], self.quests)
 
 
 class Plans:

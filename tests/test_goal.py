@@ -9,6 +9,7 @@ from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
 from pathcompanion.item import Item, Modifier, parse_item
+from pathcompanion.moment import advise
 from pathcompanion.plan import make_plan
 from pathcompanion.pob import Build, Skill, parse_build
 from pathcompanion.settings import save_folder
@@ -24,12 +25,12 @@ class VerdictTest(unittest.TestCase):
     def judge(self, item, worn=None, slots=(), level=70, goal=75):
         me = Build("Duelist", "", level, worn or {}, {}, [])
         data = parse(json.dumps({"name": "Meta", "passives": [], "inventory_slots": list(slots)}).encode())
-        return judge(item, me, make_plan(me, data, goal=goal), goal)
+        return advise(item, me, make_plan(me, data, goal=goal), goal)
 
     def test_resistances_that_are_missing_count(self):
         worn = {"Belt": rare("Belts", "Long Belt", "+10% to Fire Resistance")}
         better = self.judge(rare("Belts", "Heavy Belt", "+30(26-30)% to Fire Resistance"), worn)[0]
-        self.assertEqual((better.kind, better.blocked, better.current), ("better", False, "Old Long Belt"))
+        self.assertEqual((better.kind, better.advice, better.current), ("better", "Worth wearing now", "Old Long Belt"))
         self.assertIn("Goal 75%", str(better.lines))
         self.assertEqual(self.judge(rare("Belts", "Heavy Belt", "+30 to maximum Mana"), worn)[0].kind, "worse")
         self.assertEqual(self.judge(rare("Belts", "Heavy Belt"), worn, goal=0)[0].kind, "same")
@@ -70,14 +71,14 @@ class VerdictTest(unittest.TestCase):
     def test_says_when_it_cannot_be_worn(self):
         sword = rare("Two Hand Swords", "Claymore", requires="Level 80, 59 Str")
         found = self.judge(sword, {})[0]
-        self.assertTrue(found.blocked)
-        self.assertIn("Requires level 80", str(found.lines))
-        self.assertIn("You would lack", str(found.lines))
+        self.assertEqual((found.when, found.advice), ("never", "Your plan never gives you enough attributes to wear it"))
+        self.assertIn("Requires level 80", str(found.moments))
+        self.assertIn("At best you would lack", str(found.moments))
         # Lo que se quita también cuenta: el cinturón actual sostiene el casco.
         worn = {"Helmet": rare("Helmets", "Decorated Helm"), "Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
         found = self.judge(rare("Belts", "Heavy Belt", "+30% to Fire Resistance"), worn)[0]
-        self.assertTrue(found.blocked)
-        self.assertIn("cannot wear it yet", found.title)
+        self.assertEqual((found.when, found.title), ("never", "Trade-off, overall better: more resistances, less life"))
+        self.assertIn("Helmet (Old Decorated Helm)", str(found.moments))
 
     # Un casco que exige 42 de Strength y Dexterity, y un cinturón que las da
     HELM = {"inventory_id": "Helm1", "additional_text": "Decorated Helm\n+60 to maximum Life"}
@@ -87,12 +88,14 @@ class VerdictTest(unittest.TestCase):
         worn = {"Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
         life = rare("Belts", "Heavy Belt", "+200 to maximum Life")
         found = self.judge(life, worn, [self.HELM])[0]
-        self.assertEqual((found.kind, found.blocked, found.later), ("mixed", False, True))
-        self.assertIn("could not wear everything later", found.title)
-        self.assertTrue(any(text.startswith("Later you would lack") and "Decorated Helm" in detail for text, detail, _ in found.lines))
+        # Mientras no llegue esa pieza, compensa: se dice hasta cuándo y qué hacer después.
+        self.assertEqual((found.when, found.temporary, found.advice), ("now", True, "Worth wearing now, but only until you equip Decorated Helm"))
+        (text, detail, _), = found.moments
+        self.assertTrue(text.startswith("Then you would lack"))
+        self.assertEqual(detail, "Keep Old Long Belt and put it back on by then")
         self.assertEqual(self.judge(life, worn)[0].kind, "better")
         # Con los atributos suficientes no hay aviso, y si los que da faltaban, cuentan a favor.
-        self.assertFalse(self.judge(rare("Belts", "Heavy Belt", "+50 to all Attributes"), worn, [self.HELM])[0].later)
+        self.assertFalse(self.judge(rare("Belts", "Heavy Belt", "+50 to all Attributes"), worn, [self.HELM])[0].temporary)
         found = self.judge(rare("Belts", "Heavy Belt", "+50 to all Attributes"), {}, [self.HELM])[0]
         self.assertEqual(found.kind, "better")
         self.assertIn("you will need", str(found.lines))
@@ -101,8 +104,54 @@ class VerdictTest(unittest.TestCase):
         worn = {"Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
         belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to all Attributes", "level_interval": [80, 100]}
         life = rare("Belts", "Heavy Belt", "+200 to maximum Life")
-        self.assertFalse(self.judge(life, worn, [belt, self.HELM | {"level_interval": [90, 100]}])[0].later)
-        self.assertTrue(self.judge(life, worn, [belt, self.HELM])[0].later)  # el casco llega antes que el otro cinturón
+        found = self.judge(life, worn, [belt, self.HELM | {"level_interval": [90, 100]}])[0]
+        self.assertEqual((found.when, found.advice), ("now", "Worth wearing now, until level 80"))
+        self.assertEqual(found.moments, [("Keep Old Long Belt: your build needs it later", "From level 80", "")])
+        # Si el casco llega antes que el otro cinturón, manda el casco.
+        self.assertIn("only until you equip Decorated Helm", self.judge(life, worn, [belt, self.HELM])[0].advice)
+
+    def test_worth_wearing_later(self):
+        belt = rare("Belts", "Heavy Belt", "+30% to Fire Resistance", requires="Level 62")
+        unique = {"inventory_id": "Belt1", "unique_name": "Headhunter"}
+        found = self.judge(belt, level=40)[0]
+        self.assertEqual((found.when, found.temporary, found.level, found.advice), ("later", False, 62, "Worth wearing from level 62"))
+        self.assertIn(("Requires level 62", "You are level 40", "worse"), found.moments)
+        found = self.judge(belt, slots=[unique], level=40)[0]
+        self.assertEqual((found.when, found.temporary, found.advice), ("later", True, "Worth wearing from level 62, until you get Headhunter"))
+        self.assertIn("Then your build uses that one", str(found.moments))
+        # La build ya usaría otra a ese nivel: solo sirve si no se tiene.
+        soon = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to maximum Life", "level_interval": [50, 100]}
+        found = self.judge(belt, slots=[soon], level=40)[0]
+        self.assertEqual((found.when, found.advice), ("maybe", "Worth wearing from level 62, only if you do not have Heavy Belt by then"))
+
+    def test_another_piece_of_the_plan_makes_it_possible(self):
+        belt = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+60 to all Attributes", "level_interval": [80, 100]}
+        found = self.judge(rare("Helmets", "Decorated Helm", "+100 to maximum Life"), slots=[belt])[0]
+        self.assertEqual((found.when, found.advice), ("later", "Worth wearing once you equip Heavy Belt"))
+        self.assertIn("You would lack", str(found.moments))
+
+    def test_needed_only_when_the_goal_goes_up(self):
+        """Ahora le sobran resistencias, pero al avanzar la campaña faltarán."""
+        worn = {"Belt": rare("Belts", "Rawhide Belt", "+45% to Fire Resistance", "+20 to maximum Life")}
+        belt = rare("Belts", "Rawhide Belt", "+80% to Fire Resistance")
+        belt.name = "Other"
+        slots = [{"inventory_id": "Helm1", "additional_text": "Felt Cap", "level_interval": [70, 100]}]
+        found = self.judge(belt, worn, slots, level=10)[0]
+        self.assertEqual((found.when, found.advice), ("later", "Worth wearing from level 70"))
+        self.assertIn("Not worth it before then", str(found.moments))
+
+    def test_not_worth_it(self):
+        worn = {"Belt": rare("Belts", "Long Belt", "+40% to Fire Resistance")}
+        found = self.judge(rare("Belts", "Heavy Belt", "+10% to Fire Resistance"), worn)[0]
+        self.assertEqual((found.when, found.advice), ("no", "You can wear it now, but it is not worth it"))
+        found = self.judge(rare("Belts", "Heavy Belt", "+10% to Fire Resistance", requires="Level 80"), worn)[0]
+        self.assertEqual((found.when, found.advice), ("no", "You could wear it from level 80, but it is not worth it"))
+
+    def test_the_piece_of_the_build_is_not_temporary(self):
+        slot = {"inventory_id": "Helm1", "unique_name": "Goldrim"}
+        rings = {"Ring 1": rare("Rings", "Ruby Ring", "+50 to all Attributes")}
+        found = self.judge(Item("Helmets", "Unique", "Goldrim", "Felt Cap", requires="Level 75"), rings, [slot])[0]
+        self.assertEqual((found.when, found.temporary, found.advice, found.title), ("later", False, "Worth wearing from level 75", "The piece your build uses"))
 
     def test_checks_without_a_plan(self):
         worn = {"Helmet": rare("Helmets", "Decorated Helm"), "Belt": rare("Belts", "Long Belt", "+60 to all Attributes")}
@@ -123,7 +172,7 @@ class VerdictTest(unittest.TestCase):
 
     def test_both_hands(self):
         worn = {"Weapon 1": rare("One Hand Swords", "Sanctuary Sword", "+200 to all Attributes"), "Weapon 2": rare("One Hand Swords", "Sanctuary Sword", "+200 to all Attributes")}
-        self.assertIn("cannot hold it", str(self.judge(rare("Two Hand Swords", "Claymore"), worn)[0].lines))
+        self.assertIn("cannot hold it", str(self.judge(rare("Two Hand Swords", "Claymore"), worn)[0].moments))
         self.assertIn("take off Old Sanctuary Sword", str(self.judge(rare("Bows", "Crude Bow"), worn)[0].lines))
 
     def test_other_items(self):
@@ -135,7 +184,7 @@ class VerdictTest(unittest.TestCase):
         item = parse_item("Item Class: Belts\nRarity: Rare\nDoom Lash\nHeavy Belt\n--------\nRequires: Level 65\n--------\nItem Level: 75\n--------\n"
                           '{ Suffix Modifier "of the Volcano" (Tier: 2) }\n+38(36-40)% to Fire Resistance')
         self.assertEqual(self.judge(item)[0].kind, "better")
-        self.assertTrue(self.judge(item, level=60)[0].blocked)
+        self.assertEqual(self.judge(item, level=60)[0].advice, "Worth wearing from level 65")
 
 
 class DamageTest(unittest.TestCase):

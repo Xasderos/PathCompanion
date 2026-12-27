@@ -279,6 +279,8 @@ class _Planner:
         waiting = [f for f in self.fits if self._before_final(f)]
         levels = {self._gear_key(g): MAX_LEVEL if g.late else g.level for g in self.wanted_gear} | {f.key: f.level for f in waiting}
         coming = sorted([f.coming for f in waiting] + self.placed + worn_gear, key=lambda c: (not c.soon, not c.soon and levels[c.key]))
+        starts = {self._gear_key(g): g.level for g in self.wanted_gear}
+        coming = [replace(c, level=max(c.level, starts.get(c.key, 0))) for c in coming]
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, coming
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
