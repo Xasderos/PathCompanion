@@ -94,6 +94,42 @@ def grants(me, wanted=(), rows=()):
     return found
 
 
+@dataclass
+class Option:
+    level: int  # desde el que la pide la build
+    choice: int
+    title: str
+    skill: str  # la que pide la build y da esta opción
+
+
+def asked_options(wanted, ascendancy, now=0, chosen=None):
+    """({pasiva: [Option]}, {habilidad: (pasiva, la que se elige)}) de las pasivas de ascendencia que dan a elegir entre varias habilidades.
+
+    Un .build no dice la opción: se deduce de sus habilidades, «wanted». Si pide a la vez las de dos opciones, que es imposible, se elige la que
+    lleva más gemas de asistencia y, si empatan, la que ya se tiene; las otras son las del segundo resultado. «chosen»: opciones del personaje.
+    """
+    tree, offers = load_tree(), {}
+    for (node, choice), (title, stats) in tree.variants.items():
+        if isinstance(choice, int) and ascendancy and tree.nodes[node].ascendancy == ascendancy:
+            for stat in stats.split("; "):
+                if m := _NODE.fullmatch(stat):
+                    offers.setdefault(node, []).append((choice, title, _clean(m[1])))
+    found, left = {}, {}
+    for node, options in offers.items():
+        asked = [(item, option) for item in wanted if (gem := find_gem(item.entry["id"])) for option in options if option[2] == gem.name]
+        before = (chosen or {}).get(node, 0)
+        for level in sorted({max(now, item.start) for item, _ in asked}):
+            active = [(len(item.entry.get("support_skills", [])), option[0] == before, option) for item, option in asked if item.start <= level <= item.end]
+            if active:
+                choice, title, skill = max(active, key=lambda a: a[:2])[2]
+                if node not in found or choice != before:
+                    found.setdefault(node, []).append(Option(level, choice, title, skill))
+                before = choice
+        kept = {o.skill for o in found.get(node, ())}
+        left |= {option[2]: (node, found[node][-1]) for _, option in asked if node in found and option[2] not in kept}
+    return found, left
+
+
 def needing(me):
     """Las habilidades del personaje para mirar los atributos: la que da un objeto no exige los de su gema, pero sus gemas de asistencia sí."""
     given = grants(me)

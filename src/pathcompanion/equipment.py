@@ -162,6 +162,7 @@ def load_stamps(db, character):
     found = {slot: raw for slot, raw in db.execute("SELECT slot, raw_text FROM equipped_item WHERE character_id = ?", (character,))}
     found["tree"] = repr(db.execute("SELECT node, weapon_set FROM character_passive WHERE character_id = ? ORDER BY node", (character,)).fetchall())
     found["attributes"] = repr(db.execute("SELECT node, attribute FROM character_passive WHERE character_id = ? ORDER BY node", (character,)).fetchall())
+    found["options"] = repr(db.execute("SELECT node, choice FROM character_passive WHERE character_id = ? AND choice != 0 ORDER BY node", (character,)).fetchall())
     found["gems"] = repr(db.execute("SELECT skill, position, gem FROM character_gem WHERE character_id = ? ORDER BY skill, position", (character,)).fetchall())
     return {area: sha1(text.encode()).hexdigest()[:12] for area, text in found.items()}
 

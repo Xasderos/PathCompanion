@@ -9,7 +9,7 @@ from pathcompanion.plan import Focus, gem_name
 DONE, READY, WAITING, LATER, SPARE, POSTPONED = "done", "ready", "waiting", "later", "spare", "postponed"
 MAX_NEXT = 3
 # Qué parte del personaje confirma cada clase de paso. En las que llevan un hueco, el hueco.
-_AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems", "swap": "attributes",
+_AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems", "swap": "attributes", "option": "options",
           "anoint": "Amulet", "anoint-now": "Amulet"}
 _SLOTTED = {"gear", "stand-in", "options", "resist", "resist-rune", "rune", "rune-now", "kept"}
 
@@ -373,6 +373,8 @@ def _achieved(key, me, plan):
         return me.passives.get(int(first)) != int(second)
     if kind == "swap":
         return me.attributes.get(int(first)) == second
+    if kind == "option":
+        return me.choices.get(int(first)) == int(second)
     if kind in ("gem", "lineage"):
         return second in supports.get(first, ())
     if kind == "drop":
@@ -414,6 +416,8 @@ def news(found, seen, me, plan):
         lines.append(f"{given} {'passive' if given == 1 else 'passives'} refunded")
     if swapped := sum(key.startswith("swap:") for key in found):
         lines.append(f"{swapped} attribute {'passive' if swapped == 1 else 'passives'} changed")
+    lines += [f"{tree.nodes[int(node)].name}: {tree.text(int(node), int(choice))[0]}" for node, choice in
+              (key.split(":")[1:] for key in sorted(found) if key.startswith("option:"))]
     if dropped := sum(key.startswith(("drop:", "unused:")) for key in found):
         lines.append(f"{dropped} {'gem' if dropped == 1 else 'gems'} removed")
     return lines

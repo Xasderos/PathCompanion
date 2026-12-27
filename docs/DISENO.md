@@ -26,6 +26,7 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 - Las habilidades que da un objeto o la ascendencia (`granted.py`, `links.py`) abren los huecos de asistencia con su nivel, y los vacíos de una exportación de PoB (`pob.py`) se dan por no tenidos.
 - PoB no exporta el DPS de las armas, y sus objetos vienen sin aplicar el catalizador: lo aplica `parse_pob_item`. `equip` (`equipment.py`, `pob.py`, `damage.py`) sustituye una pieza por el texto exacto del juego.
 - Las pasivas que ofrecen varias opciones, como los tatuajes del cuarto acto, no dicen nada en `tree.tsv`: lo que dan sale de `Build.choices` y `assets/choices.tsv` (`pob.py`, `passives.py`, `equipment.py`). Para leer lo que da una pasiva del personaje, `Tree.text` con su opción, no `Node.stats`.
+- La opción que necesita la build se deduce de sus habilidades (`granted.py`, `asked_options`), porque un `.build` no la dice: `plan.py` y `goalmodel.py` no enseñan la del personaje como si fuera la de la build.
 
 ## Datos e imágenes
 

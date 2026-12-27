@@ -1,9 +1,11 @@
 import unittest
 
+from pathcompanion.goalmodel import GoalTree
 from pathcompanion.granted import grants
 from pathcompanion.passives import all_gems, find_gem, load_tree
 from pathcompanion.plan import make_plan, plan_build
 from pathcompanion.pob import Build, Skill, _groups, _skills, parse_pob_item
+from pathcompanion.progress import achieved, news
 from pathcompanion.verdict import outfit_now
 from xml.etree import ElementTree
 
@@ -75,6 +77,39 @@ class GrantedTest(unittest.TestCase):
         self.assertIn("Granted by Slumborn Cunning, an option of Formative Years", step[1])
         me.choices = {node: options["Sand of the Dunes"]}
         self.assertIn("Adjust Sand of the Dunes", self.steps(me, skill("Sand of the Dunes", *DAMAGE)))
+
+    def test_the_option_the_build_needs(self):
+        tree = load_tree()
+        node = next(n for (n, _), text in tree.variants.items() if text[1] == "Grants Skill: Sand of the Dunes")
+        options = {text[1].removeprefix("Grants Skill: "): o for (n, o), text in tree.variants.items() if n == node}
+        sand, blood = skill("Sand of the Dunes", "Chain I"), skill("Blood of the Arena")
+
+        def made(choice, *skills):
+            me = Build("Duelist", "Master at Arms", 70, {}, {node: 0} if choice else {}, [], choices={node: options[choice]} if choice else {})
+            data = {"name": "x", "ascendancy": "Duelist1", "skills": list(skills), "passives": [{"id": tree.nodes[node].id}]}
+            plan = make_plan(me, data)
+            return plan, [(p.level, s) for p in plan.phases for s in p.steps if s.key.startswith("option:")], data, me
+
+        plan, steps, data, me = made("Blood of the Arena", sand, blood)  # imposible: gana la que lleva gemas de asistencia
+        self.assertEqual([(level, s.title) for level, s in steps], [(70, "Change Formative Years to Slumborn Cunning")])
+        self.assertIn("In place of Pit Fighter", steps[0][1].detail)
+        self.assertTrue(any("lists both Sand of the Dunes and Blood of the Arena" in n for n in plan.notes))
+        self.assertIn("Change Formative Years to Slumborn Cunning", plan_build(plan, data)["description"])
+        self.assertEqual(GoalTree(data).text(node)[0], "Slumborn Cunning")
+        key = steps[0][1].key
+        self.assertFalse(achieved({key}, set(), me, plan))
+        me.choices = {node: options["Sand of the Dunes"]}
+        self.assertEqual(achieved({key}, set(), me, plan), {key})
+        self.assertEqual(news({key}, {key}, me, plan), ["Formative Years: Slumborn Cunning"])
+        self.assertEqual(made("Sand of the Dunes", sand, blood)[1], [])
+        self.assertEqual(made("Blood of the Arena", blood)[1], [])
+        # Una para subir de nivel y otra después: se cambia al llegar.
+        _, steps, _, _ = made("Blood of the Arena", blood | {"level_interval": [1, 79]}, sand | {"level_interval": [80, 100]})
+        self.assertEqual([(level >= 80, s.title) for level, s in steps], [(True, "Change Formative Years to Slumborn Cunning")])
+        # Sin la pasiva todavía, se dice qué elegir al asignarla.
+        plan, steps, _, _ = made("", sand)
+        self.assertEqual(steps, [])
+        self.assertIn("Formative Years: choose Slumborn Cunning", [line for p in plan.phases for s in p.steps for line, _ in s.lines])
 
     def test_options_that_give_the_same_skill(self):
         both = [k for k, text in load_tree().variants.items() if text[1].endswith("Grants Skill: Into The Shadows")]

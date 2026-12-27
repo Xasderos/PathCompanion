@@ -9,6 +9,7 @@ from pathcompanion.affixes import base_name, group_lines, load_data, load_pool, 
 from pathcompanion.builds import plain_text
 from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND
 from pathcompanion.gems import MAX_SOCKETS
+from pathcompanion.granted import asked_options
 from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, Budget, connected, find_gear, load_rows, load_tree, path_to
 from pathcompanion.plan import SLOTS, unnumbered, wanted_entries
@@ -341,7 +342,6 @@ class GoalTree:
 
     def __init__(self, data, class_name="", choices=None):
         self._data = data
-        self._choices = choices or {}  # las opciones del personaje: un .build no las dice
         self._class = class_name  # solo si no hay ascendencia que la diga
         self.tree = load_tree()
         wanted = wanted_entries(data.get("passives", []))
@@ -356,6 +356,8 @@ class GoalTree:
                 self._entries.setdefault(node, []).append(item.entry)
         text = data.get("ascendancy")
         self.ascendancy = self.tree.find_ascendancy(text) if isinstance(text, str) else ""
+        # Las opciones del personaje. Un .build no las dice: se deducen de sus habilidades.
+        self._choices = choices or {n: o[-1].choice for n, o in asked_options(wanted_entries(data.get("skills", [])), self.ascendancy)[0].items()}
 
     @property
     def class_name(self):

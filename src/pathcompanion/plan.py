@@ -6,7 +6,7 @@ from pathcompanion.anoints import FIXED, PLACE, Anoint, all_anoints, asked as as
 from pathcompanion.attributes import ATTRIBUTES, Coming, GemStep, Outfit, State, gem_needs, put, support_needs, usable_level, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
-from pathcompanion.granted import grants, needing
+from pathcompanion.granted import asked_options, grants, needing
 from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
 from pathcompanion.kept import Fit, View, place, worn_at
@@ -281,6 +281,9 @@ class _Planner:
         self.texts = {}  # pasiva -> nota del autor
         self.targets = {}
         self.metas = read_metas(data)
+        self.option_goals, self.option_clash = asked_options(
+            wanted_entries([*data.get("skills", []), *self.metas], character.level), self.wanted_ascendancy, character.level,
+            {n: c for n, c in character.choices.items() if n in character.passives})
         self.returned_ascendancy = set()
         self.kept_final = set()
         self.passing, self.gem_help = [], []  # como en Outfit
@@ -310,7 +313,7 @@ class _Planner:
         gear = self._gear_steps()
         runes_now, runes_later, runes_late = self._rune_steps()
         anoints, anoints_late = self._anoint_steps(current)
-        skills = self._gem_attribute_steps() + skills
+        skills = self._option_steps() + self._gem_attribute_steps() + skills
         weapons = [(level, step) for level, step, weapon in gear if weapon]
         others = kept_later + [(level, step) for level, step, weapon in gear if not weapon and not step.late] + runes_later + anoints
         now = self.me.level
@@ -457,7 +460,10 @@ class _Planner:
         return main, ascendancy
 
     def _line(self, node, weapon_set=0):
-        name, stats = self.tree.text(node, self.me.choices.get(node), self.ascendancy, self.me.class_name)
+        goal = self.option_goals.get(node) if node not in self.me.passives else None
+        name, stats = self.tree.text(node, goal[0].choice if goal else self.me.choices.get(node), self.ascendancy, self.me.class_name)
+        if goal:
+            name = f"{self.tree.nodes[node].name}: choose {name}"
         where = f"Weapon set {weapon_set}" if weapon_set else ""
         if "a" in self.tree.nodes[node].flags and node not in self.me.passives:
             chosen = self.outfit.choices.get(node)
@@ -1034,12 +1040,29 @@ class _Planner:
         gem = find_gem(gem_id)
         return [g for g in simpler_supports(gem) if g.name not in taken] if gem else []
 
+    def _option_steps(self):
+        """[(nivel, paso)] para cambiar la opción elegida en una pasiva de ascendencia por la que da la habilidad que pide la build."""
+        steps = []
+        for node, goals in self.option_goals.items():
+            place = self.tree.nodes[node].name
+            before = self.me.choices.get(node, 0) if node in self.me.passives else goals[0].choice  # al asignarla ya se elige
+            for goal in goals:
+                if goal.choice != before:
+                    old = self.tree.text(node, before)[0] if before else ""
+                    steps.append((goal.level, Step(f"option:{node}:{goal.choice}", f"Change {place} to {goal.title}" if old else f"Choose {goal.title} in {place}",
+                                                   f"{f'In place of {old}. ' if old else ''}The build uses {goal.skill}, which this option grants")))
+                before = goal.choice
+        for skill, (node, goal) in self.option_clash.items():
+            self.notes.append(f"The build lists both {goal.skill} and {skill}, but {self.tree.nodes[node].name} only grants one of them. "
+                              f"The plan goes for {goal.skill} ({goal.title}) and leaves {skill} out.")
+        return steps
+
     def _skill_steps(self):
         """([(nivel, paso)], [pasos a largo plazo: gemas de linaje y últimos huecos], [paso con lo que la build no usa])"""
         mine = [(gem_name(s.gem), [gem_name(g) for g in s.supports]) for s in self.me.skills]
         steps, rare, used, have = [], [], set(), 0
         now = self.me.level
-        wanted = wanted_entries([*self.data.get("skills", []), *self.metas], now)
+        wanted = [w for w in wanted_entries([*self.data.get("skills", []), *self.metas], now) if gem_name(w.entry["id"]) not in self.option_clash]
         ranking = rank(self.me, [w.entry for w in wanted])
 
         given = grants(self.me, [w.entry["id"] for w in wanted], [[g.unique, *g.rows] if g.unique else g.rows for g in self.wanted_gear if g.rows or g.unique])
@@ -1157,7 +1180,7 @@ class _Planner:
                               "the gems in the build that seem to deal the most damage. It is an estimate.")
         if self.me.passives and not self.me.skills:
             self.notes.append("The imported character has no gems: every skill shows as pending.")
-        extra = list(dict.fromkeys(n for n, _ in mine if n not in used and n not in given))
+        extra = list(dict.fromkeys(n for n, _ in mine if n not in used and n not in given and n not in self.option_clash))
         if not extra:
             return steps, rare, []
         return steps, rare, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
