@@ -10,6 +10,7 @@ from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.equipment import ONE_HAND, TWO_HAND, WEAPON_SLOTS, possible_slots
 from pathcompanion.item import plain_line
 from pathcompanion.passives import best_rune, gear_level, load_tree
+from pathcompanion.granted import needing
 from pathcompanion.upgrades import ELEMENTS, amount_given, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
 
 _ORDER = ("better", "mixed", "same", "worse")
@@ -196,7 +197,7 @@ def outfit_now(me):
     ascendancy = frozenset(n for n in nodes if tree.nodes[n].ascendancy)
     worn = {slot: wear(i.name, *(slot_base(slot, i) or ("", "")), item_lines(i)) for slot, i in me.equipment.items()}
     state = State(me.level, {n: s for n, s in nodes.items() if n not in ascendancy}, ascendancy)
-    return Outfit(me.class_name, tree.find_ascendancy(me.ascendancy), [state], me.attributes, worn, me.skills)
+    return Outfit(me.class_name, tree.find_ascendancy(me.ascendancy), [state], me.attributes, worn, needing(me))
 
 
 def wear_checks(item, me, outfit):

@@ -180,11 +180,11 @@ def _groups(node):
     """[[(gema, nivel)]] de las gemas activadas que van engarzadas juntas."""
     found = []
     for group in node.findall("Skill") if node is not None else []:
-        # Con «source», la habilidad la da el arma, una pasiva o un objeto: no es una gema.
-        if group.get("source") or group.get("enabled") == "false":
+        if group.get("enabled") == "false":
             continue
         gems = [(g.get("gemId", ""), g.get("level", "")) for g in group.findall("Gem") if g.get("gemId") and g.get("enabled") != "false"]
-        if gems:
+        # Con «source», la habilidad la da el arma, una pasiva o un objeto: solo interesa si se le han puesto gemas de asistencia.
+        if gems and (not group.get("source") or any(is_support(g) for g, _ in gems)):
             found.append(gems)
     return found
 

@@ -6,6 +6,7 @@ from pathcompanion.anoints import FIXED, PLACE, Anoint, all_anoints, asked as as
 from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, put, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
+from pathcompanion.granted import grants, needing
 from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
 from pathcompanion.kept import Fit, View, place, worn_at
@@ -576,7 +577,7 @@ class _Planner:
         # Las gemas que la build no usa se retiran: no obligan a nada.
         wanted = {gem_name(e["id"]) for e in self.data.get("skills", [])}
         wanted |= {gem_name(e["id"]) for meta in self.metas for e in (meta, *meta.get("support_skills", []))} if wanted else set()
-        skills = [s for s in self.me.skills if not wanted or gem_name(s.gem) in wanted]
+        skills = [s for s, own in zip(needing(self.me), self.me.skills) if not wanted or gem_name(own.gem) in wanted]
         return Outfit(self.me.class_name, self.ascendancy, states, self.me.attributes, worn, skills)
 
     def _wearable_route(self, make, states, current, targets):
@@ -923,11 +924,14 @@ class _Planner:
         wanted = wanted_entries([*self.data.get("skills", []), *self.metas], now)
         ranking = rank(self.me, [w.entry for w in wanted])
 
+        given = grants(self.me, [w.entry["id"] for w in wanted], [[g.unique, *g.rows] if g.unique else g.rows for g in self.wanted_gear if g.rows or g.unique])
+        cut = [w for w in wanted if gem_name(w.entry["id"]) not in given]  # las demás abren sus huecos solas: no compiten por los orbes
+
         def worth(item):
             return ranking[item.entry["id"].rsplit("/", 1)[-1]]
 
         def mains(level):
-            return main_gems(wanted, ranking, level, self.rules.main)
+            return main_gems(cut, ranking, level, self.rules.main)
 
         extended = []  # habilidades con más huecos de los que ya son viables
         wanted.sort(key=lambda w: -worth(w))  # lo que más daño hace, antes
@@ -950,6 +954,9 @@ class _Planner:
                     continue
                 supports[position] = title, " · ".join(filter(None, (supports[position][1], note))), supports[position][2]
             same = [(sum(g in names for g in gems), gems) for n, gems in mine if n == name]
+            grant = given.get(name)
+            if grant and grant.owned and not same:  # la tiene, aunque aún no lleve gemas de asistencia
+                same = [(0, [])]
             used.add(name)
             # En una metagema también se engarzan habilidades, que el personaje tiene aparte.
             inside = {gem_name(e["id"]) for e in item.entry.get("support_skills", []) if any(item.entry is meta for meta in self.metas)
@@ -959,7 +966,7 @@ class _Planner:
             level = max(item.start, gem.level if gem else 0)
             detail = " · ".join(filter(None, (item.until, plain_text(item.entry).partition("\n")[0])))
             gems = [*max(same)[1], *(n for n, _ in mine if n in inside)] if same else []
-            places = assign(item, asked, gems, max(now, level), self.rules, mains, worth(item) > 0)
+            places = assign(item, asked, gems, max(now, level), self.rules, mains, worth(item) > 0, grant)
             self.sockets |= {id(s.entry): file_level(p, self.rules, now) for s, p in zip(asked, places)}
             waiting = {}  # hueco que aún no es viable -> gemas que van en él
             for support, title, place in zip(asked, names, places):
@@ -968,9 +975,15 @@ class _Planner:
             closed = {id(support) for group in waiting.values() for _, support in group}
             opened = [s for s, support in zip(supports, asked) if id(support) not in closed]
             room = max((p.number for p in places if p.level == 0), default=0)
-            orb = f"Needs {room} support sockets: {ORBS[min(room, 5)]}" if room > max(FREE, len(gems)) else ""
+            orb = ""
+            if grant:
+                source = f"Granted by {grant.by}" if grant.by and not grant.owned else ""
+                short = grant.explain(room) if grant.item and room > max(FREE, len(gems)) else ""
+                orb = " · ".join(filter(None, (source, short and f"{room} support sockets: {short[0].lower()}{short[1:]}")))
+            elif room > max(FREE, len(gems)):
+                orb = f"Needs {room} support sockets: {ORBS[min(room, 5)]}"
             key = f"skill:{name}:{','.join(s for s, _, _ in opened)}"
-            if waiting:
+            if waiting and not grant:
                 extended.append(name)
             notes = {title: note for title, note, _ in supports}
             for (number, opens), group in sorted(waiting.items(), key=lambda w: w[0][0]):
@@ -986,7 +999,7 @@ class _Planner:
                     continue
                 reason = "One of your main damage gems" if opens and number > 3 else "After your main damage gems" if opens is None else ""
                 step = Step(f"sockets:{name}:{number}:{','.join(title for title, _ in group)}", f"{name}: {number} support sockets",
-                            " · ".join(filter(None, (item.until, ORBS[min(number, 5)], reason))), lines)
+                            " · ".join(filter(None, (item.until, *((grant.explain(number),) if grant else (ORBS[min(number, 5)], reason))))), lines)
                 if opens is None:
                     step.late, step.rank = True, 3 if number == 4 else 2
                     rare.append(step)
@@ -1021,7 +1034,7 @@ class _Planner:
                               "the gems in the build that seem to deal the most damage. It is an estimate.")
         if self.me.passives and not self.me.skills:
             self.notes.append("The imported character has no gems: every skill shows as pending.")
-        extra = list(dict.fromkeys(n for n, _ in mine if n not in used))
+        extra = list(dict.fromkeys(n for n, _ in mine if n not in used and n not in given))
         if not extra:
             return steps, rare, []
         return steps, rare, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",

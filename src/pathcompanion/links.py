@@ -99,9 +99,10 @@ def _ordered(owner, supports, owned, damaging):
     return found
 
 
-def assign(item, supports, gems, now, rules, mains, damaging):
+def assign(item, supports, gems, now, rules, mains, damaging, grant=None):
     """[Place] de cada gema de asistencia, en el mismo orden. «gems», los nombres de las que lleva la habilidad; «mains», las gemas
-    principales a un nivel. Las que la build usa a niveles distintos comparten hueco."""
+    principales a un nivel. Las que la build usa a niveles distintos comparten hueco. «grant», si la habilidad la da
+    un objeto o la ascendencia (granted.Grant)."""
     taken, found = [], {}
     for support in _ordered(item.entry["id"], supports, set(gems), damaging):
         place = next((i for i, others in enumerate(taken) if all(support.end < o.start or o.end < support.start for o in others)), len(taken))
@@ -110,8 +111,11 @@ def assign(item, supports, gems, now, rules, mains, damaging):
         taken[place].append(support)
         number, level = place + 1, 0
         if number > max(FREE, len(gems)):  # los que ya tiene ocupados existen
-            opens = rules.level(number, True)
-            level = rules.level(number, _tail(item.entry["id"]) in mains(max(opens, item.start, now)))
+            if grant:
+                level = grant.opens(number, now)
+            else:
+                opens = rules.level(number, True)
+                level = rules.level(number, _tail(item.entry["id"]) in mains(max(opens, item.start, now)))
             level = level if level is None or level > now else 0
         found[id(support)] = Place(number, level)
     return [found[id(support)] for support in supports]
