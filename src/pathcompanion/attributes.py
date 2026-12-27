@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from pathcompanion.equipment import ONE_HAND, TWO_HAND
 from pathcompanion.item import plain_line
-from pathcompanion.passives import find_gear, find_gem, load_tree
+from pathcompanion.passives import connected, find_gear, find_gem, load_tree
 
 ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
 WEAPONS = {1: ("Weapon 1", "Weapon 2"), 2: ("Weapon 1 Swap", "Weapon 2 Swap"), 3: ("Weapon 1 Set 3", "Weapon 2 Set 3")}
@@ -179,6 +179,7 @@ class Outfit:
         self._slack, self._baseline = {}, {}
         self._slack = {(number, i): lack for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
         self._loose_grip = {number for number in WEAPONS if not self._grips(0, number, self.worn)}
+        self._swapped = {n: choices[n] for n in swaps or () if n in choices}  # el atributo que tienen antes de cambiarlo
         if swaps:
             # Un cambio puede arreglar algo que ya faltaba, pero nunca se perdona lo que quite.
             before, self._slack, self._effects = self._slack, {}, {}
@@ -411,6 +412,50 @@ class Outfit:
                 if less := {a: -n for a, n in change.items() if n < 0}:
                     better.append((coming, less))
         return worse, better
+
+    def without(self, nodes, keys, unchanged=()):
+        """Lo que no se puede hacer aún si se dejan para más adelante esas pasivas y las piezas por venir con esas claves,
+        y si en las de «unchanged» no se cambia el atributo.
+
+        ({clave de cada pieza que no se podría llevar}, primer estado del árbol en el que faltaría algo para el equipo o None,
+        [{pasivas que quedan sin conexión} en cada estado])
+        """
+        other, start = Outfit.__new__(Outfit), self._tree.starts.get(self._owners[1])
+        vars(other).update(vars(self))  # comparte lo que no depende del árbol
+        other.choices = self.choices | {n: self._swapped[n] for n in unchanged if n in self._swapped}
+        nodes = nodes - self.states[0].passives.keys() - self.states[0].ascendancy
+        other._cache, other._effects, other.states, lost = {}, {}, [], []
+        for state in self.states:
+            left = {n: s for n, s in state.passives.items() if n not in nodes}
+            gone = set()
+            if start is not None and len(left) < len(state.passives):
+                gone = set(connected(self._tree, start, state.passives)) - nodes - set(connected(self._tree, start, left))
+            lost.append(gone)
+            other.states.append(State(state.level, {n: s for n, s in left.items() if n not in gone}, state.ascendancy - nodes))
+
+        def more(after, before):
+            return any(n > before.get(a, 0) for a, n in after.items())
+
+        # «at» es el estado al que se llega: el árbol se queda en el último con el que se puede llevar todo.
+        blocked, stop, at, full, worn = set(), None, 0, self.worn, self.worn
+        for index in range(len(self.states)):
+            if stop is None and index:
+                lacking = other.lack(worn, index, index, True)
+                if more(lacking, self.lack(full, index, index, True)) and more(lacking, other.lack(worn, at, at, True)):
+                    stop = index
+                else:
+                    at = index
+            for coming in (c for c in self.coming if c.first == index):
+                full = put(full, coming.slot, coming.piece)
+                if coming.key in keys:
+                    continue
+                trial = put(worn, coming.slot, coming.piece)
+                lacking = other.lack(trial, at, at, True)
+                if more(lacking, self.lack(full, index, index, True)) and more(lacking, other.lack(worn, at, at, True)):
+                    blocked.add(coming.key)
+                else:
+                    worn = trial
+        return blocked, stop, lost
 
     def harm(self, slot, piece):
         """{atributo: lo que tendría que dar además esa pieza} para poder llevar todo, también las piezas por venir."""

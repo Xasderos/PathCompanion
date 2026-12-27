@@ -3,7 +3,7 @@ import unittest
 
 from pathcompanion import equipment
 from pathcompanion.anoints import asked
-from pathcompanion.attributes import Outfit, State, gem_needs, wear
+from pathcompanion.attributes import Coming, Outfit, State, gem_needs, wear
 from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
@@ -771,6 +771,18 @@ class EarlyTreeTest(unittest.TestCase):
                     outfit.choices, outfit._effects = dict(chosen), {}
                     self.assertEqual(outfit.lack(), {}, (attribute, goal, level))
         self.assertGreater(changed, 0)
+
+    def test_what_needs_a_postponed_change_waits(self):
+        plan = self.plan("Dexterity", 1)
+        nodes = list(plan.swaps)
+        changed, kept = plan.outfit, make_plan(self.me, self.data).outfit
+        have = changed.has(0, 1)[0]
+        self.assertGreaterEqual(have, kept.has(0, 1)[0] + 5 * len(nodes))
+        # Una pieza por venir que exige justo la fuerza que se tiene con el cambio.
+        helmet = wear("", "Helmets", "Soldier Greathelm", [f"{have * 100 // find_gear('Soldier Greathelm').needs[0] - 100}% increased Attribute Requirements"])
+        changed.coming = [Coming("gear:Helmet", "Helmet", helmet, 0, True)]
+        self.assertEqual(changed.without(set(), set())[0], set())
+        self.assertEqual(changed.without(set(), set(), nodes)[0], {"gear:Helmet"})
 
     def test_the_build_says_what_to_do_with_each_thing(self):
         plan = self.plan("Intelligence", 2)

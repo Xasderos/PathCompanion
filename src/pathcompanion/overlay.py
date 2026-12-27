@@ -219,7 +219,7 @@ class Companion(Adw.Application):
             self.hide_plan()
             return
         settings = self._settings()
-        panel = PlanPanel(self.plans.load, self._check_step, self._dismiss_news, lambda recipe, done: price_recipe(self.market, recipe, done),
+        panel = PlanPanel(self.plans.load, self._check_step, self._postpone_step, self._dismiss_news, lambda recipe, done: price_recipe(self.market, recipe, done),
                           lambda item, state: sample_search(self.market, item, self._settings(), state, self._fit_plan), self._fit_plan)
         view = self._with_controls(panel, settings["margin"], self._open_plan, self.hide_plan)
         window = self._layer_window(view, settings["plan_horizontal"], settings["plan_vertical"], settings["margin"])
@@ -252,6 +252,11 @@ class Companion(Adw.Application):
 
     def _check_step(self, build, keys, done):
         self.plans.check(build, keys, done)
+        if self._main:
+            self._main.reload_plan()
+
+    def _postpone_step(self, build, keys, postponed):
+        self.plans.postpone(build, keys, postponed)
         if self._main:
             self._main.reload_plan()
 

@@ -335,7 +335,7 @@ Arriba del todo está lo que importa ahora:
 - **«Do next»**: hasta tres pasos que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Púlsalos para ir a su sitio en el plan.
 - **«Progress»**: cuántos pasos llevas de todo el plan y cuánto de la build tiene ya tu personaje. Las notas del plan están plegadas en «What this plan takes into account».
 
-Debajo, cada fase enseña cuánto llevas («3 of 5»), si está hecha («Done») o desde qué nivel se puede hacer. Solo se despliega la fase por la que vas; las demás, con su flecha. «Tick all» marca una fase entera.
+Debajo, cada fase enseña cuánto llevas («3 of 5»), si está hecha («Done») o desde qué nivel se puede hacer. Solo se despliega la fase por la que vas; las demás, con su flecha. «Tick all» marca una fase entera, salvo lo pospuesto.
 
 En cada paso puede poner:
 
@@ -345,9 +345,14 @@ En cada paso puede poner:
 | «Level 62» | Todavía no tienes el nivel. |
 | «Optional» | Una pieza provisional cuando la de la build ya está a tu alcance: solo compensa si tardas en conseguirla. |
 | «Not needed» | Has marcado otra pieza que ya cubre ese hueco. |
-| «2 of 5» | Está a medias. |
+| «2 of 5» | Está a medias. Si además has pospuesto alguna parte, dice cuántas. |
+| «Postponed» | Lo has dejado para más adelante. |
 
 **Marcar.** Las pasivas, gemas, runas y recompensas de un paso tienen cada una su casilla, así que puedes marcarlas según las consigues; con todas, el paso queda hecho. Las marcas se conservan aunque cambies el número de pasivas por fase. Al completar una fase, un aviso dice cuál es la siguiente y permite deshacerlo.
+
+**Posponer.** El botón del reloj deja para más adelante un paso o una sola de sus partes (una pasiva, una gema…), en la ventana y en el panel sobre el juego. Lo pospuesto sale de «Do next», no te retiene en su fase y queda en la lista «Postponed» de la ventana, pero sigue contando como pendiente. «Resume» o la flecha lo recuperan; marcarlo como hecho, también.
+
+Lo que depende de algo pospuesto espera y lo dice con «First: X»: las pasivas a las que se llega por ella, las runas de esa pieza, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. No se comprueban así las piezas provisionales ni las gemas: el plan sigue contando con que harás lo pospuesto.
 
 **Lo que se marca solo.** Al equipar un objeto en la app o actualizar el personaje en Path of Building, los pasos conseguidos desaparecen del plan y salen resumidos en «Achieved since you last looked», hasta que pulses «Got it».
 

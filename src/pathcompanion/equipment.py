@@ -147,6 +147,16 @@ def save_checks(db, character, build, steps, stamps=None):
                        [(character, build, s, stamps.get(s, "")) for s in steps])
 
 
+def load_postponed(db, character, build):
+    """Los pasos o partes que el usuario ha dejado para más adelante."""
+    return {step for step, in db.execute("SELECT step FROM plan_postponed WHERE character_id = ? AND build = ?", (character, build))}
+
+
+def save_postponed(db, character, build, steps, postponed=True):
+    order = "INSERT OR IGNORE INTO plan_postponed VALUES (?, ?, ?)" if postponed else "DELETE FROM plan_postponed WHERE character_id = ? AND build = ? AND step = ?"
+    db.executemany(order, [(character, build, s) for s in steps])
+
+
 def load_stamps(db, character):
     """{"tree", "attributes", "gems" o hueco: huella de lo que se sabe del personaje}, para saber si ha cambiado desde que se marcó un paso."""
     found = {slot: raw for slot, raw in db.execute("SELECT slot, raw_text FROM equipped_item WHERE character_id = ?", (character,))}
@@ -191,11 +201,12 @@ def save_goal(db, character, build):
 
 
 def rename_build(db, old, new):
-    """Conserva el objetivo, los pasos marcados y las opciones del plan cuando la app cambia el nombre del archivo."""
+    """Conserva el objetivo, los pasos marcados y pospuestos y las opciones del plan cuando la app cambia el nombre del archivo."""
     if old != new:
         db.execute("UPDATE plan_goal SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_direct SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_check SET build = ? WHERE build = ?", (new, old))
+        db.execute("UPDATE OR REPLACE plan_postponed SET build = ? WHERE build = ?", (new, old))
         db.execute("DELETE FROM plan_seen WHERE build = ?", (new,))
         db.execute("UPDATE plan_seen SET build = ? WHERE build = ?", (new, old))
 

@@ -13,7 +13,7 @@ La interfaz está en inglés, como el cliente del juego que necesita. PoE1 llega
 - **Precios:** los de las divisas y similares, de poe.ninja. Para el equipo, abre la web oficial de trade en tu navegador con la búsqueda preparada.
 - **Builds:** crea y organiza los archivos `.build` del planificador de PoE2, también a partir de un código o archivo de Path of Building.
 - **Editor visual de builds:** cambia el equipo sobre un inventario, las pasivas sobre el árbol y las gemas con sus asistencias, y mira cuánto costaría fabricar cada pieza.
-- **Plan hacia una build:** qué cambiar y en qué orden (resistencias, habilidades, ascendencia, pasivas y equipo), procurando que siempre puedas llevar tus piezas. Dice qué hacer ahora y comprueba lo que marcas cuando actualizas el personaje.
+- **Plan hacia una build:** qué cambiar y en qué orden (resistencias, habilidades, ascendencia, pasivas y equipo), procurando que siempre puedas llevar tus piezas. Dice qué hacer ahora, deja posponer pasos y comprueba lo que marcas cuando actualizas el personaje.
 - **Recetas de fabricación** para las piezas raras del plan, pensadas para SSF.
 - **¿Merece la pena llevarlo?** Indica si un objeto te conviene en algún momento del plan, aunque sea de forma temporal, desde cuándo y hasta cuándo, y estima cómo cambia el daño de cada habilidad. Si encaja, guárdalo y el plan te dirá cuándo ponértelo.
 

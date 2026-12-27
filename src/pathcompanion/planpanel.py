@@ -3,24 +3,24 @@ from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
-from pathcompanion.planview import finished_phases, phase_tag, step_tag
-from pathcompanion.progress import DONE, SPARE, WAITING, doubtful, keys
+from pathcompanion.planview import finished_phases, finished_text, phase_tag, postpone_button, step_tag
+from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, WAITING, doubtful, keys
 
 WIDTH = 44
 MAX_NEWS = 5
 
 
 class PlanPanel(Gtk.Box):
-    """«load» devuelve un goal.Found o lanza ValueError con el motivo; «check» marca o desmarca unas claves (progress.keys); «dismiss» da por visto lo conseguido; «price» busca lo que cuesta una receta (goal.price_recipe); «trade» crea el buscador en trade (itemview.sample_search); «resized» avisa de que cambia el alto."""
+    """«load» devuelve un goal.Found o lanza ValueError con el motivo; «check» marca o desmarca unas claves (progress.keys); «postpone» las deja para más adelante o las recupera; «dismiss» da por visto lo conseguido; «price» busca lo que cuesta una receta (goal.price_recipe); «trade» crea el buscador en trade (itemview.sample_search); «resized» avisa de que cambia el alto."""
 
-    def __init__(self, load, check, dismiss, price, trade, resized):
+    def __init__(self, load, check, postpone, dismiss, price, trade, resized):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["plan-panel"], width_request=380)
-        self._load, self._check, self._dismiss, self._price, self._trade, self._resized = load, check, dismiss, price, trade, resized
+        self._load, self._check, self._postpone, self._dismiss, self._price, self._trade, self._resized = load, check, postpone, dismiss, price, trade, resized
         self._searches = {}  # paso -> lo ajustado en su búsqueda
         self._phase = None  # la que se ve
         self._open = {}  # paso -> si se ven sus detalles, cuando el usuario lo ha cambiado
         self._shown = self._view = None
-        self._closed = None  # (título, claves) de la fase que se acaba de completar, para poder deshacerlo
+        self._closed = None  # (título de la fase que se acaba de completar, aviso, cómo deshacerlo)
         self._show(message_view("Working out your plan…"))
 
     def _show(self, view):
@@ -74,13 +74,14 @@ class PlanPanel(Gtk.Box):
         if self._closed:
             body.append(self._undo())
         if not view.next and view.phases[self._phase].status != DONE:  # no queda nada para el nivel actual
-            body.append(label(f"{view.headline}. If you are there already, update your character in Path of Building.", "dim", width=WIDTH))
+            waits = any(s.status == LATER for s in view.steps.values())
+            body.append(label(f"{view.headline}." + (" If you are there already, update your character in Path of Building." if waits else ""), "dim", width=WIDTH))
         body.append(self._navigation(len(plan.phases)))
         body.append(label(phase.title, "base", "mixed", width=WIDTH))
         if phase.detail:
             body.append(label(phase.detail, "dim", width=WIDTH))
         body.append(Gtk.Separator())
-        first = next((s.key for s in phase.steps if view.steps[s.key].status not in (DONE, SPARE)), None)
+        first = next((s.key for s in phase.steps if view.steps[s.key].status not in (DONE, SPARE, POSTPONED)), None)
         for step in phase.steps:
             body.append(self._step(step, step.key == first))
         self._show(panel)
@@ -107,16 +108,16 @@ class PlanPanel(Gtk.Box):
         return box
 
     def _undo(self):
-        title, some = self._closed
+        title, notice, undo = self._closed
         box = Gtk.Box(spacing=8)
-        text = label(f"Phase done: {title}", "affix", width=WIDTH - 8)
+        text = label(notice, "affix", width=WIDTH - 8)
         text.set_hexpand(True)
         button = Gtk.Button(label="Undo", valign=Gtk.Align.CENTER, css_classes=["flat"])
 
         def clicked(_):
             self._phase = next((i for i, p in enumerate(self._shown.plan.phases) if p.title == title), self._phase)
             self._closed = None
-            self._mark(some, False)
+            undo()
 
         button.connect("clicked", clicked)
         box.append(text)
@@ -149,10 +150,18 @@ class PlanPanel(Gtk.Box):
         check.connect("toggled", lambda box: self._mark(some, box.get_active()))
         return check
 
+    def _delay(self, title, some, postponed):
+        """Botón para dejar para más adelante lo que quede de esas claves o, si ya lo está, recuperarlo."""
+        left = some if postponed else [key for key in some if key not in self._shown.checks | self._shown.postponed]
+        button, show = postpone_button(title, lambda value: self._put_off(left, value))
+        button.set_valign(Gtk.Align.START)
+        show(postponed)
+        return button
+
     def _step(self, step, first):
         state = self._view.steps[step.key]
-        done = state.status == DONE
-        line = Gtk.Box(spacing=8, css_classes=["step", *(["done"] if state.status in (DONE, SPARE) else [])])
+        done, resting = state.status == DONE, state.status in (DONE, POSTPONED)
+        line = Gtk.Box(spacing=8, css_classes=["step", *(["done"] if state.status in (DONE, SPARE, POSTPONED) else [])])
         line.append(self._box(step.title, keys(step), 0 < state.done < state.total))
         texts = column(1)
         texts.set_hexpand(True)
@@ -172,20 +181,25 @@ class PlanPanel(Gtk.Box):
             texts.append(label(tag, "base", width=WIDTH - 6))
         if state.status == WAITING:
             texts.append(label(f"First: {state.after}", "mixed", width=WIDTH - 6))
-        # De lo ya hecho basta con el título: deja sitio a lo que queda.
-        if not done and (detail := "\n".join(filter(None, (step.detail, state.why if first else "")))):
+        # De lo ya hecho o pospuesto basta con el título: deja sitio a lo que queda.
+        if not resting and (detail := "\n".join(filter(None, (step.detail, state.why if first else "")))):
             texts.append(label(detail, "dim", width=WIDTH - 6))
         line.append(texts)
+        if state.status not in (DONE, SPARE):
+            line.append(self._delay(step.title, keys(step), state.status == POSTPONED))
         if step.lines:
             lines = column(1)
             for position, (title, detail) in enumerate(step.lines):
                 split = len(step.parts) > 1
-                item = label(title if split else f"• {title}", "affix", width=WIDTH - (12 if split else 6))
+                item = label(title if split else f"• {title}", "affix", width=WIDTH - (18 if split else 6))
                 describe_step(item, step, title)
                 if split:
                     row = Gtk.Box(spacing=6)
                     row.append(self._box(title, [step.parts[position]]))
                     row.append(item)
+                    if step.parts[position] not in self._shown.checks and state.status != SPARE:
+                        item.set_hexpand(True)
+                        row.append(self._delay(title, [step.parts[position]], step.parts[position] in self._shown.postponed))
                     lines.append(row)
                 else:
                     lines.append(item)
@@ -204,7 +218,7 @@ class PlanPanel(Gtk.Box):
 
             more.connect("clicked", toggle)
             line.append(more)
-        if step.search and not done:  # a la vista aunque los detalles estén plegados
+        if step.search and not resting:  # a la vista aunque los detalles estén plegados
             texts.append(self._trade(step.search, self._searches.setdefault(step.key, {})))
         return line
 
@@ -252,13 +266,21 @@ class PlanPanel(Gtk.Box):
         return box
 
     def _mark(self, some, done):
-        before, plan = self._view, self._shown.plan
         changed = [key for key in some if (key in self._shown.checks) != done]
-        self._check(self._shown.build, some, done)
+        self._change(lambda: self._check(self._shown.build, some, done), done, lambda: self._mark(changed, False))
+
+    def _put_off(self, some, postponed):
+        self._change(lambda: self._postpone(self._shown.build, some, postponed), postponed, lambda: self._put_off(some, False))
+
+    def _change(self, save, forward, undo):
+        """Guarda un cambio. Si con él («forward») ya no queda nada que hacer en la fase, avisa y pasa a la siguiente."""
+        before, plan = self._view, self._shown.plan
+        save()
         self._closed = None
         self.reload()
-        if self._shown and done and self._shown.plan is plan and self._phase in finished_phases(before, self._view):
-            self._closed = plan.phases[self._phase].title, changed
+        if self._shown and forward and self._shown.plan is plan and self._phase in finished_phases(before, self._view):
+            phase = plan.phases[self._phase]
+            self._closed = phase.title, finished_text(phase, self._view.phases[self._phase]), undo
             if self._shown.settings["plan_advance"]:
                 self._phase = self._view.current
             self._draw()
