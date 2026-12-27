@@ -3,14 +3,14 @@ from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import template
 from pathcompanion.anoints import FIXED, PLACE, Anoint, all_anoints, asked as asked_anoints, cheap, named as find_anoint
-from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, gem_needs, put, support_needs, usable_level, wear
+from pathcompanion.attributes import ATTRIBUTES, Coming, GemStep, Outfit, State, gem_needs, put, support_needs, usable_level, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
 from pathcompanion.granted import grants, needing
 from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
 from pathcompanion.kept import Fit, View, place, worn_at
-from pathcompanion.passives import MAX_LEVEL, Budget, Gem, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
+from pathcompanion.passives import MAX_LEVEL, Budget, Gem, Move, Route, all_gems, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.runes import Wanted, asked as asked_runes, cheaper, fitting, usual
 from pathcompanion.links import FREE, ORBS, Rules, assign, file_level, main_gems, rank
 from pathcompanion.sources import build_words, has_place, rarity, similar, tier, where
@@ -260,6 +260,7 @@ class _Planner:
         self.metas = read_metas(data)
         self.returned_ascendancy = set()
         self.kept_final = set()
+        self.passing, self.gem_help = [], []  # como en Outfit
 
     def plan(self):
         current, current_ascendancy = self._split(self.me.passives)
@@ -361,12 +362,15 @@ class _Planner:
         coming = [replace(c, level=max(c.level, starts.get(c.key, 0))) for c in coming]
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, coming
+        outfit.passing = self.passing + [f.coming for f in self.fits if f.placed and f not in waiting]
+        outfit.gem_help = self.gem_help
         phases, seen = [p for p in phases if p.steps], {}
         for step in (s for p in phases for s in p.steps):
             for i, part in enumerate(step.parts):  # una pasiva puede volver a hacer falta en otra etapa: cada vez se marca aparte
                 seen[part] = seen.get(part, 0) + 1
                 if seen[part] > 1:
                     step.parts[i] = f"{part}#{seen[part]}"
+        outfit.gem_steps = self._gem_demands(phases)
         return Plan(phases, self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
                     [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits,
                     {self._gear_key(g): g.title for g in self.wanted_gear if g.owned}, self.sockets, dict(self.swaps), set(self.kept_passives) - set(target))
@@ -782,6 +786,8 @@ class _Planner:
             if step.key.startswith("gear:"):  # las provisionales no son seguras
                 self.placed.append(Coming(step.key, slot, wear(step.title, item_class, base, lines), self._first_state(level, weapon, step.late),
                                           level <= now and not step.late))
+            else:
+                self.passing.append(Coming(step.key, slot, piece, self._first_state(level, weapon), level <= now, level))
             self.outfit.worn = trial
             found.append((level, step, weapon))
         return found
@@ -974,6 +980,8 @@ class _Planner:
                 steps.append((now, Step(f"resist:{piece.slot}:{piece.base}:{piece.wanted}", f"{piece.slot}: one with more resistances", f"{change} · {wearing}",
                                         piece.wanted, search=piece.search,
                                         craft=self._craft(piece.search.item_class, piece.base, piece.lines, False), slot=piece.slot)))
+                self.passing.append(Coming(steps[-1][1].key, piece.slot, wear(piece.slot, piece.search.item_class, piece.base, piece.lines),
+                                           self._first_state(now, False), True, now))
             left = [f"{e} at {goal - value:.0f}%" for e, value in need.items() if value > 2]
             if steps and left:
                 self.notes.append(f"The resistance steps still leave {' and '.join(left)}: look for more in the pieces you replace later.")
@@ -1198,7 +1206,40 @@ class _Planner:
                 elif attribute not in lacking and first is not None:
                     gaps.setdefault(first, {})[attribute] = position - 1
                     first = None
-        return [(found[first][0], self._gem_attribute_step(first, ends, found)) for first, ends in sorted(gaps.items())]
+        steps = []
+        for first, ends in sorted(gaps.items()):
+            step = self._gem_attribute_step(first, ends, found)
+            # Los dos primeros momentos son del nivel actual, y las gemas de ahora se miran en el primero.
+            self.gem_help += [(step.key, max(0, first - 1), max(0, last - 1), a, max(lacking.get(a, 0) for _, lacking in found[first:last + 1]))
+                              for a, last in ends.items()]
+            steps.append((found[first][0], step))
+        return steps
+
+    def _gem_demands(self, phases):
+        """[GemStep] de los pasos de gemas, para saber cuáles no se podrían usar al posponer otras cosas."""
+        states, now = self.outfit.states, self.me.level
+        known = {gem.name: gem for gem in all_gems() if gem.kind in ("s", "l")}
+        new = {use.gem.name: use.gem for use in self.gem_uses if not use.support and use.level is None}
+        nothing, found = (0, 0, 0), []
+        for step in (s for phase in phases for s in phase.steps):
+            kind, _, rest = step.key.partition(":")
+            if kind not in ("skill", "sockets", "lineage"):
+                continue
+            level = MAX_LEVEL if step.late else max(now, step.level)
+            first = len(states) - 1 if step.late else self.early if level <= now else max(i for i, s in enumerate(states) if s.level <= level)
+
+            def skill(name):
+                return gem_needs(new[name], usable_level(new[name], level, self.gem_level)) if name in new else nothing
+
+            def support(name, sign=1):
+                return tuple(sign * n for n in support_needs([known[name]])) if name in known else nothing
+
+            parts = {}
+            for part in step.parts or ([step.key] if kind == "lineage" else []):
+                name = part.partition("#")[0].split(":", 2)[2]
+                parts[part] = (nothing, support(name, -1)) if part.startswith("drop:") else (nothing if name in known else skill(name), support(name))
+            found.append(GemStep(step.key, first, level - now, skill(rest.partition(":")[0]) if kind == "skill" else nothing, parts))
+        return found
 
     def _dressing(self):
         """Función que da el equipo que llevaría en un estado del árbol y a un nivel, con las piezas del plan ya puestas."""
@@ -1521,7 +1562,10 @@ class _Planner:
         lines = [(o.name, "\n".join(filter(None, (" · ".join(o.lines), o.downside and f"Downside: {o.downside}", " · ".join(filter(None, (
             o.base, rarity(o.name), o.level > now and f"From level {o.level}"))), has_place(o.name) and where(o.name))))) for o in found]
         names = [o.name for o in found]
-        return Step(f"options:{slot}:{unique}:{','.join(names)}", f"{slot}: easier uniques until {unique}",
+        key = f"options:{slot}:{unique}:{','.join(names)}"
+        self.passing += [Coming(key, slot, wear(o.name, goal.base[0], o.base, o.lines), self._first_state(max(now, o.level), goal.weapon), o.level <= now, o.level)
+                         for o in found]
+        return Step(key, f"{slot}: easier uniques until {unique}",
                     "Any one of these: easier to get, and similar or useful to your build. Unless noted, they drop anywhere, "
                     "or try an Orb of Chance on a Normal item of the same base", lines, instead=goal.item.entry, options=names, slot=slot, optional=True,
                     level=found[0].level if found[0].level > now else 0)

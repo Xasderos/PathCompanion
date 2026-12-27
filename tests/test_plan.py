@@ -782,7 +782,8 @@ class EarlyTreeTest(unittest.TestCase):
         helmet = wear("", "Helmets", "Soldier Greathelm", [f"{have * 100 // find_gear('Soldier Greathelm').needs[0] - 100}% increased Attribute Requirements"])
         changed.coming = [Coming("gear:Helmet", "Helmet", helmet, 0, True)]
         self.assertEqual(changed.without(set(), set())[0], set())
-        self.assertEqual(changed.without(set(), set(), nodes)[0], {"gear:Helmet"})
+        gem = next(s.key for s in steps(plan) if s.title == "Get Slicing Winds")  # el cambio se propone por ella
+        self.assertEqual(changed.without(set(), set(), nodes)[0], {"gear:Helmet", gem})
 
     def test_the_build_says_what_to_do_with_each_thing(self):
         plan = self.plan("Intelligence", 2)

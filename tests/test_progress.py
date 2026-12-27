@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from pathcompanion import equipment
-from pathcompanion.attributes import Coming, Outfit, State, wear
+from pathcompanion.attributes import Coming, GemStep, Outfit, State, wear
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
 from pathcompanion.passives import connected, points_at
@@ -164,6 +164,54 @@ class OverviewTest(unittest.TestCase):
         outfit = Outfit("Ranger", "", [State(50, far, frozenset()), State(50, near, frozenset())], {}, {"Helmet": plate}, [])
         outfit.coming = [Coming(give.key, "Ring 1", ring, 0, True)]
         self.assertEqual((outfit.without(set(), set())[1], outfit.without(set(), {give.key})[1]), (None, 1))
+
+    def outfit(self, *states, coming=(), passing=(), gems=()):
+        outfit = Outfit("Ranger", "", [State(50, dict.fromkeys(nodes, 0), frozenset()) for nodes in states], {}, {}, [])
+        outfit.coming, outfit.passing, outfit.gem_steps = list(coming), list(passing), list(gems)
+        return outfit
+
+    def test_temporary_pieces_need_their_attributes(self):
+        ring = Coming("gear:Ring 1:0:a", "Ring 1", wear("Ring", "Rings", "", ["+200 to Strength"]), 0, True)
+        heavy, light = wear("Heavy", "", "", []), wear("Light", "", "", [])
+        heavy.needs = (150, 0, 0)
+        rare, some = Coming("stand-in:Helmet:x", "Helmet", heavy, 0, True), Coming("options:Helmet:y", "Helmet", heavy, 0, True)
+        outfit = self.outfit([], coming=[ring], passing=[rare, some, Coming(some.key, "Helmet", light, 0, True)])
+        self.assertEqual(outfit.without(set(), set())[0], set())
+        self.assertEqual(outfit.without(set(), {ring.key})[0], {rare.key})  # de las opciones, una se puede llevar
+
+    def test_gems_need_their_attributes(self):
+        ring = Coming("gear:Ring 1:0:a", "Ring 1", wear("Ring", "Rings", "", ["+200 to Strength"]), 0, True)
+        none, many = (0, 0, 0), TREE.attributes["Ranger"][0] + 5
+        skill = GemStep("skill:X:", 0, 0, (150, 0, 0), {})
+        one = GemStep("skill:Y:A", 0, 0, none, {"gem:Y:A": (none, (many, 0, 0))})
+        two = GemStep("skill:Z:B", 0, 0, none, {"gem:Z:B": (none, (5, 0, 0))})
+        outfit = self.outfit([], coming=[ring], gems=[skill, one, two])
+        self.assertEqual(outfit.without(set(), set())[0], set())
+        self.assertEqual(outfit.without(set(), {ring.key})[0], {skill.key, one.key})
+        # Sin la gema que más suma, y pospuesta por el usuario, las demás caben.
+        self.assertEqual(outfit.without(set(), {ring.key, "gem:Y:A"})[0], {skill.key})
+        # Lo que se busca fuera para las gemas también cuenta.
+        outfit = self.outfit([], gems=[skill])
+        outfit.gem_help = [("gem-attributes:50:x", 0, 0, "Strength", 200)]
+        self.assertEqual((outfit.without(set(), set())[0], outfit.without(set(), {"gem-attributes:50:x"})[0]), (set(), {skill.key}))
+
+    def test_a_real_plan_drags_its_gems(self):
+        winds = {"id": GEMS + "SkillGemSlicingWinds", "support_skills": [{"id": GEMS + "SupportGemTwofold"}]}
+        tree = grow(START, 20)
+        made = make_plan(Build("Ranger", "", 58, {}, tree, []), build(tree, skills=[winds]))
+        need = next(s for s in steps(made) if s.key.startswith("gem-attributes:"))
+        gem = next(s for s in steps(made) if s.title == "Get Slicing Winds")
+        self.assertEqual(read(made, set()).steps[gem.key].status, READY)
+        state = read(made, set(), {need.key}).steps[gem.key]
+        self.assertEqual((state.status, state.after), (POSTPONED, need.title))
+        self.assertEqual(read(made, {need.key}, set()).steps[gem.key].status, READY)
+
+    def test_the_rest_of_a_skill_follows_it(self):
+        skill = Step("skill:X:A", "Get X", lines=[("A", "")], parts=["gem:X:A"])
+        extra, rare = Step("sockets:X:3:B", "X: 3 support sockets", lines=[("Add B", "")], parts=["gem:X:B"]), Step("lineage:X:C", "X: get C", late=True)
+        made = plan(("Skills", [skill, extra, rare]))
+        self.assertEqual({s.status for s in read(made, set(), {"gem:X:A"}).steps.values()}, {POSTPONED})
+        self.assertEqual(read(made, set()).steps[extra.key].status, READY)
 
     def test_area(self):
         self.assertEqual([area(k) for k in ("take:1:0", "gem:X:Y", "gear:Ring 1:0:x", "rune-now:Belt:x", "anoint:0:5", "trial:x", "quest:Fire")],

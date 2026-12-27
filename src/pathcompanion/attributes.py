@@ -158,6 +158,16 @@ class State:
     ascendancy: frozenset
 
 
+@dataclass
+class GemStep:
+    """Lo que exige un paso de gemas del plan."""
+    key: str
+    first: int  # estado del árbol en el que se hace
+    moment: int  # 0, al nivel actual; después, uno por nivel
+    skill: tuple[int, ...]  # la habilidad, si aún no se tiene
+    parts: dict[str, tuple]  # clave de cada gema engarzada -> (lo que exige si es una habilidad, lo que suma si es de asistencia)
+
+
 class Outfit:
     """El personaje a lo largo del plan. Lo que ya no cumple al empezar no se le exige: puede faltar algo por interpretar."""
 
@@ -174,6 +184,9 @@ class Outfit:
         self._gems = [gem_needs(find_gem(s.gem), s.level) for s in skills]
         self._supports = support_needs(gem for s in skills for g in s.supports if (gem := find_gem(g)))
         self.coming = []  # [Coming]
+        self.passing = []  # [Coming] provisionales: nada cuenta con ellas. Las de una misma clave son alternativas
+        self.gem_steps = []  # [GemStep] en el orden del plan
+        self.gem_help = []  # [(clave del paso, primer momento, último, atributo, cantidad)] que se busca fuera para las gemas
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
         self._cache, self._effects, self._nodes, self._gem_needs = {}, {}, {}, {}
         self._slack, self._baseline = {}, {}
@@ -329,19 +342,24 @@ class Outfit:
             found |= {name: None for name, needs in self.needs(index, number, worn) if any(n > h for n, h in zip(needs, have))}
         return list(found)
 
-    def gem_lack(self, index, worn, skills, supports):
+    def gem_lack(self, index, worn, skills, supports, spare=False):
         """{atributo: lo que falta para esas gemas} en un estado, sin repetir lo que ya falta para las piezas.
 
         «skills» son los atributos que exige cada gema de habilidad; «supports», los que suman todas las de asistencia.
+        «spare»: como en «lack».
         """
         worst = {}
         for number in self._numbers(index):
             total = self._total(index, number, worn)
             general, have = 1 + total.needs.get("all", 0) / 100, self._having(total)
             gear = [max(column) for column in zip(*(n for _, n in self._needing(total, number, worn)))]
+            free = self._tree_effect(index, number)[2] if spare else 0
             for i, attribute in enumerate(ATTRIBUTES):
                 needed = max([supports[i], *(int(n[i] * general) for n in skills)])
                 amount = needed - max(have[i] + self._slack.get((number, i), 0), gear[i])
+                if amount > 0 and free:
+                    used = min(free, -(-amount // 5))
+                    free, amount = free - used, amount - 5 * used
                 if amount > worst.get(attribute, 0):
                     worst[attribute] = amount
         return worst
@@ -414,10 +432,10 @@ class Outfit:
         return worse, better
 
     def without(self, nodes, keys, unchanged=()):
-        """Lo que no se puede hacer aún si se dejan para más adelante esas pasivas y las piezas por venir con esas claves,
+        """Lo que no se puede hacer aún si se dejan para más adelante esas pasivas y las piezas y gemas del plan con esas claves,
         y si en las de «unchanged» no se cambia el atributo.
 
-        ({clave de cada pieza que no se podría llevar}, primer estado del árbol en el que faltaría algo para el equipo o None,
+        ({clave de cada paso cuya pieza o gemas no se podrían usar}, primer estado del árbol en el que faltaría algo para el equipo o None,
         [{pasivas que quedan sin conexión} en cada estado])
         """
         other, start = Outfit.__new__(Outfit), self._tree.starts.get(self._owners[1])
@@ -437,7 +455,23 @@ class Outfit:
             return any(n > before.get(a, 0) for a, n in after.items())
 
         # «at» es el estado al que se llega: el árbol se queda en el último con el que se puede llevar todo.
+        usable, useless = set(), set()
         blocked, stop, at, full, worn = set(), None, 0, self.worn, self.worn
+        gems, fewer = self._supports, self._supports  # lo que suman las de asistencia con todo el plan y sin lo que se deja
+
+        def add(gem, held, total):
+            """(lo que exigen las habilidades de ese paso, lo que suman con él las de asistencia)"""
+            parts = [found for part, found in gem.parts.items() if part not in held]
+            skills = [gem.skill] * (not gem.parts or bool(parts)) + [skill for skill, _ in parts]
+            return skills, tuple(map(sum, zip(total, *(s for _, s in parts))))
+
+        def short(outfit, index, worn, gem, skills, supports, held):
+            lacking = outfit.gem_lack(index, worn, skills, supports, True)
+            for key, first, last, attribute, amount in self.gem_help:
+                if key not in held and first <= gem.moment <= last and attribute in lacking:
+                    lacking[attribute] -= amount
+            return {a: n for a, n in lacking.items() if n > 0}
+
         for index in range(len(self.states)):
             if stop is None and index:
                 lacking = other.lack(worn, index, index, True)
@@ -455,6 +489,24 @@ class Outfit:
                     blocked.add(coming.key)
                 else:
                     worn = trial
+            fine, bad = set(), set()
+            for piece in (c for c in self.passing if c.first == index and c.key not in keys):
+                lacking = other.lack(put(worn, piece.slot, piece.piece), at, at, True)
+                worse = more(lacking, self.lack(put(full, piece.slot, piece.piece), index, index, True)) and more(lacking, other.lack(worn, at, at, True))
+                (bad if worse else fine).add(piece.key)
+            usable |= fine
+            useless |= bad
+            for gem in (g for g in self.gem_steps if g.first == index):
+                skills, gems = add(gem, (), gems)
+                left, total = add(gem, keys, fewer)
+                if gem.key in keys or not left:
+                    continue
+                lacking = short(other, at, worn, gem, left, total, keys)
+                if more(lacking, short(self, index, full, gem, skills, gems, ())) and more(lacking, short(other, at, worn, gem, [], fewer, keys)):
+                    blocked.add(gem.key)
+                else:
+                    fewer = total
+        blocked |= useless - usable  # de varias alternativas basta con que valga una
         return blocked, stop, lost
 
     def harm(self, slot, piece):

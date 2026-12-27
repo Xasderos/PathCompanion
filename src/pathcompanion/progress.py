@@ -92,11 +92,12 @@ def _before(step, phase, by_key, finished, tree_phase, stuck):
 
 
 def _held(plan, aside):
-    """{clave de un paso: el pospuesto que necesita}: sin él, sus pasivas quedan sin conexión o no se podría llevar todo el equipo."""
+    """{clave de un paso: el pospuesto que necesita}: sin él, sus pasivas quedan sin conexión o no se podrían usar el equipo o sus gemas."""
     held, nodes, pieces, known, unchanged = {}, set(), set(), set(), set()
     if not aside or not plan.outfit:
         return held
     position = {id(state.passives): i for i, state in enumerate(plan.outfit.states)}
+    gems = {key for key in aside if area(key) == "gems"}  # las gemas pospuestas no exigen nada
     for step in (s for phase in plan.phases for s in phase.steps):
         some = aside.intersection(keys(step))
         found = {int(key.split(":")[1]) for key in some if key.startswith("take:")}
@@ -106,7 +107,7 @@ def _held(plan, aside):
         nodes |= found
         unchanged |= swaps
         pieces |= some if not step.parts else set()
-        blocked, stop, lost = plan.outfit.without(nodes, pieces, unchanged)  # con los pospuestos anteriores: la culpa es del que lo estropea
+        blocked, stop, lost = plan.outfit.without(nodes, pieces | gems, unchanged)  # con los pospuestos anteriores: la culpa es del que lo estropea
         for phase in plan.phases:
             index = position.get(id(phase.passives))
             for other in phase.steps:
@@ -158,13 +159,17 @@ def read(plan, checks, postponed=frozenset()):
     needs = {step.key: _before(step, phase, by_key, finished, tree_phase if phase.moves else None, stuck) for phase in plan.phases for step in phase.steps}
     # Posponer un requisito pospone lo que lo necesita. No se guarda: al recuperarlo, vuelve todo.
     dragged = {key: step for key, step in held.items() if not finished(by_key[key]) and not put_off(by_key[key])}
+    # Los huecos y las gemas de linaje de una habilidad, si aún no se ha conseguido nada de ella.
+    skills = {step.key.split(":")[1]: step for step in by_key.values() if step.key.startswith("skill:") and step.title.startswith("Get ")
+              and not any(key in checks for key in keys(step))}
+    follows = {key: skills[name] for key in by_key if key.startswith(("sockets:", "lineage:")) and (name := key.split(":")[1]) in skills}
     growing = True
     while growing:
         growing = False
         for key, step in by_key.items():
             if key in dragged or finished(step) or put_off(step):
                 continue
-            first = next((s for _, some in needs[key] for s in some if put_off(s) or s.key in dragged), None)
+            first = next((s for some in (*(some for _, some in needs[key]), [follows[key]] if key in follows else []) for s in some if put_off(s) or s.key in dragged), None)
             if first:
                 dragged[key] = dragged.get(first.key, first)
                 growing = True
