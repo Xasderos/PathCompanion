@@ -26,10 +26,11 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (precios e imágenes) y 
 - Python del sistema, GTK4, libadwaita, gtk4-layer-shell y libsoup, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). Los atajos los ejecuta niri: `shortcuts.py` lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`). No edites los demás archivos de niri del usuario.
 - Qué hace cada módulo: `./scripts/outline`. Al crear uno, su docstring empieza con una línea que lo explique.
-- `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles: no dupliques su lógica. `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `sources.py`, `runes.py`, `craft.py` y `verdict.py` solo calculan, sin interfaz ni archivos.
+- `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles: no dupliques su lógica. `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `sources.py`, `runes.py`, `craft.py`, `verdict.py` y `moment.py` solo calculan, sin interfaz ni archivos.
 - `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura). También con las piezas por venir (`Outfit.coming`) y al inspeccionar o equipar un objeto. Todo cambio que proponga `plan.py` o `upgrades.py` se comprueba con `Outfit.harm`.
+- «Compare with plan» responde a si el objeto se puede llevar en algún momento del plan y si compensa, aunque sea por un tiempo (`moment.py`): lo quiere así el usuario.
 - El plan deja lo más difícil para el final (únicos de tier 0 y 1, gemas de linaje, runas «Perfect»), propone mientras tanto varias opciones más fáciles y dice dónde se consigue cada cosa: lo quiere así el usuario.
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».

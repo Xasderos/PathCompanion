@@ -15,7 +15,7 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
   - [Planificar el camino](#planificar-el-camino)
   - [Fabricar una pieza en vez de comprarla](#fabricar-una-pieza-en-vez-de-comprarla)
   - [Ver el plan sobre el juego](#ver-el-plan-sobre-el-juego)
-  - [Saber si un objeto mejora el plan](#saber-si-un-objeto-mejora-el-plan)
+  - [Saber si compensa llevar un objeto](#saber-si-compensa-llevar-un-objeto)
   - [Cómo se cuentan los puntos](#cómo-se-cuentan-los-puntos)
 
 ## Usar
@@ -31,7 +31,7 @@ De un vistazo, el panel muestra:
 
 Dos botones lo comparan:
 
-- **«Compare with plan»** dice si es una mejora para tu build objetivo (ver «[Saber si un objeto mejora el plan](#saber-si-un-objeto-mejora-el-plan)»).
+- **«Compare with plan»** dice si compensa llevarlo en algún momento de tu plan, aunque sea por un tiempo (ver «[Saber si compensa llevar un objeto](#saber-si-compensa-llevar-un-objeto)»).
 - **«Compare with equipped»** añade a la tabla la diferencia con lo que llevas (▲ mejor, ▼ peor). Después puedes guardarlo como equipado con «Equip», eligiendo el hueco en anillos y armas, o volver atrás con «Cancel». Solo cambia tu equipo en la app, no en el juego. Antes de equipar, avisa si te faltarían atributos para llevar el resto de tu equipo, ahora o más adelante en el plan. El atajo de guardar como equipado da el mismo aviso.
 
 Si prefieres ver una de las dos comparaciones de entrada, elígela en «Settings», «Compare at once».
@@ -274,17 +274,32 @@ En «Builds», pulsa la estrella de una build para marcarla como objetivo de tu 
 
 El panel enseña una fase cada vez, empezando por la primera que tenga algo pendiente. Las flechas cambian de fase, la casilla marca un paso como hecho (también en la ventana) y la flecha de cada paso muestra sus detalles. No se oculta solo. Su posición se elige en «Settings».
 
-### Saber si un objeto mejora el plan
+### Saber si compensa llevar un objeto
 
-Con una build marcada como objetivo, el botón «Compare with plan» del panel de un objeto dice si es una mejora para el plan. Sirve igual en la pestaña «Inspect». Tiene en cuenta, por orden:
+Con una build marcada como objetivo, el botón «Compare with plan» del panel de un objeto dice si puedes llevarlo en algún momento del plan y si compensa, aunque sea de forma temporal. Sirve igual en la pestaña «Inspect».
 
-1. **Si puedes llevarlo** ahora con el resto de tu equipo: nivel, atributos y manos libres. También mira lo que viene en el plan: si con él te faltarían atributos para una pieza posterior, lo dice y no lo da por mejora clara; si da los que te iban a faltar, cuenta a favor.
-2. **Las resistencias elementales** que te faltan para el objetivo.
-3. **El daño**: la media de lo que cambian las habilidades de la build.
-4. **La vida y el escudo de energía.**
-5. **Los modificadores que pide la build** en ese hueco, comparados con los de tu pieza.
+La primera línea es el consejo:
 
-El resultado es «Upgrade», «Not an upgrade», «Trade-off» (mejora una cosa y empeora otra; dice hacia dónde se inclina) o «About the same». En anillos y armas se valora cada hueco.
+| Consejo | Qué significa |
+|---|---|
+| «Worth wearing now» | Póntelo ya: mejora lo que llevas y no estorba al resto del plan. |
+| «… until you get X» | Compensa mientras no consigas la pieza de la build. |
+| «… but only until level 78» (o «until you equip X») | Compensa por un tiempo: después te faltarían atributos. Guarda tu pieza actual para volver a ponértela. |
+| «Worth wearing from level 62» (o «after reassigning passives», «once you equip X») | Todavía no, pero sí más adelante. |
+| «… only if you do not have X by then» | Cuando puedas llevarlo, la build ya usará otra pieza. |
+| «You can wear it now, but it is not worth it» | Puedes llevarlo, pero nunca mejora lo que llevas. |
+| «Your plan never gives you enough attributes to wear it» | Con este plan no podrás llevarlo; dice cuánto faltaría en el mejor momento. |
+
+Debajo están el motivo y la comparación con tu pieza actual, hecha al nivel en que te lo pondrías. Para saber cuándo se puede llevar, recorre los niveles, los cambios de pasivas y las piezas que vienen en el plan, y mira en cada momento el nivel, los atributos y las manos libres. Si el objeto da atributos que te iban a faltar, cuenta a favor.
+
+Para saber si compensa, tiene en cuenta, por orden:
+
+1. **Las resistencias elementales** que te faltan para el objetivo, que sube durante la campaña.
+2. **El daño**: la media de lo que cambian las habilidades de la build.
+3. **La vida y el escudo de energía.**
+4. **Los modificadores que pide la build** en ese hueco, comparados con los de tu pieza.
+
+El resultado de la comparación es «Upgrade», «Not an upgrade», «Trade-off» (mejora una cosa y empeora otra; dice hacia dónde se inclina) o «About the same». En anillos y armas se valora cada hueco.
 
 Debajo, «Estimated damage by skill» muestra cuánto cambia cada habilidad: primero las de la build, también las que aún no tienes, y después las demás. Con varios conjuntos de armas, cuenta el que más daño hace con ella; si cambias un arma, solo el suyo.
 
@@ -299,7 +314,7 @@ Si el objeto aporta algo, «Compare with plan» termina con «In your plan»: en
 - **Ya puedes llevarlo:** el plan empieza por «Equip what you kept», y todo lo demás (resistencias, runas, piezas intermedias) se calcula con él puesto.
 - **Exige más nivel u otras pasivas:** es un paso de la fase en la que podrás llevarlo.
 - **Es la pieza que pide la build**, o una rara con todos sus modificadores: ocupa el lugar de su paso. Si no, es una pieza intermedia hasta conseguir la definitiva, también en «Save .build».
-- **Te dejaría sin atributos** para llevar el resto, ahora o más adelante: no entra en el plan y dice cuánto falta. Puedes guardarlo igualmente; entrará cuando sea posible.
+- **Te dejaría sin atributos** para llevar el resto, ahora o más adelante: no entra en el plan y dice cuánto falta, aunque el consejo sea llevarlo por un tiempo. Puedes guardarlo igualmente; entrará cuando sea posible.
 
 Si guardas varios, el plan los combina: en cada hueco elige el que más aporta y solo añade otro para más adelante si lo mejora. La ventana del plan los muestra todos en «Items you kept», con el motivo de los que no encajan y un botón para quitarlos. Se guardan por personaje, sirven para cualquiera de sus builds y se van solos al equiparlos con la app. Si los equipas a través de Path of Building, quítalos tú.
 
