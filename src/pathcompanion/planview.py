@@ -3,6 +3,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
+from pathcompanion.plan import orders
 from pathcompanion.itemview import material_icons
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, WAITING, doubtful, keys
 from pathcompanion.release import release, released, swap
@@ -28,12 +29,14 @@ def phase_tag(state):
 
 def ahead_text(step, some):
     """Esa parte de un paso, para la lista de los próximos niveles."""
-    names = [title for (title, _), key in zip(step.lines, step.parts) if key in some]
-    if not step.key.startswith("in:") or not names:
-        return step.title
-    goal = step.title.removeprefix("Reach ") if step.title.startswith("Reach ") else ""
-    return ", ".join(n if names.count(n) == 1 else f"{n} ×{names.count(n)}" for n in dict.fromkeys(names)) + (
-        f" (towards {goal})" if goal and goal not in names else "")
+    found = orders(step, set(step.parts) - set(some)) if step.key.startswith(("in:", "ascend-in:")) else []
+    text = "; ".join(f"{verb} {names}" if not i else f"{verb.lower()} {names}" for i, (verb, names) in enumerate(found))
+    return f"{text}{f' (towards {step.goal})' if step.goal and step.goal not in text else ''}" if text else step.title
+
+
+def orders_text(step, checks):
+    """Lo que queda por hacer en un paso, una orden por línea."""
+    return "\n".join(f"{verb}: {names}" for verb, names in orders(step, checks))
 
 
 def finished_phases(before, after):
@@ -186,7 +189,8 @@ class PlanDialog(Adw.Dialog):
         self._news.set_header_suffix(seen)
         self._doubts = Adw.PreferencesGroup(title="Check these again", description=(
             "You ticked them and your character was updated afterwards, but it still does not show them."))
-        self._next = Adw.PreferencesGroup(title="Do next")
+        self._next = Adw.PreferencesGroup(title="Do now", description=(
+            "You can do all of these at your level, in any order. Tick each one when it is done and the next one takes its place."))
         self._ahead = Adw.PreferencesGroup(title="As you level up", description=(
             "What each new level is for, whatever phase you are in. Tick it when you get there: you do not need to update the character first."))
         self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What needs them, or was only needed for them, is postponed too until you resume them.")
@@ -196,6 +200,9 @@ class PlanDialog(Adw.Dialog):
             page.add(group)
         if plan.kept:
             page.add(self._kept(plan.kept))
+        if plan.phases:
+            page.add(Adw.PreferencesGroup(title="The whole plan", description=(
+                "In order of priority. You do not have to finish one phase to go on with another.")))
         for number, phase in enumerate(plan.phases):
             page.add(self._phase(number, phase))
         if not plan.phases:
@@ -250,8 +257,8 @@ class PlanDialog(Adw.Dialog):
 
     def _next_row(self, number, step):
         state, phase = self._view.steps[step.key], self._shown.plan.phases[number]
-        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=4, activatable=True, tooltip_text="Show it in the plan"), step.title,
-                     "\n".join(filter(None, (" · ".join(filter(None, (phase.title, step.detail))), state.note, state.why))))
+        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=0, activatable=True, tooltip_text="Show it in the plan"), step.title,
+                     "\n".join(filter(None, (orders_text(step, self._shown.checks), step.detail, state.note, state.why))))
         row.add_prefix(self._box(step.title, keys(step), state))
         if tag := step_tag(state):
             row.add_suffix(Gtk.Label(label=tag, css_classes=["dim-label"]))
@@ -428,7 +435,7 @@ class PlanDialog(Adw.Dialog):
 
     def _step(self, step):
         expands = step.lines or step.search or step.craft
-        row = self._rows[step.key] = _plain(Adw.ExpanderRow(subtitle_lines=3) if expands else Adw.ActionRow(subtitle_lines=4), step.title, step.detail)
+        row = self._rows[step.key] = _plain(Adw.ExpanderRow(subtitle_lines=0) if expands else Adw.ActionRow(subtitle_lines=0), step.title, step.detail)
         some, boxes, delays = keys(step), [], []
         box = self._box(step.title, some)
         row.add_prefix(box)
@@ -470,7 +477,8 @@ class PlanDialog(Adw.Dialog):
                 button.set_visible(state.status != SPARE and key not in self._shown.checks and (not dragged or key in self._shown.postponed))
                 show(key in self._shown.postponed)
             missing = doubtful(step, self._shown.doubts)
-            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", before_text(state), state.note, step.detail))))
+            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", before_text(state), state.note,
+                                                        state.status != DONE and orders_text(step, self._shown.checks), step.detail))))
             (row.add_css_class if state.status in (DONE, SPARE) else row.remove_css_class)("step-done")
             for widget, name in ((row, "step-postponed"), (tag, "flag"), (tag, "postponed")):
                 (widget.add_css_class if state.status == POSTPONED else widget.remove_css_class)(name)

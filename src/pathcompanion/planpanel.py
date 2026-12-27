@@ -3,7 +3,7 @@ from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
-from pathcompanion.planview import ahead_text, before_text, finished_phases, finished_text, phase_tag, postpone_button, postponed_text, step_tag
+from pathcompanion.planview import ahead_text, before_text, finished_phases, finished_text, orders_text, phase_tag, postpone_button, postponed_text, step_tag
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, doubtful, keys
 from pathcompanion.release import release, released
 
@@ -18,7 +18,7 @@ class PlanPanel(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["plan-panel"], width_request=380)
         self._load, self._check, self._postpone, self._dismiss, self._price, self._trade, self._resized = load, check, postpone, dismiss, price, trade, resized
         self._searches = {}  # paso -> lo ajustado en su búsqueda
-        self._phase = None  # la que se ve
+        self._phase = None  # la que se ve; None, lo que se puede hacer ahora
         self._open = {}  # paso -> si se ven sus detalles, cuando el usuario lo ha cambiado
         self._shown = self._view = None
         self._closed = None  # (título de la fase, aviso de lo que se acaba de completar en ella o posponer, cómo deshacerlo)
@@ -41,9 +41,9 @@ class PlanPanel(Gtk.Box):
         if found.same(self._shown):
             return
         view, phases = found.overview(), found.plan.phases
-        if not self._shown or self._shown.build != found.build or self._phase is None:
-            self._phase, self._closed = view.current, None
-        elif self._shown.plan is not found.plan:  # al rehacer el plan, la fase que se veía puede haber cambiado de sitio o estar ya completa
+        if not self._shown or self._shown.build != found.build:
+            self._phase, self._closed = None, None
+        elif self._shown.plan is not found.plan and self._phase is not None:  # al rehacer el plan, la fase que se veía puede haber cambiado de sitio o estar ya completa
             title = self._shown.plan.phases[self._phase].title if self._shown.plan.phases else ""
             self._phase = next((i for i, p in enumerate(phases) if p.title == title and view.phases[i].status != DONE), view.current)
             self._closed = None
@@ -69,16 +69,24 @@ class PlanPanel(Gtk.Box):
             body.append(label("Nothing left to do: you already have everything the build specifies that can be checked.", width=WIDTH))
             self._show(panel)
             return
-        phase = plan.phases[self._phase]
+        phase = plan.phases[self._phase] if self._phase is not None else None
         bar = Gtk.ProgressBar(fraction=view.done / view.total if view.total else 1, tooltip_text=f"{view.done} of {view.total} steps of the whole plan")
         bar.update_property([Gtk.AccessibleProperty.LABEL], ["Whole plan"])
         body.append(bar)
         if self._closed:
             body.append(self._undo())
-        if not view.next and view.phases[self._phase].status != DONE:  # no queda nada para el nivel actual
+        if not view.next and not (phase and view.phases[self._phase].status == DONE):  # no queda nada para el nivel actual
             waits = any(s.status == LATER for s in view.steps.values())
             body.append(label(f"{view.headline}." + (" If you are there already, update your character in Path of Building." if waits else ""), "dim", width=WIDTH))
         body.append(self._navigation(len(plan.phases)))
+        if not phase:
+            body.append(Gtk.Separator())
+            for _, step in view.next:
+                body.append(self._step(step, False))
+            for widget in self._levels():
+                body.append(widget)
+            self._show(panel)
+            return
         body.append(label(phase.title, "base", "mixed", width=WIDTH))
         if phase.detail:
             body.append(label(phase.detail, "dim", width=WIDTH))
@@ -86,8 +94,6 @@ class PlanPanel(Gtk.Box):
         first = next((s.key for s in phase.steps if view.steps[s.key].status not in (DONE, SPARE, POSTPONED)), None)
         for step in phase.steps:
             body.append(self._step(step, step.key == first))
-        for widget in self._meanwhile():
-            body.append(widget)
         self._show(panel)
 
     def _achieved(self):
@@ -132,20 +138,10 @@ class PlanPanel(Gtk.Box):
         self._phase, self._closed = phase, None
         self._draw()
 
-    def _meanwhile(self):
-        """Lo que se puede ir haciendo sin acabar esta fase: lo de otras y lo que trae cada nivel."""
-        rows, others = [], [(n, step) for n, step in self._view.next if n != self._phase]
-        if others:
-            rows += [Gtk.Separator(), label("Also possible now", "base", "mixed", width=WIDTH)]
-        for number, step in others:
-            button = Gtk.Button(child=label(f"{step.title} · phase {number + 1}", width=WIDTH - 6), tooltip_text="Show that phase", css_classes=["flat"])
-            button.connect("clicked", lambda _, number=number: self._go(number))
-            rows.append(button)
-        # Los pasos de la fase que se ve ya dicen el nivel de cada cosa.
-        levels = [(level, some) for level, found in self._view.ahead if (some := [f for f in found if f[0] != self._phase])]
-        if levels:
-            rows += [Gtk.Separator(), label("As you level up", "base", "mixed", width=WIDTH)]
-        for level, found in levels:
+    def _levels(self):
+        """En qué gastar los próximos niveles."""
+        rows = [Gtk.Separator(), label("As you level up", "base", "mixed", width=WIDTH)] if self._view.ahead else []
+        for level, found in self._view.ahead:
             line = Gtk.Box(spacing=8, css_classes=["step"])
             line.append(self._box(f"Level {level}", [key for _, _, some in found for key in some]))
             texts = column(1)
@@ -159,17 +155,17 @@ class PlanPanel(Gtk.Box):
 
     def _navigation(self, total):
         box = Gtk.Box(spacing=4)
-
-        state, current = self._view.phases[self._phase], self._view.current
-        text = Gtk.Label(label=f"Phase {self._phase + 1} of {total} · {phase_tag(state)}", hexpand=True, css_classes=["dim"])
-        for icon, tooltip, target in (("go-previous-symbolic", "Previous phase", self._phase - 1), ("go-next-symbolic", "Next phase", self._phase + 1)):
-            button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, css_classes=["flat"], sensitive=0 <= target < total)
-            button.connect("clicked", lambda _, target=target: self._go(target))
+        at = -1 if self._phase is None else self._phase
+        text = Gtk.Label(label="Do now" if at < 0 else f"Phase {at + 1} of {total} · {phase_tag(self._view.phases[at])}", hexpand=True, css_classes=["dim"])
+        for icon, tooltip, target in (("go-previous-symbolic", "What to do now" if at == 0 else "Previous phase", at - 1),
+                                      ("go-next-symbolic", "See the whole plan, phase by phase" if at < 0 else "Next phase", at + 1)):
+            button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, css_classes=["flat"], sensitive=-1 <= target < total)
+            button.connect("clicked", lambda _, target=target: self._go(None if target < 0 else target))
             box.append(button)
         box.insert_child_after(text, box.get_first_child())
-        if self._phase != current:
-            back = Gtk.Button(label="Go to current", tooltip_text=f"Phase {current + 1}: {self._shown.plan.phases[current].title}", css_classes=["flat"])
-            back.connect("clicked", lambda _: self._go(current))
+        if at > 0:
+            back = Gtk.Button(label="Do now", tooltip_text="Go back to what you can do now", css_classes=["flat"])
+            back.connect("clicked", lambda _: self._go(None))
             box.append(back)
         return box
 
@@ -213,7 +209,7 @@ class PlanPanel(Gtk.Box):
         if state.note:
             texts.append(label(state.note, "mixed", width=WIDTH - 6))
         # De lo ya hecho o pospuesto basta con el título: deja sitio a lo que queda.
-        if not resting and (detail := "\n".join(filter(None, (step.detail, state.why if first else "")))):
+        if not resting and (detail := "\n".join(filter(None, (orders_text(step, self._shown.checks), step.detail, state.why if first else "")))):
             texts.append(label(detail, "dim", width=WIDTH - 6))
         line.append(texts)
         dragged = state.status == POSTPONED and state.after  # se recupera con el que lo ha pospuesto
@@ -308,7 +304,7 @@ class PlanPanel(Gtk.Box):
         before, phase, plan = self._view, self._phase, self._shown.plan
         self._change(lambda: self._postpone(self._shown.build, some, postponed), postponed, lambda: self._put_off(title, some, False))
         if postponed and self._shown and self._shown.plan is plan:  # qué ha arrastrado, que puede estar en otra fase
-            self._closed = plan.phases[phase].title, postponed_text(title, before, self._view), lambda: self._put_off(title, some, False)
+            self._closed = plan.phases[phase].title if phase is not None else None, postponed_text(title, before, self._view), lambda: self._put_off(title, some, False)
             self._draw()
 
     def _change(self, save, forward, undo):
@@ -322,4 +318,7 @@ class PlanPanel(Gtk.Box):
             self._closed = phase.title, finished_text(phase, self._view.phases[self._phase]), undo
             if self._shown.settings["plan_advance"]:
                 self._phase = self._view.current
+            self._draw()
+        elif self._shown and forward and self._phase is None and self._shown.plan is plan and [s.key for _, s in before.next] != [s.key for _, s in self._view.next]:
+            self._closed = None, "Done. This is what comes next.", undo
             self._draw()

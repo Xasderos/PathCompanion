@@ -1,4 +1,5 @@
 """Plan por fases para acercar el personaje a una build del planificador. Solo calcula: no lee ni escribe archivos."""
+import re
 from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import template
@@ -60,6 +61,7 @@ class Step:
     optional: bool = False  # ayuda mientras tanto, pero la build no lo pide
     when: list[int] = field(default_factory=list)  # desde qué nivel se puede hacer cada parte, si no esperan todas a «level»
 
+    goal: str = ""  # notable a la que lleva un cambio del árbol
     safe: bool = True  # si, al cambiar el árbol, se puede seguir llevando lo que se lleva ahora sin esperar a otras piezas
 
     @property
@@ -123,6 +125,8 @@ class Focus:
     spare: set[str]  # pasos que ya no hacen falta
     finished: set[int]  # fases terminadas
     tree: list[str] = field(default_factory=list)  # lo siguiente en el árbol (progress.next_tree): qué devolver y qué asignar
+    now: list[str] = field(default_factory=list)  # los pasos que se pueden hacer ya
+    ahead: list = field(default_factory=list)  # lo de los próximos niveles (progress.Overview.ahead)
     open: set[str] = field(default_factory=set)  # pasivas de otras fases que ya se pueden asignar: un punto libre no espera al resto
 
 
@@ -219,6 +223,27 @@ def _craft_once(*request):
         item_class, base, lines, exact = request
         _recipes[request] = craft(item_class, base, list(lines), exact)
     return _recipes[request]
+
+
+_VERBS = {"unused": "Remove", "swap": "Change", "runes-now": "Runes", "ascend-in": "Take", "ascend-out": "Refund", "ascend-clear": "Refund"}
+
+
+def orders(step, done=frozenset()):
+    """[(verbo, lo que toca)] de lo que queda de un paso: qué devolver, asignar, quitar o añadir. Vacío si su título ya lo dice todo."""
+    found = {}
+    keys = step.parts if len(step.parts) == len(step.lines) else [""] * len(step.lines)
+    for (title, detail), key in zip(step.lines, keys):
+        verb, _, name = title.partition(" ")
+        if key in done:
+            continue
+        if verb in ("Refund", "Take", "Remove", "Add"):
+            found.setdefault(verb, []).append(name)
+        elif step.key.startswith("skill:"):
+            found.setdefault("With", []).append(title)
+        elif kind := _VERBS.get(step.key.partition(":")[0]):
+            found.setdefault(kind, []).append(f"{title} ({detail[0].lower()}{detail[1:]})" if kind == "Change" and detail else title)
+    return [(verb, ", ".join(n if names.count(n) == 1 else f"{n} ×{names.count(n)}" for n in dict.fromkeys(names)))
+            for verb, names in sorted(found.items(), key=lambda f: ("Refund", "Remove", "Take", "Add", "Change", "With", "Runes").index(f[0]))]
 
 
 def gem_name(gem_id):
@@ -480,12 +505,6 @@ class _Planner:
             stats = f"Choose {chosen}: your {'gems need' if node in self.for_gems else 'gear needs'} it" if chosen else f"{stats}: choose the one you like"
         return name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
 
-    def _timed_line(self, node, weapon_set, move):
-        """Una pasiva con el nivel que da su punto, si hay que esperarlo."""
-        name, text = self._line(node, weapon_set)
-        level = move.since.get(node, move.level)
-        return name, " · ".join(filter(None, (f"Level {level}" if level > self.me.level else "", text)))
-
     def _cost(self, nodes):
         return sum("f" not in self.tree.nodes[n].flags for n in nodes)
 
@@ -551,10 +570,7 @@ class _Planner:
                 trial = 0 if spent <= points else min((spent + 1) // 2, len(TRIAL_LEVELS))
                 groups.setdefault(trial, []).append(node)
             for trial, nodes in groups.items():
-                notables = [self._line(n)[0] for n in nodes if self.tree.nodes[n].worth]
-                detail = " ".join(filter(None, (
-                    notables and f"Takes {_listed_text(notables)}.",
-                    trial and f"From trial {trial}, usually completed around level {TRIAL_LEVELS[trial - 1]}.")))
+                detail = f"From trial {trial}, usually completed around level {TRIAL_LEVELS[trial - 1]}." if trial else ""
                 cost = self._cost(nodes)
                 steps.append((max(now, TRIAL_LEVELS[trial - 1]) if trial else now, Step(
                     f"ascend-in:{nodes}", f"Allocate {_count(cost, 'point', 'points')} of {name}" if cost else f"Choose the {name} options", detail,
@@ -903,47 +919,58 @@ class _Planner:
             chunks[-1].append(move)
         return chunks
 
-    def _tree_phase(self, title, moves, detail):
-        steps, loose, since, calm = [], {}, 0, True
+    def _tree_phase(self, title_of, moves, detail):
+        steps, loose = [], []
         position = {id(s.passives): i for i, s in enumerate(self.outfit.states)}
         for move in moves:
             if lacking := self.help.get(position.get(id(move.taken))):
                 steps.append(self._attribute_step(lacking))
-        for move in moves:  # cada cambio por separado: se devuelve solo lo que hace falta para lo siguiente
-            removed = move.removed
-            safe = self._still_wears(position.get(id(move.taken)))
-            goal = self._line(move.goal)[0] if self.tree.nodes[move.goal].is_goal else "small passives"
-            # Cada conjunto de armas tiene sus puntos. Las comunes van las últimas, porque pueden sostener a las otras.
-            for number in sorted(set(removed.values()), key=lambda s: (not s, s)):
-                pool = [n for n, s in removed.items() if s == number]
-                one, many = ("shared passive", "shared passives") if not number else (f"{_pool(number)} passive", f"{_pool(number)} passives")
-                steps.append(Step(f"out:{number}:{sorted(pool)}", f"Refund {_count(len(pool), one, many)}",
-                                  f"{', '.join(dict.fromkeys(self._line(n)[0] for n in pool))} · to take {goal}", [self._line(n) for n in pool], safe=safe,
-                                  level=move.level if move.level > self.me.level else 0, parts=[f"give:{n}:{number}" for n in pool]))
-            if self.tree.nodes[move.goal].is_goal:
-                steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Reach {goal}", self._price(move.added), safe=safe, lines=
-                                  [self._timed_line(n, s, move) for n, s in move.added.items()],
-                                  level=move.level if move.level > self.me.level else 0, parts=[f"take:{n}:{s}" for n, s in move.added.items()],
-                                  when=[move.since.get(n, move.level) for n in move.added]))
-            else:  # las pequeñas sueltas van juntas al final de la fase
-                loose.update({n: (s, move) for n, s in move.added.items()})
-                since, calm = since or move.level, calm and safe
+        now = self.me.level
+        for move in moves:  # cada cambio es un paso entero: lo que se devuelve y lo que se asigna con esos puntos
+            big = self.tree.nodes[move.goal].is_goal
+            if not big and not move.removed:  # las pequeñas sueltas van juntas al final de la fase
+                loose.append(move)
+                continue
+            goal = self._line(move.goal)[0] if big else ""
+            # Cada conjunto de armas tiene sus puntos. Las comunes se devuelven las últimas, porque pueden sostener a las otras.
+            given = sorted(move.removed.items(), key=lambda found: (not found[1], found[1]))
+            count = _count(len(move.added), "passive", "passives")
+            if given:
+                title = f"Refund {len(given)} and take {count}{f' to reach {goal}' if goal else ''}"
+            else:
+                title = f"Take {goal}" if len(move.added) == 1 else f"Take {count} to reach {goal}"
+            steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}{f':{move.level}' if given else ''}", title, "",
+                              [self._refund_line(n, s) for n, s in given] + [self._take_line(n, s, move) for n, s in move.added.items()],
+                              level=move.level if move.level > now else 0, goal=goal, safe=self._still_wears(position.get(id(move.taken))),
+                              parts=[f"give:{n}:{s}" for n, s in given] + [f"take:{n}:{s}" for n, s in move.added.items()],
+                              when=[move.level] * len(given) + [move.since.get(n, move.level) for n in move.added]))
         if loose:
-            names = ", ".join(dict.fromkeys(self._line(n)[0] for n in loose))
-            steps.append(Step(f"in:{sorted(loose)}", f"Fill in {_count(len(loose), 'small passive', 'small passives')}", f"{self._price({n: s for n, (s, _) in loose.items()})} · {names}",
-                              [self._timed_line(n, *found) for n, found in loose.items()], safe=calm, level=since if since > self.me.level else 0,
-                              parts=[f"take:{n}:{s}" for n, (s, _) in loose.items()], when=[m.since.get(n, m.level) for n, (_, m) in loose.items()]))
+            found = [(n, s, m) for m in loose for n, s in m.added.items()]
+            since = loose[0].level
+            steps.append(Step(f"in:{sorted(n for n, _, _ in found)}", f"Take {_count(len(found), 'small passive', 'small passives')}", "",
+                              [self._take_line(*one, near=True) for one in found], level=since if since > now else 0,
+                              safe=all(self._still_wears(position.get(id(m.taken))) for m in loose),
+                              parts=[f"take:{n}:{s}" for n, s, _ in found], when=[m.since.get(n, m.level) for n, _, m in found]))
         first, last = min([moves[0].level, *moves[0].since.values()]), moves[-1].level
         gold = sum(len(m.removed) * self._respec_price(m.level) for m in moves)
-        return Phase(title or self._levels(first, last), detail, steps, last, moves[-1].taken, moves, gold)
+        return Phase(title_of or self._levels(first, last), detail, steps, last, moves[-1].taken, moves, gold)
 
-    @staticmethod
-    def _price(added):
-        """Puntos que cuesta, por conjunto de armas si no son todos comunes."""
-        sets = list(added.values())
-        if not any(sets):
-            return _count(len(sets), "shared point", "shared points")
-        return " and ".join(f"{sets.count(n)} {_pool(n)}" for n in sorted(set(sets)))
+    def _placed(self, node, weapon_set, near):
+        """Entre paréntesis, cómo encontrar una pasiva: muchas pequeñas se llaman igual."""
+        where = [f"weapon set {weapon_set}"] if weapon_set else []
+        if near and not self.tree.nodes[node].is_goal and (place := self._landmark(node)):
+            where.append(place[0].lower() + place[1:])
+        return f" ({', '.join(where)})" if where else ""
+
+    def _refund_line(self, node, weapon_set):
+        name, text = self._line(node)
+        return f"Refund {name}{self._placed(node, weapon_set, True)}", text
+
+    def _take_line(self, node, weapon_set, move, near=False):
+        """Una pasiva por asignar, con el nivel que da su punto si hay que esperarlo."""
+        name, text = self._line(node)
+        level = move.since.get(node, move.level)
+        return f"Take {name}{self._placed(node, weapon_set, near)}", " · ".join(filter(None, (f"Level {level}" if level > self.me.level else "", text)))
 
     def _still_wears(self, index):
         """Si hasta ese estado del árbol se puede seguir llevando todo lo que se lleva ahora, sin esperar a las piezas del plan."""
@@ -1178,8 +1205,7 @@ class _Planner:
                         if title in available and title not in gems and easier and not {g.name for g in easier} & set(gems)]
             surplus = [(f"Remove {g}", "") for g in gems if g not in names and g not in standing] if missing else []
             if missing:
-                summary = f"{_count(len(missing), 'support gem', 'support gems')} to add"
-                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, orb, detail))), missing + surplus, item.entry,
+                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (orb, detail))), missing + surplus, item.entry,
                                           parts=[f"{'gem' if row.startswith('Add ') else 'drop'}:{name}:{row.split(' ', 1)[1]}" for row, _ in missing + surplus])))
         if not wanted:
             return steps, rare, []
@@ -1870,7 +1896,14 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
         return "now" if mark.level <= now else f"at level {mark.level}"
 
     def todo(mark, verb):
-        return "" if mark.key in done else f"{mark.place}: {verb} {when(mark)}"
+        if mark.key in done:
+            return ""
+        if not focus:
+            return f"{mark.place}: {verb} {when(mark)}"
+        # Primero la orden; su sitio en el plan, al final.
+        start = ("LATER, you postponed it" if mark.key in focus.postponed else "LATER, not yet" if waits(mark) and mark.level <= now else
+                 "DO NOW" if mark.level <= now else f"AT LEVEL {mark.level}")
+        return f"{start}: {verb}\n{_segment(plan, mark.phase)}"
 
     def add(node, weapon_set, start, end, note):
         info = tree.nodes[node]
@@ -1885,8 +1918,9 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
         if node in plan.swaps:
             swap = marks.get((None, f"swap:{node}:{plan.swaps[node]}"))
             if not swap or swap.key not in done:
-                chosen = _red(f"Change its attribute to {plan.swaps[node]} {when(swap) if swap else 'now'}")
-        if text := "\n".join(filter(None, (authored.get((node, weapon_set)), chosen, note))):
+                chosen = _red(f"DO NOW: CHANGE its attribute to {plan.swaps[node]}" if focus and not (swap and waits(swap)) else
+                              f"Change its attribute to {plan.swaps[node]} {when(swap) if swap else 'now'}")
+        if text := "\n".join(filter(None, (note, chosen, _authored(authored.get((node, weapon_set)))))):
             entry["additional_text"] = text
         passives.append(entry)
 
@@ -1910,7 +1944,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                 mark = _Mark(number, f"Phase {number}, step {position}", raw, max(now, step.level))
                 marks.setdefault((id(step.entry) if step.entry else None, key), mark)
                 if key.startswith("take:"):
-                    goal = step.title.removeprefix("Reach ") if step.key.startswith("in:") and step.title.startswith("Reach ") else ""
+                    goal = step.goal
                     node = int(key.split(":")[1])
                     reached[node] = mark, goal and tree.nodes[node].name != goal and f"On the way to {goal}"
                 elif key.startswith("give:"):
@@ -1956,14 +1990,16 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                          step.key not in done and f"{place}: {until_when}")))}))
             elif step.entry:
                 verb = "" if step.slot else f"{step.title} "
+                if focus and step.key.startswith("skill:"):
+                    verb = "get this gem" if step.title.startswith("Get ") else "; ".join(f"{word.lower()} {names}" for word, names in orders(step, done))
                 # Una habilidad que solo hay que ajustar, o con algo ya engarzado, ya la tiene.
                 here = not step.slot and (not step.title.startswith("Get ") or any(key in done for key in step.parts))
                 steps[id(step.entry)] = _Mark(number, place, step.key, step.level or now), todo(mark, verb.strip() or "get it"), waits(mark) and not here
                 if step.slot and step.key not in done:
                     extra.setdefault(id(step.entry), []).extend(_red(text) for text, _ in step.lines if text.startswith(_WARNINGS))
-                elif drop := [text.removeprefix("Remove ") for text, _ in step.lines if text.startswith("Remove ") and f"drop:{gem_name(step.entry.get('id', ''))}:{text.removeprefix('Remove ')}" not in done]:
+                elif not focus and (drop := [text.removeprefix("Remove ") for text, _ in step.lines if text.startswith("Remove ") and f"drop:{gem_name(step.entry.get('id', ''))}:{text.removeprefix('Remove ')}" not in done]):
                     extra.setdefault(id(step.entry), []).append(f"Take out {_listed_text(drop)}")
-        summary += _phase_lines(number, phase, now, focus)
+        summary += _phase_lines(number, phase, now)
     if only_next and focus:
         passives.clear()
         for node, weapon_set, start, note in _next_passives(plan, focus):
@@ -2025,7 +2061,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
         if late and level > item.end:
             return None
         if notes := list(filter(None, (*extra.get(id(item.entry), ()), label))) if mark else []:
-            entry["additional_text"] = "\n".join(filter(None, (field_text(entry, "additional_text"), *notes)))
+            entry["additional_text"] = "\n".join(filter(None, (*reversed(notes), _authored(field_text(entry, "additional_text")))))
         if "inventory_id" in entry and (more := list(filter(None, fitted(item)))):
             entry["additional_text"] = "\n".join(filter(None, (field_text(entry, "additional_text"), *more)))
         if max(level, item.start) > now:
@@ -2052,7 +2088,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                 entry["level_interval"] = [opens, support.end]
             if plain:
                 if note := mark_note(owner, f"gem:{skill}:{title}", "add it"):
-                    entry["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note)))
+                    entry["additional_text"] = "\n".join(filter(None, (note, _authored(field_text(support.entry, "additional_text")))))
                 found.append(entry)
                 continue
             key = f"lineage:{skill}:{gem.name}"
@@ -2063,7 +2099,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
             easier = next((g for g in reversed(simpler_supports(gem)) if g.name not in names), None)
             since = max(lineage, delayed(owner, key) if easier else 0)
             note = f"Lineage gem: get it last.{f' Meanwhile: {easier.name}.' if easier else ''} Where to find it: {where(gem.name)}"
-            entry["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note, mark_note(owner, key, "get it"))))
+            entry["additional_text"] = "\n".join(filter(None, (mark_note(owner, key, "get it"), note, _authored(field_text(support.entry, "additional_text")))))
             split = max(now, start) < since and (since <= support.end or since > lineage)
             if not split or since <= support.end:
                 found.append(entry)
@@ -2077,16 +2113,12 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                                       "additional_text": "\n".join(filter(None, (f"Until you get {gem.name}", mark_note(owner, other, "add it"))))})
         return found
 
-    intro = ["Each passive, gem and item says its phase and step. If it does not, you already have it."]
     if focus and plan.phases:
-        intro = [f"You are in phase {focus.phase} of {len(plan.phases)}: {plan.phases[focus.phase - 1].title}." if len(focus.finished) < len(plan.phases)
-                 else "You have done every phase.", *intro, "It shows the phase you are in: tick its steps in PathCompanion to see the next one."]
-        if only_next:
-            by_key = {step.key: step for phase in plan.phases for step in phase.steps}
-            intro += ["In the tree, only what to do next is lit: take the ones you do not have and refund the ones you have. Hover them to see which.",
-                      *(f"Next in the tree: {_build_line(by_key[key], done)}" for key in focus.tree)]
-    result = {"name": f"{data['name']}{PLAN_SUFFIX}", "description": "\n".join((
-        f"{PLAN_MARK} for level {now}.", *intro, *summary, *meta_lines(read_metas(data)))),
+        text = _now_text(plan, focus, only_next)
+    else:
+        text = [f"THIS FILE COVERS: the whole plan, from level {now} to {MAX_LEVEL}, in {len(plan.phases)} phases. It does not change as you go.",
+                "Each passive, gem and item says its phase and step. If it does not, you already have it.", *summary]
+    result = {"name": f"{data['name']}{PLAN_SUFFIX}", "description": "\n".join((f"{PLAN_MARK} for level {now}.", *text, *meta_lines(read_metas(data)))),
               "passives": sorted(passives, key=lambda p: p["id"])}
     if plan.ascendancy:
         result["ascendancy"] = plan.ascendancy
@@ -2096,43 +2128,101 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
     return result
 
 
+def _authored(text):
+    """La nota del autor de la build, para que no se confunda con lo que pide el plan."""
+    return f"Build note: {text}" if text else ""
+
+
+def _instruction(step, done):
+    """Un paso en una línea, con todo lo que hay que hacer."""
+    found = orders(step, done)
+    if not found:
+        return _build_line(step, done)
+    text = "; ".join(f"{verb} {names}" if not i else f"{verb.lower()} {names}" for i, (verb, names) in enumerate(found))
+    if step.key.startswith("in:"):
+        return f"{text}{f', towards {step.goal}' if step.goal and step.goal not in text else ''}"
+    if len(found) == 1 and found[0][0] in ("Runes", "Change"):
+        text = found[0][1]
+    if step.key.startswith("skill:"):
+        name = step.title.removeprefix("Adjust ")
+        return f"{name}: {text}" if name != step.title else f"{step.title} {text[0].lower()}{text[1:]}"
+    return f"{step.title}: {text}"
+
+
+def _segment(plan, number):
+    """A qué tramo del plan pertenece algo."""
+    return f"Phase {number} of {len(plan.phases)}: {plan.phases[number - 1].title}"
+
+
+def _now_text(plan, focus, only_next):
+    """La descripción del .build que sigue al personaje: qué hacer ahora, en los próximos niveles y después."""
+    by_key = {step.key: step for phase in plan.phases for step in phase.steps}
+    if len(focus.finished) >= len(plan.phases):
+        return ["You have done every phase."]
+    last = max((level for level, _ in focus.ahead), default=plan.level)
+    span = f"level {plan.level}, where you are, and what to add up to level {last}" if last > plan.level else f"level {plan.level}, where you are"
+    tree = next((number for number, phase in enumerate(plan.phases, 1) if any(step.key in focus.tree for step in phase.steps)), 0)
+    lines = [f"YOU ARE IN: {_segment(plan, focus.phase)}", f"THIS FILE COVERS: {span}. It is not the final build: it moves on with you."]
+    if only_next:
+        lines.append(f"ITS TREE SHOWS: only the next change, from {_segment(plan, tree)}" if tree else "ITS TREE SHOWS: nothing to change for now")
+    else:
+        lines.append(f"ITS TREE SHOWS: your passives as they should be in {_segment(plan, focus.phase)}")
+    groups = {"PASSIVES": [], "GEMS": [], "GEAR AND THE REST": []}
+    for key in focus.now:
+        kind = key.partition(":")[0]
+        groups["PASSIVES" if kind in ("in", "swap", "option", "trial") or kind.startswith("ascend") else
+               "GEMS" if kind in ("skill", "sockets", "lineage", "gem-attributes", "unused") else "GEAR AND THE REST"].append(_instruction(by_key[key], focus.done))
+    for title, some in groups.items():
+        if some:
+            lines += ["", f"DO NOW: {title}", *(f"{number}. {text}" for number, text in enumerate(some, 1))]
+    if not focus.now:
+        lines += ["", f"Nothing else to do at level {plan.level}."]
+    if focus.ahead:
+        lines += ["", "NEXT LEVELS"]
+        for level, found in focus.ahead:
+            things = [_instruction(step, focus.done | set(step.parts) - set(some)) for _, step, some in found]
+            lines.append(f"Level {level}: {'. '.join(things)}")
+    lines += ["", "HOW TO READ THE TREE"]
+    lines += ["Only what to do next is lit.", "Lit and you do not have it: take it.", "Lit and you already have it: refund it or change it. Its note says which."] if only_next else [
+        "It shows the tree of the phase you are in. Each note says what to do. No note: you already have it."]
+    lines.append("Tick what you do in PathCompanion and this file moves on to the next thing.")
+    later = [phase.title for number, phase in enumerate(plan.phases, 1) if number > focus.phase and number not in focus.finished]
+    return [*lines, *(("", f"AFTER THAT: {', '.join(dict.fromkeys(re.sub(r' [(][0-9]+ of [0-9]+[)]', '', t) for t in later))}") if later else ()), ""]
+
+
 def _next_passives(plan, focus):
     """[(pasiva, conjunto, nivel desde el que se enseña, nota)]: el siguiente cambio del árbol y, si no queda nada por reasignar, un punto por nivel."""
     now, found = plan.level, []
-    steps = [step for phase in plan.phases for step in phase.steps]
     hidden = focus.done | focus.postponed
-    left = [(step, key) for step in steps if step.key.startswith(("in:", "out:")) for key in step.parts if key not in hidden]
+    phases = {step.key: number for number, phase in enumerate(plan.phases, 1) for step in phase.steps}
+    left = [(step, key) for phase in plan.phases for step in phase.steps if step.key.startswith("in:") for key in step.parts if key not in hidden]
     first = [(step, key) for step, key in left if step.key in focus.tree]
     # Con cambios pendientes, el árbol de los siguientes niveles aún no se sostiene.
-    later = [] if any(step.first <= now for step, _ in left) else [found for found in left if found[0].key not in focus.tree and found[0].key.startswith("in:")]
+    later = [] if any(step.first <= now for step, _ in left) else [one for one in left if one[0].key not in focus.tree]
     for step, key in first + later:
+        level = step.when[step.parts.index(key)]
         kind, node, weapon_set = key.partition("#")[0].split(":")
-        level = step.when[step.parts.index(key)] if step.when else step.level
+        start = f"AT LEVEL {level}" if level > now else "DO NOW"
+        turn = [k for s, k in first if s is step].index(key) + 1 if step.key in focus.tree else 0
+        order = f" ({turn} of {sum(s is step for s, _ in first)})" if turn and level <= now and len(step.parts) > 1 else ""
+        away = step.goal and load_tree().nodes[int(node)].name != step.goal
         if kind == "give":
-            note = _red(f"Refund it {f'at level {level}' if level > now else 'now'}") + f"\n{step.detail.rpartition(' · ')[2].capitalize()}"
+            taken = next((names for verb, names in orders(step, focus.done) if verb == "Take"), "")
+            note = _red(f"{start}{order}: REFUND this passive") + f"\nIts point goes to: {step.goal or taken}"
         else:
-            goal = step.title.removeprefix("Reach ") if step.title.startswith("Reach ") else ""
-            note = "Take it " + (f"at level {level}" if level > now else "now")
-            note += f"\nOn the way to {goal}" if goal and load_tree().nodes[int(node)].name != goal else ""
+            note = f"{start}{order}: TAKE this passive" + (f"\nIt leads to {step.goal}" if away else "")
+        note += f"\n{_segment(plan, phases[step.key])}"
         found.append((int(node), int(weapon_set), level if (step, key) in later and level > now else now, note))
     return found
 
 
-def _phase_lines(number, phase, now, focus):
-    """Una fase en la descripción del .build: resumida o, si es la de ahora o tiene algo sin hacer de antes, paso a paso."""
+def _phase_lines(number, phase, now):
+    """Una fase en la descripción del .build que enseña el plan entero: resumida o, si es de ahora, paso a paso."""
     label, level = f"Phase {number}: {phase.title}", phase.level
-    if focus and number in focus.finished:
-        return [f"{label}: done"]
     returned = sum(len(m.removed) for m in phase.moves)
     details = [not phase.title.startswith("Level") and f"level {level}", returned and f"refund {_count(returned, 'passive', 'passives')}", phase.gold and f"about {_gold(phase.gold)} gold"]
     details = ", ".join(filter(None, details))
     lines = [f"{label} ({details})" if details else label]
-    if not focus:
-        if level <= now:  # lo de ahora, paso a paso; lo demás lo dice cada elemento
-            lines += [f"  {position}. {_build_line(step)}" for position, step in enumerate(phase.steps, 1)]
-    elif number <= focus.phase:
-        for position, step in enumerate(phase.steps, 1):
-            if step.key not in focus.done | focus.spare:
-                state = " (postponed)" if step.key in focus.postponed else f" (level {step.first})" if step.first > now else ""
-                lines.append(f"  {position}. {_build_line(step, focus.done)}{state}")
+    if level <= now:  # lo de ahora, paso a paso; lo demás lo dice cada elemento
+        lines += [f"  {position}. {_instruction(step, frozenset())}" for position, step in enumerate(phase.steps, 1)]
     return lines

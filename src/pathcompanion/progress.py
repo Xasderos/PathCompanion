@@ -33,7 +33,7 @@ def stamp(key, stamps):
 
 def doubtful(step, doubts):
     """[(clave, texto)] de lo marcado en ese paso que el personaje sigue sin tener."""
-    return [(key, step.lines[i][0].removeprefix("Add ").removeprefix("Remove ") if step.parts else "") for i, key in enumerate(keys(step)) if key in doubts]
+    return [(key, step.lines[i][0].removeprefix("Add ").removeprefix("Remove ").removeprefix("Take ").removeprefix("Refund ") if step.parts else "") for i, key in enumerate(keys(step)) if key in doubts]
 
 
 @dataclass
@@ -72,7 +72,7 @@ class Overview:
     ahead: list = field(default_factory=list)  # [(nivel, [(fase, Step, sus claves para ese nivel)])] de los próximos niveles, vaya por la fase que vaya
 
 
-def _before(step, phase, by_key, finished, tree_phase, stuck):
+def _before(step, phase, by_key, finished, tree_phase, stuck, stops):
     """[(título, pasos)] de lo pendiente que conviene hacer antes. «tree_phase» es la primera fase del árbol sin acabar, porque cada una parte de la anterior, y «stuck», lo que la detiene."""
     kind, _, rest = step.key.partition(":")
     found = []
@@ -88,13 +88,20 @@ def _before(step, phase, by_key, finished, tree_phase, stuck):
         if other is step:
             break
         first = other.key.partition(":")[0]
-        if not finished(other) and (first == "attributes" or first == "out" and kind == "in" or
+        if not finished(other) and (first == "attributes" or kind == "in" and stops(other) or
                                     first in ("trial", "ascend", "ascend-clear", "ascend-out") and kind.startswith("ascend")):
             found.append((other.title, [other]))
     return found
 
 
-def _held(plan, aside):
+def _put_off(step, checks, aside):
+    """Si todo lo que queda de él está pospuesto. En un cambio del árbol basta con lo que se devuelve: sin esos puntos no se asigna nada."""
+    left = [key for key in keys(step) if key not in checks]
+    given = [key for key in left if key.startswith("give:") and step.key.startswith("in:")]
+    return all(key in aside for key in given or left)
+
+
+def _held(plan, checks, aside):
     """{clave de un paso: el pospuesto que necesita}: sin él, sus pasivas quedan sin conexión o no se podrían usar el equipo o sus gemas."""
     held, nodes, pieces, known, unchanged = {}, set(), set(), set(), set()
     if not aside or not plan.outfit:
@@ -103,6 +110,8 @@ def _held(plan, aside):
     gems = {key for key in aside if area(key) == "gems"}  # las gemas pospuestas no exigen nada
     for step in (s for phase in plan.phases for s in phase.steps):
         some = aside.intersection(keys(step))
+        if some and _put_off(step, checks, aside):
+            some = set(keys(step)) - set(checks)
         found = {int(key.split(":")[1]) for key in some if key.startswith("take:")}
         swaps = {int(key.split(":")[1]) for key in some if key.startswith("swap:")}
         if not found and not swaps and (step.parts or not some):
@@ -129,18 +138,24 @@ def _spread(plan, checks, aside, by_key):
         return all(key in checks for key in keys(step))
 
     def put_off(step):
-        return not finished(step) and all(key in checks or key in aside for key in keys(step))
+        return not finished(step) and _put_off(step, checks, aside)
 
-    held = _held(plan, aside)
+    def stops(step):
+        """Si lo que sigue en el árbol necesita los puntos que devuelve. Un cambio pospuesto entero no: ni los da ni los gasta."""
+        left = [key.partition("#")[0].split(":") for key in keys(step) if key not in checks]
+        given, taken = ([s for kind, _, s in left if kind == which] for which in ("give", "take")) if step.key.startswith("in:") else ([], [])
+        return bool(given) and not (put_off(step) and all(given.count(s) <= taken.count(s) for s in given))
+
+    held = _held(plan, checks, aside)
     # Una pasiva pospuesta no detiene el árbol, salvo lo que dependa de ella («held»); una devolución sí, porque hacen falta sus puntos.
     tree_phase, stuck = None, []
     for phase in plan.phases:
         stuck = [s for s in phase.steps if phase.moves and not finished(s) and (
-            s.key.startswith("out:") or s.key.startswith("in:") and not put_off(s) and s.key not in held)]
+            s.key.startswith("in:") and (stops(s) or not put_off(s) and s.key not in held))]
         if stuck:
             tree_phase = phase
             break
-    needs = {step.key: _before(step, phase, by_key, finished, tree_phase if phase.moves else None, stuck) for phase in plan.phases for step in phase.steps}
+    needs = {step.key: _before(step, phase, by_key, finished, tree_phase if phase.moves else None, stuck, stops) for phase in plan.phases for step in phase.steps}
     # Posponer un requisito pospone lo que lo necesita. No se guarda: al recuperarlo, vuelve todo.
     dragged = {key: step for key, step in held.items() if not finished(by_key[key]) and not put_off(by_key[key])}
     # Los huecos y las gemas de linaje de una habilidad, si aún no se ha conseguido nada de ella.
@@ -248,9 +263,8 @@ def _why(step, piece):
     if step.optional:
         return f"Optional: only if {piece.title} takes you a while." if piece else ""
     if kind == "in":
-        name = step.title.removeprefix("Reach ")
-        return next((detail for title, detail in step.lines if title == name), "")
-    return {"out": "Frees the points for the next steps.", "shortage": "You cannot use them until then.",
+        return next((detail for title, detail in step.lines if step.goal and title.startswith(f"Take {step.goal}")), "")
+    return {"shortage": "You cannot use them until then.",
             "swap": "Costs half a refund, and the rest of your tree stays as it is.",
             "gem-attributes": "You cannot use those gems at that level until then.", "resist-quests": "Permanent, whatever you wear.",
             "unused": "They take up room for the ones in the build."}.get(kind, "")
@@ -300,7 +314,7 @@ def read(plan, checks, postponed=frozenset(), ahead=0):
 
     def put_off(step):
         """Si no queda nada por hacer en él salvo lo pospuesto."""
-        return not finished(step) and all(key in checks or key in aside for key in keys(step))
+        return not finished(step) and _put_off(step, checks, aside)
 
     # Lo que solo hacía falta para lo pospuesto también se pospone, y eso puede cambiar de qué depende lo demás.
     chosen, idle = set(aside), {}
@@ -386,43 +400,45 @@ def read(plan, checks, postponed=frozenset(), ahead=0):
 
 
 def next_tree(plan, view):
-    """Los pasos del siguiente cambio del árbol: qué devolver y hacia qué ir con esos puntos, vaya por la fase que vaya.
-
-    Si todo eso es del tercer conjunto de armas, que el planificador del juego no dibuja, también el cambio que le sigue.
-    """
+    """El siguiente cambio del árbol, vaya por la fase que vaya. Si es todo del tercer conjunto de armas, que el planificador del juego no dibuja, también el que le sigue."""
     found = []
     for phase in plan.phases if view.steps else ():
         for step in phase.steps if phase.moves else ():
-            status = view.steps[step.key].status
-            if status in (DONE, SPARE, POSTPONED):
+            if view.steps[step.key].status in (DONE, SPARE, POSTPONED):
                 continue
-            if not step.key.startswith(("in:", "out:")):  # antes hacen falta atributos
-                return found
-            if not step.safe and phase is not plan.phases[view.current]:  # antes hay que cambiar alguna pieza
+            # Antes hacen falta atributos o cambiar alguna pieza.
+            if not step.key.startswith("in:") or not step.safe and phase is not plan.phases[view.current]:
                 return found
             found.append(step)
-            if step.key.startswith("in:") and any(not key.partition("#")[0].endswith(":3") for key in keys(step)):
+            if any(not key.partition("#")[0].endswith(":3") for key in keys(step)):
                 return found
     return found
 
 
-def focus(plan, checks, postponed=frozenset()):
-    """Por dónde va el plan, para que su .build enseñe esa fase (plan.plan_build)."""
-    view = read(plan, checks, postponed)
+def focus(plan, checks, postponed=frozenset(), ahead=0):
+    """Por dónde va el plan, para que su .build enseñe esa fase y lo que ya se puede hacer de otras (plan.plan_build)."""
+    view = read(plan, checks, postponed, ahead)
     found = Focus(view.current + 1, set(checks), set(postponed) - set(checks), set(), {n for n, phase in enumerate(view.phases, 1) if phase.status == DONE})
-    for step in (step for phase in plan.phases for step in phase.steps):
-        status = view.steps[step.key].status
-        if status == DONE:
-            found.done.add(step.key)
-        elif status == SPARE:
-            found.spare.add(step.key)
-        elif status == POSTPONED:
-            found.postponed |= {step.key, *keys(step)} - found.done
-        elif status == READY and step.key.startswith(("in:", "ascend-in:")):
-            found.open |= set(keys(step))
-    following = next_tree(plan, view)
-    found.tree = [step.key for step in following]
-    found.open |= {key for step in following if step.safe for key in keys(step)}
+    found.tree = [step.key for step in next_tree(plan, view)]
+    found.ahead = view.ahead
+    proposed = {step.key for _, step in view.next}
+    for number, phase in enumerate(plan.phases):
+        for step in phase.steps:
+            state = view.steps[step.key]
+            if state.status == DONE:
+                found.done.add(step.key)
+            elif state.status == SPARE:
+                found.spare.add(step.key)
+            elif state.status == POSTPONED:
+                found.postponed |= {step.key, *keys(step)} - found.done
+            elif state.status == READY:
+                kind = step.key.partition(":")[0]
+                if kind in ("in", "ascend-in") or kind in ("skill", "sockets") and not step.late:  # no estorban a lo que se lleva
+                    found.open |= {step.key, *keys(step)}
+                if step.key in found.tree if kind == "in" else step.key in proposed or not state.optional and not step.late and (
+                        number == view.current or kind in ("skill", "sockets") or _side(step) == "ascendancy"):
+                    found.now.append(step.key)
+    found.open |= {key for phase in plan.phases for step in phase.steps if step.key in found.tree and step.safe for key in keys(step)}
     return found
 
 

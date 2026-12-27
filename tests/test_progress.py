@@ -8,7 +8,7 @@ from pathcompanion.attributes import Coming, GemStep, Outfit, State, wear
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
 from pathcompanion.passives import all_gems, connected, points_at
-from pathcompanion.plan import Phase, Plan, Step, make_plan
+from pathcompanion.plan import Phase, Plan, Step, make_plan, orders, plan_build
 from pathcompanion.pob import Build, Skill
 from pathcompanion.progress import DONE, LATER, POSTPONED, READY, SPARE, WAITING, achieved, area, doubtful, focus, keys, news, read
 from pathcompanion.settings import save_folder
@@ -85,7 +85,7 @@ class OverviewTest(unittest.TestCase):
         view = read(made, set())
         self.assertEqual((view.steps[path.key].status, view.next, view.current), (READY, [(0, belt), (1, path)], 0))
         self.assertIn("until level 53", view.steps[path.key].note)
-        self.assertEqual(focus(made, set()).open, set(path.parts))
+        self.assertEqual(focus(made, set()).open, {path.key, *path.parts})
         self.assertEqual(read(made, {"take:1:0"}).steps[path.key].status, LATER)
 
     def test_a_real_plan_uses_every_new_level(self):
@@ -97,6 +97,30 @@ class OverviewTest(unittest.TestCase):
         for level, found in ahead:
             spent += sum(k.startswith("take:") for _, _, some in found for k in some)
             self.assertEqual(spent, points_at(level) - points_at(60))
+
+    def test_the_build_says_what_to_do_and_what_it_covers(self):
+        me = Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), [])
+        data = build(grow(START, 110))
+        made = make_plan(me, data)
+        now = focus(made, set(), set(), 5)
+        text = plan_build(made, data, focus=now, only_next=True)["description"].split("\n")
+        step = next(s for s in steps(made) if s.key == now.tree[0])
+        number = next(n for n, p in enumerate(made.phases, 1) if step in p.steps)
+        self.assertIn(f"YOU ARE IN: Phase {now.phase} of {len(made.phases)}: {made.phases[now.phase - 1].title}", text)
+        self.assertIn(f"ITS TREE SHOWS: only the next change, from Phase {number} of {len(made.phases)}: {made.phases[number - 1].title}", text)
+        self.assertTrue(any(line.startswith("THIS FILE COVERS: level 70") for line in text))
+        # Cada cambio es un solo paso: lo que se devuelve y lo que se asigna con esos puntos.
+        swap = next(s for s in steps(made) if any(k.startswith("give:") for k in s.parts))
+        self.assertEqual([verb for verb, _ in orders(swap)], ["Refund", "Take"])
+        self.assertEqual([verb for verb, _ in orders(swap, {k for k in swap.parts if k.startswith("give:")})], ["Take"])
+
+    def test_a_whole_swap_can_be_left_for_later(self):
+        lines, parts = [("Refund A", ""), ("Take B", "")], ["give:1:0", "take:2:0"]
+        swap, other = Step("in:2:0", "Swap", lines=lines, parts=parts), Step("in:4:0", "Other", lines=lines, parts=["give:3:0", "take:4:0"])
+        made = plan(("Tree", [swap, other]))
+        self.assertEqual(read(made, set()).steps[other.key].status, WAITING)
+        self.assertEqual(read(made, set(), set(parts)).steps[other.key].status, READY)  # ni da puntos ni los gasta
+        self.assertEqual(read(made, set(), {"give:1:0"}).steps[swap.key].status, POSTPONED)
 
     def test_each_tree_phase_follows_the_one_before(self):
         me = Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), [])
@@ -138,23 +162,25 @@ class OverviewTest(unittest.TestCase):
         me = Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), [])
         made = make_plan(me, build(grow(START, 110)))
         tree = [p for p in made.phases if p.moves]
-        out = {k for s in tree[0].steps if s.key.startswith("out:") for k in keys(s)}
+        out = {k for s in tree[0].steps for k in keys(s) if k.startswith("give:")}
         reach = [s for s in tree[0].steps if s.key.startswith("in:")]
         view = read(made, out | {k for s in reach[1:] for k in keys(s)}, set(keys(reach[0])))
         self.assertEqual(view.phases[made.phases.index(tree[0])].status, POSTPONED)
         states = {id(s.passives): s for s in made.outfit.states}
-        away = {int(k.split(":")[1]) for k in keys(reach[0])}
+        away = {int(k.split(":")[1]) for k in keys(reach[0]) if k.startswith("take:")}
         for phase in tree[1:2]:
             left = {n for n in states[id(phase.passives)].passives if n not in away}
             reached = set(connected(TREE, START, dict.fromkeys(left, 0)))
             for step in (s for s in phase.steps if s.key.startswith("in:")):
-                cut = any(int(k.split(":")[1]) not in reached for k in keys(step))
+                cut = any(int(k.split(":")[1]) not in reached for k in keys(step) if k.startswith("take:"))
                 self.assertEqual(view.steps[step.key].after == reach[0].title, cut, step.title)
         # Una devolución pospuesta sí lo detiene: harían falta sus puntos.
         view = read(made, set(), out)
-        self.assertEqual({view.steps[s.key].status for p in tree for s in p.steps}, {POSTPONED})
+        swaps = [s for s in tree[0].steps if out.intersection(s.parts)]
+        self.assertEqual({view.steps[s.key].status for s in swaps}, {POSTPONED})  # sin esos puntos, tampoco lo que se iba a asignar
+        self.assertEqual(view.phases[made.phases.index(tree[0])].status, POSTPONED)
         # A medias, lo demás de esa devolución se puede seguir haciendo.
-        several = next(s for p in tree for s in p.steps if s.key.startswith("out:") and len(s.parts) > 1)
+        several = next(s for p in tree for s in p.steps if sum(k.startswith("give:") for k in s.parts) > 1)
         view = read(made, set(), {several.parts[0]})
         self.assertNotIn(POSTPONED, {view.steps[s.key].status for p in tree for s in p.steps})
 

@@ -218,7 +218,7 @@ Las fases son:
 
 Las fases son un orden de prioridad, no una cola: mientras consigues equipo o gemas sigues subiendo de nivel, y esos puntos tienen su sitio sin esperar a que acabes la fase (ver «As you level up», en «Seguir el plan»). Si aún tienes pasivas por reasignar, eso va antes: los puntos nuevos parten de ese árbol.
 
-Reasignar tampoco tiene que esperar. El plan lo reparte en cambios pequeños, cada uno con lo que se devuelve y la notable a la que lleva («Refund 2 shared passives · to take X», «Reach X»), y puedes ir haciéndolos mientras consigues equipo y gemas. Solo esperan los que te impedirían llevar algo que llevas puesto.
+Reasignar tampoco tiene que esperar. El plan lo reparte en cambios pequeños, cada uno con lo que se devuelve y la notable a la que lleva («Refund 2 and take 3 passives to reach X», con la lista de cada cosa), y puedes ir haciéndolos mientras consigues equipo y gemas. Solo esperan los que te impedirían llevar algo que llevas puesto.
 
 ### Cuándo conviene cambiar antes el árbol
 
@@ -235,25 +235,28 @@ Que el atributo se pueda cambiar sin devolver la pasiva, y por la mitad de oro, 
 
 Al guardar el plan como `.build`, cada elemento dice en el planificador del juego qué hacer con él:
 
-- **Pasivas**: fase, paso y nivel en que se asignan («Phase 3, step 2: take it now»), hacia qué notable van, qué atributo elegir y, en rojo, cuál cambiar o a qué nivel devolverla. Las que conservas solo por tu equipo también lo dicen.
+- **Pasivas**: si toca ahora, a qué nivel o más tarde, hacia qué notable van, qué atributo elegir y, en rojo, cuál cambiar o a qué nivel devolverla. Las que conservas solo por tu equipo también lo dicen.
 - **Gemas y piezas**: cuándo conseguir cada habilidad, gema de asistencia, pieza, runa y unción, y en rojo los atributos que necesitas antes.
-- **Descripción**: los pasos de tu nivel actual, uno a uno. Lo que hay que devolver ahora solo aparece ahí, porque el formato no permite marcarlo en el árbol.
+- **Descripción**: qué tramo del plan es y qué hacer, paso a paso.
 
-Lo que no lleva fase ya lo tienes.
+Lo que no lleva ninguna de esas notas ya lo tienes.
+
+**La descripción dice qué tramo es y qué hacer.** Empieza por «YOU ARE IN» (tu fase), «THIS FILE COVERS» (los niveles que abarca) y «ITS TREE SHOWS» (de qué fase es lo que se ve en el árbol). Después, «DO NOW», separado en pasivas, gemas y equipo; «NEXT LEVELS», en qué gastar cada nivel; cómo leer el árbol, y «AFTER THAT», lo que viene luego.
 
 **Solo enciende lo que toca.** El planificador ilumina igual lo que ya tienes y lo que te falta, así que el archivo no lleva las pasivas que ya tienes. Lo que veas encendido es lo siguiente que hacer:
 
-- **No la tienes**: asígnala. Al pasar el ratón dice «Take it now», o el nivel, y hacia qué notable va.
-- **Ya la tienes**: devuélvela. Lo dice en rojo («Refund it now») y para qué.
+- **No la tienes**: asígnala («DO NOW (4 of 6): TAKE this passive»). El número es el orden dentro del cambio.
+- **Ya la tienes**: devuélvela. Lo dice en rojo («DO NOW (1 of 6): REFUND this passive») y a qué va su punto. Si lo que toca es cambiarle el atributo, pone «CHANGE its attribute».
 
 Se enseña un cambio cada vez, hasta la siguiente notable: márcalo en la app y el archivo pasa al siguiente. Sin nada que reasignar, al subir de nivel se enciende el punto de cada nivel. Las del tercer conjunto de armas no se pueden dibujar y salen en la descripción. Con «Light up only what to do next» desactivado en «Settings», se ve el árbol entero de tu fase.
+
+**Todas las notas empiezan por la orden**: «DO NOW», «AT LEVEL 75», «LATER, not yet» o «LATER, you postponed it», y debajo dicen de qué fase son. Lo que ya había escrito el autor de la build va al final, como «Build note».
 
 **Sigue tu fase.** A tu nivel, el archivo enseña el árbol, las gemas y el equipo de la fase por la que vas:
 
 - Lo que marcas como hecho se queda, sin nota.
-- Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. La excepción son las pasivas para las que ya tienes puntos libres, que se enseñan aunque vayas por otra fase; las de los próximos niveles aparecen una a una al subir. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
+- Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. La excepción son las gemas que ya puedes usar, los puntos de ascendencia y las pasivas para las que ya tienes puntos libres, que se enseñan aunque vayas por otra fase; las de los próximos niveles aparecen una a una al subir. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
 - Mientras la pieza o la gema definitiva sea de otra fase, en su sitio sale la provisional.
-- La descripción dice en qué fase estás y qué pasos te quedan en ella.
 
 La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él o equipas una pieza; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
 
@@ -358,7 +361,7 @@ Se desactiva en «Settings» con «Explain how to craft gear».
 
 Arriba del todo está lo que importa ahora:
 
-- **«Do next»**: lo que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Lleva el primer paso de cada cosa (árbol, ascendencia, gemas, equipo…), para avanzar en varias a la vez, y al menos tres si los hay. Púlsalos para ir a su sitio en el plan.
+- **«Do now»**: lo que ya puedes hacer a tu nivel, con todo lo que hay que devolver, asignar, quitar o añadir y, si ayuda a decidir, el motivo. Lleva el primer paso de cada cosa (árbol, ascendencia, gemas, equipo…), para avanzar en varias a la vez, y al menos tres si los hay. Púlsalos para ir a su sitio en el plan.
 - **«As you level up»**: en qué gastar cada uno de los próximos niveles, vayas por la fase que vayas: pasivas, gemas y piezas. Márcalos al llegar, sin tener que actualizar antes el personaje. Se enseñan cinco niveles; se cambia en «Settings», «Levels to plan ahead» (0 lo oculta).
 - **«Progress»**: cuántos pasos llevas de todo el plan y cuánto de la build tiene ya tu personaje. Las notas del plan están plegadas en «What this plan takes into account».
 
@@ -377,7 +380,7 @@ En cada paso puede poner:
 
 **Marcar.** Las pasivas, gemas, runas y recompensas de un paso tienen cada una su casilla, así que puedes marcarlas según las consigues; con todas, el paso queda hecho. Las marcas se conservan aunque cambies el número de pasivas por fase. Al completar una fase, un aviso dice cuál es la siguiente y permite deshacerlo.
 
-**Posponer.** El botón del reloj deja para más adelante un paso o una sola de sus partes (una pasiva, una gema…), en la ventana y en el panel sobre el juego. Lo pospuesto sale de «Do next», no te retiene en su fase y queda en la lista «Postponed» de la ventana, pero sigue contando como pendiente. Todo lo pospuesto, también lo arrastrado, se ve con una franja dorada. «Resume» o la flecha lo recuperan; marcarlo como hecho, también.
+**Posponer.** El botón del reloj deja para más adelante un paso o una sola de sus partes (una pasiva, una gema…), en la ventana y en el panel sobre el juego. Lo pospuesto sale de «Do now», no te retiene en su fase y queda en la lista «Postponed» de la ventana, pero sigue contando como pendiente. Todo lo pospuesto, también lo arrastrado, se ve con una franja dorada. «Resume» o la flecha lo recuperan; marcarlo como hecho, también.
 
 Al posponer algo se pospone también lo que lo necesita, que lo dice con «Postponed with: X» y vuelve solo al recuperarlo: las pasivas a las que se llega por ella, las runas de esa pieza, las pasivas que gastan los puntos de esa devolución, lo que sigue a esa prueba de ascendencia, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. También las piezas provisionales y las que solo dan resistencias, y los pasos de gemas que se quedarían sin los atributos que exigen al nivel al que el plan las cuenta; de varias opciones para un hueco, basta con que puedas llevar una. 
 
@@ -393,7 +396,7 @@ Las gemas nunca detienen el árbol, porque siempre puedes usarlas a un nivel men
 
 En «Builds», pulsa la estrella de una build para marcarla como objetivo de tu personaje. Después asigna un atajo a «Show or hide the plan»: muestra u oculta un panel con los pasos, independiente del de los objetos. Los dos pueden estar a la vez.
 
-El panel enseña una fase cada vez, empezando por la primera en la que puedas hacer algo; la barra es el avance de todo el plan. Las flechas cambian de fase y «Go to current» vuelve a la que toca. Debajo de la fase, «Also possible now» lleva a lo que puedes adelantar de otras y «As you level up» dice en qué gastar los próximos niveles. Las casillas son las mismas que en la ventana, y la flecha de cada paso muestra sus detalles. Al completar una fase pasa a la siguiente, con un botón para deshacerlo; se quita en «Settings», «Move on when a phase is done». No se oculta solo. Su posición se elige en «Settings».
+El panel se abre en «Do now»: lo que puedes hacer a tu nivel y, debajo, «As you level up», en qué gastar los próximos niveles. Las flechas recorren el plan entero, fase a fase, y «Do now» vuelve al principio. La barra es el avance de todo el plan. Las casillas son las mismas que en la ventana, y la flecha de cada paso muestra sus detalles. Al completar una fase pasa a la siguiente, con un botón para deshacerlo; se quita en «Settings», «Move on when a phase is done». No se oculta solo. Su posición se elige en «Settings».
 
 ### Saber si compensa llevar un objeto
 

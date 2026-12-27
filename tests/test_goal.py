@@ -353,10 +353,10 @@ class PlansTest(unittest.TestCase):
             return next(s for s in parse(path.read_bytes())["inventory_slots"] if s.get("unique_name") == name)["additional_text"]
 
         before = [k for s in self.plans.load().plan.phases[0].steps for k in s.parts or [s.key]]
-        self.assertIn("get it after phase 1", note("Goldrim"))
+        self.assertIn("LATER, not yet: get it\nPhase 2 of ", note("Goldrim"))
         self.plans.check("one.build", before, True)
         self.assertEqual(self.plans.follow(), "")
-        self.assertIn("get it now", note("Goldrim"))
+        self.assertIn("DO NOW: get it", note("Goldrim"))
         step = next(s for p in self.plans.load().plan.phases for s in p.steps if "Goldrim" in s.title)
         self.plans.check("one.build", [step.key], True)
         self.assertEqual(self.plans.follow(), "")
@@ -369,7 +369,7 @@ class PlansTest(unittest.TestCase):
         equipment.rename_build(self.db, "one.build", "two.build")
         self.plans.check("two.build", [step.key], False)
         self.assertEqual(self.plans.follow(), "")
-        self.assertIn("get it now", note("Goldrim"))
+        self.assertIn("DO NOW: get it", note("Goldrim"))
 
     def test_a_saved_plan_changed_by_someone_else_is_left_alone(self):
         character = equipment.import_build(self.db, "Prueba", parse_build(XML))
@@ -397,7 +397,7 @@ class PlansTest(unittest.TestCase):
         self.assertEqual((self.plans.unlinked("one.build"), self.plans.follow()), (old.name, ""))
         with patch.object(Library.__init__, "__defaults__", (lambda path: path.unlink(),)):
             self.assertEqual(self.plans.save_file("one.build"), (old, True))
-        self.assertIn("You are in phase 1", old.read_text())
+        self.assertIn("YOU ARE IN: Phase 1", old.read_text())
         self.assertEqual((self.plans.unlinked("one.build"), len(list(self.folder.iterdir()))), ("", 2))
         # El de otro personaje no se toca.
         other = equipment.import_build(self.db, "Otro", parse_build(XML))

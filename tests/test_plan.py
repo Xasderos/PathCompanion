@@ -272,7 +272,7 @@ class PlanTest(unittest.TestCase):
         data = build(common | {ends[2]: 2} | {third: 0}, ascendancy="Duelist1")
         plan = make_plan(me, data)
         self.assertEqual(plan.progress[:2], [("Shared passives", 30, 30), ("Weapon set 2 passives", 0, 1)])
-        self.assertIn("1 weapon set 2" if not TREE.nodes[ends[2]].is_goal else "point", steps(plan)[0].detail)
+        self.assertIn("(weapon set 2", steps(plan)[0].lines[0][0])
         # Knight no tiene tercer conjunto: sus pasivas se devuelven en la fase de ascendencia.
         plan = make_plan(me, build(common, ascendancy="Duelist2"))
         self.assertEqual(plan.phases[0].steps[1].title, "Refund 2 weapon set 3 passives")
@@ -363,9 +363,9 @@ class PlanTest(unittest.TestCase):
                     else:
                         expected.pop(int(node), None)
                 self.assertEqual(tree, expected)
-                self.assertIn(f"You are in phase {number} of {len(plan.phases)}", text)
-                self.assertEqual({e["additional_text"].partition(",")[0] for e in entries.values()
-                                  if "take it now" in e.get("additional_text", "") and TREE.by_id[e["id"]] not in spend} - {f"Phase {number}"}, set())
+                self.assertIn(f"YOU ARE IN: Phase {number} of {len(plan.phases)}: {phase.title}", text)
+                self.assertEqual({e["additional_text"].split("\n")[1] for e in entries.values()
+                                  if "DO NOW: take it" in e.get("additional_text", "") and TREE.by_id[e["id"]] not in spend} - {f"Phase {number} of {len(plan.phases)}: {phase.title}"}, set())
             self.assertEqual(shown(100, checks)[0], plan.phases[-1].passives)
             checks |= {k for s in phase.steps for k in keys(s)}
         tree, entries, text = shown(90, checks)
@@ -381,7 +381,7 @@ class PlanTest(unittest.TestCase):
         me = Build("Ranger", "", 90, {}, grow(TREE.starts["Ranger"], 90, 2))
         data = build(grow(TREE.starts["Ranger"], 113, 1))
         plan, checks, taken = make_plan(me, data), set(), dict(me.passives)
-        tree_steps = [s for p in plan.phases for s in p.steps if s.key.startswith(("in:", "out:"))]
+        tree_steps = [s for p in plan.phases for s in p.steps if s.key.startswith("in:")]
         for _ in range(len(tree_steps)):
             following = focus(plan, checks)
             if not following.tree:
@@ -392,7 +392,7 @@ class PlanTest(unittest.TestCase):
             self.assertEqual({int(k.split(":")[1]) for k in some}, lit.keys())
             for key in some:
                 node = int(key.split(":")[1])
-                self.assertIn("Refund it" if key.startswith("give:") else "Take it", lit[node]["additional_text"])
+                self.assertIn("REFUND this" if key.startswith("give:") else "TAKE this", lit[node]["additional_text"])
                 self.assertEqual(node in taken, key.startswith("give:"))
             for key in some:
                 node = int(key.split(":")[1])
@@ -421,7 +421,7 @@ class PlanTest(unittest.TestCase):
             slots = plan_build(plan, data, focus=focus(plan, done))["inventory_slots"]
             belt = next(s for s in slots if s.get("unique_name") == "Headhunter")
             self.assertEqual(belt.get("level_interval", [1])[0] <= self.me.level, True)
-            self.assertIn("get it now", belt["additional_text"])
+            self.assertIn("DO NOW: get it", belt["additional_text"])
 
     def test_respec_gold_follows_the_level(self):
         target = grow(TREE.starts["Ranger"], 40, 1)
@@ -910,8 +910,8 @@ class EarlyTreeTest(unittest.TestCase):
                         self.assertIn(f"Phase {number}, step {position}: take it", " ".join(notes[int(node)]))
                     elif kind == "give" and step.level:
                         self.assertIn(f"Refund it at level {step.level}", " ".join(notes[int(node)]))
-        refund = next(s for s in steps(plan) if s.key.startswith("out:") and not s.level)
-        self.assertIn(f"{refund.title}: {refund.lines[0][0]}", result["description"])
+        refund = next(s for s in steps(plan) if s.lines and s.lines[0][0].startswith("Refund ") and not s.level)
+        self.assertIn(refund.lines[0][0], result["description"])
         self.assertIn("add it now", result["skills"][0]["support_skills"][0]["additional_text"])
         self.assertRegex(result["inventory_slots"][0]["additional_text"], r"Phase \d+, step \d+: get it at level 54")
 
