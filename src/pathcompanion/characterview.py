@@ -4,14 +4,14 @@ from pathlib import Path
 from gi.repository import Adw, Gtk
 
 from pathcompanion.art import class_icon, portrait, slot_icon
-from pathcompanion.goalmodel import GoalTree
+from pathcompanion.goalmodel import GoalTree, worn_base
 from pathcompanion.goalview import adaptive, gem_card, gem_grid
 from pathcompanion.inventory import Inventory, Tile
 from pathcompanion.itemview import column, item_view, label
 from pathcompanion.passives import load_tree
 from pathcompanion.pictures import art_name
 from pathcompanion.treeview import TreeCanvas
-from pathcompanion.upgrades import character_resistances, slot_base
+from pathcompanion.upgrades import character_resistances
 
 RESISTANCE_CAP = 75
 
@@ -89,7 +89,7 @@ class CharacterView(Gtk.Box):
     def _equipment(self, quests):
         tiles = {}
         for slot, item in self._me.equipment.items():
-            base = slot_base(slot, item)
+            base = worn_base(slot, item)
             note = "DPS?" if slot.startswith("Weapon 1") and slot not in self._exact and not item.dps else ""
             tiles[slot] = Tile(item.name, item.rarity.lower(), class_icon("Jewels", item.base or item.name) if slot.startswith("Jewel") else class_icon(*base, item.rarity == "Unique") if base else slot_icon(slot), note,
                                art=art_name(item.name if item.rarity == "Unique" else "", item.base, base[1] if base and base[1] in item.name else ""))

@@ -3,7 +3,8 @@ import unittest
 
 from pathcompanion.affixes import load_data, template
 from pathcompanion.goalmodel import (
-    Affix, GoalGear, GoalTree, _ladders, add_skill, add_support, ladder_text, read_affix, read_piece, remove_entry, replace_gem, slot_bases, slot_uniques)
+    Affix, GoalGear, GoalTree, _ladders, add_skill, add_support, ladder_text, read_affix, read_piece, remove_entry, replace_gem, slot_bases, slot_uniques,
+    worn_base)
 from pathcompanion.passives import load_tree
 from pathcompanion.plan import SLOTS, make_plan
 from pathcompanion.pob import Build, parse_pob_item
@@ -153,6 +154,16 @@ class GearTest(unittest.TestCase):
             data["inventory_slots"].pop()
             gear = GoalGear(data)
             self.assertEqual(gear.create("Charm 6").entry["inventory_id"], inventory)
+
+    def test_worn_magic_flasks_and_charms_know_their_base(self):
+        for slot, name, place in (("Flask 1", "Substantial Transcendent Life Flask of the Medic", ("Life Flasks", "Transcendent Life Flask")),
+                                  ("Flask 2", "Full-bodied Gargantuan Mana Flask of the Sylvan", ("Mana Flasks", "Gargantuan Mana Flask")),
+                                  ("Charm 1", "Investigator's Sapphire Charm of the Medic", ("Charms", "Sapphire Charm"))):
+            item = parse_pob_item(f"Rarity: MAGIC\n{name}\nItem Level: 58\nLevelReq: 50\nImplicits: 0\n20% increased Charges")
+            self.assertEqual(worn_base(slot, item), place)
+            piece = read_piece(slot, {"inventory_id": "Flask1", "additional_text": ""})
+            GoalGear.copy(piece, item)
+            self.assertEqual((piece.item_class, piece.base), place)
 
     def test_copies_what_the_character_wears(self):
         item = parse_pob_item("Rarity: RARE\nDoom Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n+30% to Fire Resistance")

@@ -37,6 +37,11 @@ def magic_base(slot, name):
     return max(found, key=lambda place: len(place[1]), default=None)
 
 
+def worn_base(slot, item):
+    """(clase, base) de lo que se lleva en un hueco, también si es mágico, o None."""
+    return slot_base(slot, item) or magic_base(slot, item.name)
+
+
 def slot_bases(slot):
     """[(clase, base)] que se pueden elegir en un hueco, por clase y de más avanzada a menos."""
     def level(base):
@@ -297,7 +302,7 @@ class GoalGear:
     @staticmethod
     def copy(piece, item):
         """Pone en la build lo que lleva el personaje."""
-        place = slot_base(piece.slot, item) or ("", item.base)
+        place = worn_base(piece.slot, item) or ("", item.base)
         if item.rarity == "Unique":
             piece.set_unique(item.name, *place)
         else:
