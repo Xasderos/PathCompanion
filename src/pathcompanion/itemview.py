@@ -299,12 +299,13 @@ def price_view(market, item, resized=lambda: None):
     return box if market.price(item, arrived) else None
 
 
-def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None):
+def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None, keep=None):
     """Los botones para comparar el objeto y lo que se elija ver, o None si no es equipo.
 
     «equipped» es None si no hay personaje, y «judge» (ver verdict_view), si no se compara con el plan. «checks» dice por hueco qué
     impediría llevar todo el equipo (ver verdict.wear_checks); puede tardar. «save» guarda el objeto
     en un hueco. «first» es la comparación que se ve de entrada: 0 ninguna, 1 la del plan, 2 la del equipo.
+    «keep» permite guardarlo para el plan (ver verdict_view).
     """
     slots = equipment.possible_slots(item.item_class)
     if not slots:
@@ -325,7 +326,7 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
         else:
             content = column(6)
             if plan.get_active():
-                content.append(verdict_view(judge, resized))
+                content.append(verdict_view(judge, resized, keep))
             if table := stats_box(item, {}):
                 content.append(table)
         area.set_child(content)
@@ -483,10 +484,11 @@ def header(item):
     return box
 
 
-def verdict_view(load, resized=lambda: None):
+def verdict_view(load, resized=lambda: None, keep=None):
     """Caja que dice si el objeto mejora el plan. «load» devuelve [Verdict] y puede tardar: se llama con el panel ya a la vista.
 
     [] si el plan no trata esa clase de objeto; un texto, si no se ha podido calcular.
+    «keep» es (la función que devuelve (kept.Fit, si ya está guardado), la que lo guarda o lo quita), o None si no se ofrece.
     """
     box = column(2, "verdict")
     box.append(label("Checking your plan…", "dim"))
@@ -499,12 +501,42 @@ def verdict_view(load, resized=lambda: None):
             box.append(label(found, "dim"))
         elif found:
             _show_verdicts(box, found)
+            if keep and (view := _keep_view(*keep, found)):
+                box.append(view)
         else:
             box.append(label("Your plan does not cover this kind of item.", "dim"))
         resized()
         return GLib.SOURCE_REMOVE
 
     GLib.timeout_add(60, fill)
+    return box
+
+
+def _keep_view(load, store, verdicts):
+    """Dónde encajaría en el plan y el botón para guardarlo en él, o None si no aporta nada."""
+    fit, kept = load()
+    if not (fit.useful or kept or any(v.useful for v in verdicts)):
+        return None
+    box = column(4)
+    box.append(label("In your plan", "section"))
+    if not fit.useful and not kept:  # frente a lo que lleva sí mejora
+        box.append(label("With the items you already kept, it adds nothing.", "dim"))
+        return box
+    box.append(label(fit.text, *([] if fit.placed else ["mixed"])))
+    button = Gtk.ToggleButton(active=kept, halign=Gtk.Align.START)
+
+    def draw():
+        button.set_label("Kept for your plan" if button.get_active() else "Keep for your plan")
+        button.set_tooltip_text("Press to take it out of your plan" if button.get_active() else
+                                "Your plan will count on this item. Nothing changes in the game.")
+
+    def toggled(_):
+        draw()
+        store(button.get_active())
+
+    draw()
+    button.connect("toggled", toggled)
+    box.append(button)
     return box
 
 

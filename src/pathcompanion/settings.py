@@ -21,6 +21,7 @@ DEFAULTS = {
     "resist_goal": 75,   # resistencias elementales que el plan intenta alcanzar antes que nada; 0 para no mirarlas
     "lineage_level": 65, # nivel desde el que el plan propone las gemas de linaje, que no se graban
     "judge": 1,          # al inspeccionar, ofrecer la comparación con el plan hacia la build objetivo
+    "kept_items": 1,     # ofrecer guardar los objetos inspeccionados que encajan en el plan, y contar con ellos en él
     "compare_first": 0,  # comparación que se ve de entrada: 0 ninguna, 1 con el plan, 2 con lo equipado
     "plan_horizontal": 0, # posición del panel del plan, como la del otro
     "plan_vertical": 0,

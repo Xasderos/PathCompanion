@@ -17,16 +17,17 @@ def _plain(row, title, detail):
 class PlanDialog(Adw.Dialog):
     """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
 
-    «trade» crea el buscador en trade de algo parecido a un objeto (itemview.sample_search). «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites.
+    «trade» crea el buscador en trade de algo parecido a un objeto (itemview.sample_search). «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites. «drop» quita un objeto guardado (kept.Fit).
     """
 
-    def __init__(self, build_name, load, check, export, trade, price, options, save):
+    def __init__(self, build_name, load, check, export, trade, price, options, save, drop):
         super().__init__(title=f"Plan towards {build_name}", content_width=680, content_height=720)
         self._load = load
         self._check = check
         self._export = export
         self._trade, self._searches = trade, {}  # paso -> lo ajustado en su búsqueda
         self._price = price
+        self._drop = drop
         self._shown = None
         self._scroll = Adw.Bin()
         self._toasts = Adw.ToastOverlay(child=self._scroll)
@@ -109,6 +110,8 @@ class PlanDialog(Adw.Dialog):
             row = _plain(Adw.ActionRow(title_lines=0), note, "")
             row.add_prefix(Gtk.Image(icon_name="dialog-information-symbolic"))
             summary.add(row)
+        if plan.kept:
+            page.add(self._kept(plan.kept))
         for number, phase in enumerate(plan.phases):
             page.add(self._phase(number, phase, checks))
         if not plan.phases:
@@ -116,6 +119,21 @@ class PlanDialog(Adw.Dialog):
             done.add(_plain(Adw.ActionRow(), "Nothing left to do", f"{character} already has everything the build specifies that can be checked."))
             page.add(done)
         return page
+
+    def _kept(self, fits):
+        group = Adw.PreferencesGroup(title="Items you kept", description="From “Compare with plan” when you inspect an item. The ones that fit have their own step.")
+        for fit in fits:
+            row = _plain(Adw.ActionRow(subtitle_lines=0), fit.item.name or fit.item.base, fit.text)
+            button = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Take it out of your plan", valign=Gtk.Align.CENTER, css_classes=["flat"])
+            button.update_property([Gtk.AccessibleProperty.LABEL], [f"Take {fit.item.name or fit.item.base} out of your plan"])
+            button.connect("clicked", lambda _, fit=fit: self._remove(fit))
+            row.add_suffix(button)
+            group.add(row)
+        return group
+
+    def _remove(self, fit):
+        self._drop(fit)
+        self.reload()
 
     def _phase(self, number, phase, checks):
         group = Adw.PreferencesGroup(title=f"{number + 1}. {phase.title}", description=phase.detail)

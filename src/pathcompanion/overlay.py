@@ -143,7 +143,7 @@ class Companion(Adw.Application):
         view = item_view(item, warning, search, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, search, settings) if can_search(item, search.entries) else None,
                          comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, lambda: self.plans.wear_checks(item), save,
-                                         settings["compare_first"], self._fit_window))
+                                         settings["compare_first"], self._fit_window, self.keeper(item, raw) if settings["kept_items"] else None))
         self.show(view, lambda: self._open_in_window(raw, search))
 
     def _fit_window(self):
@@ -166,6 +166,16 @@ class Companion(Adw.Application):
             return self.plans.load().judge(item)
         except BuildError as error:
             return str(error)
+
+    def keeper(self, item, raw):
+        """Lo que necesita itemview.verdict_view para guardar un objeto en el plan."""
+        return lambda: self.plans.load().place(item, raw), lambda kept: self._keep(item, raw, kept)
+
+    def _keep(self, item, raw, kept):
+        self.plans.keep(item, raw, kept)
+        if self._main:
+            self._main.reload_plan()
+        GLib.timeout_add(60, self.refresh_plan)
 
     def toggle_plan(self):
         if self._plan:
@@ -235,6 +245,7 @@ class Companion(Adw.Application):
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
+        self.plans.keep(item, raw, False)  # ya no está por poner
         if self._main:
             self._main.reload()
         GLib.idle_add(self.refresh_plan)

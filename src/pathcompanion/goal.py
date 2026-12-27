@@ -5,11 +5,13 @@ from pathlib import Path
 from pathcompanion import equipment, sync
 from pathcompanion.builds import BuildError, Library, default_folder
 from pathcompanion.craft import craft
+from pathcompanion.item import Item
+from pathcompanion.kept import View, place
 from pathcompanion.market import Prices
 from pathcompanion.plan import Plan, make_plan
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
-from pathcompanion.verdict import judge, outfit_now, wear_checks
+from pathcompanion.verdict import judge, outfit_now, same_piece, wear_checks
 
 OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting")
 
@@ -25,6 +27,11 @@ def price_recipe(market, recipe, done):
     return market.materials(arrived)
 
 
+def find_kept(kept, item, raw):
+    """El texto con el que ya se guardó ese objeto, aunque se copiara de otra forma, o ""."""
+    return raw if raw in kept else next((text for text, other in kept.items() if same_piece(item, other)), "")
+
+
 @dataclass
 class Found:
     character: str
@@ -35,6 +42,14 @@ class Found:
     me: Build
     settings: dict
     quests: int | None
+    kept: dict[str, Item]  # objetos guardados para el plan
+
+    def place(self, item, raw):
+        """(dónde encaja en el plan junto a los guardados, si ya lo está)"""
+        known = find_kept(self.kept, item, raw)
+        view = View(self.plan.targets, self.plan.outfit, self.plan.skills)
+        fits = place(self.kept | {known or raw: item}, self.me, view, self.settings["resist_goal"], self.quests)
+        return next(f for f in fits if f.raw == (known or raw)), bool(known)
 
     def judge(self, item):
         return judge(item, self.me, self.plan, self.settings["resist_goal"], self.quests)
@@ -71,9 +86,9 @@ class Plans:
                 raise BuildError("No goal chosen. Open “Builds” in PathCompanion and press the star of a build.")
             sync.refresh(db, active)
             return (active, name, load_folder(db) or default_folder(), load_settings(db), *equipment.load_character(db, active),
-                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name))
+                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name), equipment.load_kept(db, active))
 
-        active, name, folder, settings, title, me, quests, checks, direct = self._database(read)
+        active, name, folder, settings, title, me, quests, checks, direct, kept = self._database(read)
         if not folder:
             raise BuildError("Choose the builds folder first.")
         library = Library(folder)
@@ -81,18 +96,19 @@ class Plans:
         if not path.exists():
             raise BuildError(f"“{Path(name).stem}” is no longer in the builds folder. Choose another one in “Builds”.")
         data = library.load(path).data
+        kept = kept if settings["kept_items"] else {}
         points, *others = (settings[key] for key in OPTIONS)
-        source = me, points, others, quests, data, direct
+        source = me, points, others, quests, data, direct, kept
         made = self._made.get((active, name))
         if not made or made[0] != source:
-            plan = make_plan(me, data, points, quests, *others, direct=direct)
+            plan = make_plan(me, data, points, quests, *others, direct=direct, kept=kept)
             made = self._made[active, name] = source, plan
             # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
             gone = checks - {step.key for phase in plan.phases for step in phase.steps}
             for step in gone:
                 self.check(name, step, False, active)
             checks -= gone
-        return Found(title, made[1], checks, data, name, me, settings, quests)
+        return Found(title, made[1], checks, data, name, me, settings, quests, kept)
 
     def wear_checks(self, item):
         """Por hueco, lo que impediría llevar todo el equipo con ese objeto. Sin build objetivo, solo mira el equipo actual."""
@@ -109,3 +125,13 @@ class Plans:
 
     def check(self, build, step, done, character=None):
         self._database(lambda db: equipment.save_check(db, character or equipment.active_character(db), build, step, done))
+
+    def keep(self, item, raw, kept=True, character=None):
+        """Guarda un objeto para los planes del personaje activo, o lo quita."""
+        def write(db):
+            if active := character or equipment.active_character(db):
+                known = find_kept(equipment.load_kept(db, active), item, raw)
+                if kept != bool(known):
+                    equipment.keep_item(db, active, known or raw, kept)
+
+        self._database(write)

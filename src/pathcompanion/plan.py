@@ -1,5 +1,5 @@
 """Plan por fases para acercar el personaje a una build del planificador. Solo calcula: no lee ni escribe archivos."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import template
 from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, put, wear
@@ -7,6 +7,7 @@ from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
 from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
+from pathcompanion.kept import Fit, View, place, worn_at
 from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
     CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
@@ -74,6 +75,7 @@ class Plan:
     targets: dict[str, Target] = field(default_factory=dict)  # hueco -> pieza de la build
     staged: bool = False  # si la build cambia de árbol por el camino, se siga o no
     outfit: Outfit | None = None  # con el equipo que lleva ahora, para probar otras piezas en cada estado del árbol
+    kept: list[Fit] = field(default_factory=list)  # dónde encaja cada objeto guardado
 
 
 @dataclass
@@ -137,16 +139,18 @@ def gem_name(gem_id):
     return gem.name if gem else entry_title({"id": gem_id})
 
 
-def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, direct=False):
+def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, direct=False, kept=None):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
     quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
     arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
-    piezas intermedias; direct, si va al árbol final sin pasar por los de las etapas de la build."""
-    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, direct).plan()
+    piezas intermedias; direct, si va al árbol final sin pasar por los de las etapas de la build; kept, los objetos
+    guardados, {texto: Item}."""
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, direct, kept).plan()
 
 
 class _Planner:
-    def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, direct=False):
+    def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, direct=False, kept=None):
+        self.kept, self.fits, self.start = kept or {}, [], character
         self.direct, self.staged = direct, False
         self.goal, self.lineage, self.stand_ins, self.crafting = goal, lineage, stand_ins, crafting
         self.tree = load_tree()
@@ -164,6 +168,7 @@ class _Planner:
         self.targets = {}
         self.metas = read_metas(data)
         self.returned_ascendancy = set()
+        self.kept_final = set()
 
     def plan(self):
         current, current_ascendancy = self._split(self.me.passives)
@@ -178,18 +183,15 @@ class _Planner:
         keeps = not self.same_class or not target_ascendancy and self.ascendancy == self.wanted_ascendancy
         moves, start_tree = self._route(current, stages, current_ascendancy, current_ascendancy if keeps else target_ascendancy, ascending)
 
-        self.wanted_gear = self._read_gear()
-        # Se tienen en cuenta desde el principio, para no perder por el camino los atributos que van a pedir.
-        self.outfit.coming = [
-            Coming(self._gear_key(g), g.slot, wear(g.title, *(g.base or ("", "")), g.wants), self._first_state(g.level, g.weapon), g.level <= self.me.level)
-            for g in self.wanted_gear if not g.owned and not g.slot.startswith(("Flask", "Charm"))]
+        self._expect_gear()
+        kept_now, kept_later = self._keep()
         self.resists = character_resistances(self.me, self.quests) if self.goal and self.me.equipment else None
         skills, rare_gems, unused = self._skill_steps()
         # Las resistencias van antes que el resto del equipo, también al comprobar que todo se pueda llevar.
         resists, resist_detail = self._resist_steps()
         gear = self._gear_steps()
         weapons = [(level, step) for level, step, weapon in gear if weapon]
-        others = [(level, step) for level, step, weapon in gear if not weapon]
+        others = kept_later + [(level, step) for level, step, weapon in gear if not weapon]
         now = self.me.level
 
         def ready(steps):
@@ -201,6 +203,7 @@ class _Planner:
         title, detail = self._ascendancy_title()
         # Primero, poder llevarlo todo; después lo que más protege y menos cuesta; lo más difícil, al final.
         phases = [Phase("Wear all your gear", "Everything after this counts on it.", self._shortage_steps(), now, start_tree),
+                  Phase("Equip what you kept", "You can wear them now. Everything after this counts on them.", kept_now, now, start_tree),
                   Phase("Elemental resistances", resist_detail, ready(resists), now, start_tree),
                   Phase("Skills and weapons", "Get these before touching the tree.", ready(skills) + ready(weapons), now, start_tree),
                   Phase(title, detail, ready(ascending), now, start_tree, gold=lost * price)]
@@ -228,10 +231,12 @@ class _Planner:
         ascendancy = self.wanted_ascendancy if self.same_class and self.wanted_ascendancy else self.ascendancy
         kept = sorted(current_ascendancy - self.returned_ascendancy)
         choices = {n: a for n, a in self.outfit.choices.items() if n not in self.me.attributes}
+        self.me = self.start  # para probar otras piezas cuenta lo que lleva, no lo que ha guardado
         outfit = self._outfit(self.outfit.states)
-        outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, self.placed
+        outfit.choices, outfit.bonus = dict(self.outfit.choices), self.outfit.bonus
+        outfit.coming = [f.coming for f in self.fits if self._before_final(f)] + self.placed
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
-                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit)
+                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
@@ -452,6 +457,63 @@ class _Planner:
     def _worn(self, slot, item):
         found = slot_base(slot, item) or ("", "")
         return wear(item.name, *found, item_lines(item))
+
+    def _expect_gear(self):
+        """Lee las piezas de la build y las tiene en cuenta desde el principio, para no perder por el camino los atributos que van a pedir."""
+        self.wanted_gear = self._read_gear()
+        self.outfit.coming = [
+            Coming(self._gear_key(g), g.slot, wear(g.title, *(g.base or ("", "")), g.wants), self._first_state(g.level, g.weapon), g.level <= self.me.level)
+            for g in self.wanted_gear if not g.owned and not g.slot.startswith(("Flask", "Charm"))]
+        for goal in self.wanted_gear:
+            self.targets.setdefault(goal.slot, Target(goal.unique or (goal.rows[0] if goal.rows else ""), goal.unique, goal.stated[0] if goal.stated else "",
+                                                      add_up(goal.wants), goal.owned))
+
+    def _goal_for(self, slot):
+        return next((g for g in self.wanted_gear if g.slot == slot), None)
+
+    def _before_final(self, fit):
+        """Si se lo pone antes de poder llevar la pieza de la build. Si no, solo sirve mientras no la consiga."""
+        goal = self._goal_for(fit.slot)
+        return fit.placed and (fit.final or fit.index == 0 or not goal or goal.level > fit.level)
+
+    def _keep(self):
+        """([paso], [(nivel, paso)]) con los objetos guardados que encajan. Desde aquí el plan cuenta con los que ya puede llevar."""
+        if not self.kept:
+            return [], []
+        skills = [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), self.me.level)]
+        self.fits = place(self.kept, self.me, View(self.targets, self.outfit, skills), self.goal, self.quests)
+        placed = [f for f in self.fits if f.placed]
+        if not placed:
+            return [], []
+        for index in range(len(self.outfit.states)):
+            self.outfit.choose(worn_at(self.outfit.worn, placed, index), index, index)
+        now = [f for f in placed if not f.index and f.level <= self.me.level]
+        steps = {id(f): self._kept_step(f) for f in placed}
+        self.outfit.worn = worn_at(self.outfit.worn, now, 0)
+        if now:  # sin lo que haya que quitarse para empuñar un arma nueva
+            equipment = self.me.equipment | {f.slot: f.item for f in now}
+            self.me = replace(self.me, equipment={slot: item for slot, item in equipment.items() if slot in self.outfit.worn})
+        self._expect_gear()
+        # Las que son de la build ocupan el lugar de su paso.
+        self.kept_final = {f.slot for f in placed if f.final}
+        replaced = {self._gear_key(self._goal_for(slot)) for slot in self.kept_final}
+        self.outfit.coming = [f.coming for f in placed if f not in now and self._before_final(f)] + [
+            c for c in self.outfit.coming if c.key not in replaced]
+        return [steps[id(f)] for f in now], [(f.level, steps[id(f)]) for f in placed if f not in now]
+
+    def _kept_step(self, fit):
+        goal = self._goal_for(fit.slot)
+        detail = " · ".join(filter(None, (f"Replaces {fit.replaces}" if fit.replaces else "Empty slot", fit.until and f"Until you get {fit.until}",
+                                          fit.final and "The piece your build uses", fit.index and fit.level <= self.me.level and "After reassigning passives")))
+        step = Step(fit.key, f"{fit.slot}: equip {fit.item.name or fit.item.base}", detail, fit.lines)
+        if fit.final:
+            step.entry = goal.item.entry
+        elif place_id := next((k for k, slot in SLOTS.items() if slot == fit.slot and "3" not in k[0]), None):
+            step.entry = {"inventory_id": place_id[0]} | ({"slot_x": place_id[1]} if place_id[1] else {})
+            if fit.item.rarity == "Unique":
+                step.entry["unique_name"] = fit.item.name
+            step.until = goal.level - 1 if goal else MAX_LEVEL
+        return step
 
     def _outfit(self, states):
         worn = {slot: self._worn(slot, item) for slot, item in self.me.equipment.items()}
@@ -720,7 +782,8 @@ class _Planner:
             return [], ""
         now, have = self.me.level, self.resists.values
         goal = goal_at(self.goal, now)
-        self.progress.append(("Elemental resistances", round(sum(min(goal, max(0, have[e])) for e in ELEMENTS)), 3 * goal))
+        worn = have if self.me is self.start else character_resistances(self.start, self.quests).values
+        self.progress.append(("Elemental resistances", round(sum(min(goal, max(0, worn[e])) for e in ELEMENTS)), 3 * goal))
         need = {e: goal - have[e] for e in ELEMENTS}
         steps = []
         if max(need.values()) > 0:
@@ -769,7 +832,7 @@ class _Planner:
             steps.append((CAMPAIGN_END, Step("resist-endgame", f"Raise elemental resistances to {self.goal}%",
                                              f"The campaign penalty grows from -{penalty(now)}% to -{penalty(CAMPAIGN_END)}% by then")))
         current = ", ".join(f"{e} {have[e]:.0f}%" for e in ELEMENTS)
-        return steps, (f"You have {current}. Aim for {goal}% each at your level before chasing damage or rare gems. "
+        return steps, (f"{'You have' if self.me is self.start else 'With the items you kept you have'} {current}. Aim for {goal}% each at your level before chasing damage or rare gems. "
                        f"Chaos is at {have['Chaos']:.0f}% and can wait.")
 
     def _lost_resistances(self, rows, current, level):
@@ -890,13 +953,13 @@ class _Planner:
 
     def _gear_steps(self):
         """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
-        steps, owned = [], self._owned()
+        steps, seen = [], set()
         for goal in self.wanted_gear:
             item, slot, unique, rows, wants, own, stated, base = goal.item, goal.slot, goal.unique, goal.rows, goal.wants, goal.own, goal.stated, goal.base
             level, item_level, entry, current = goal.level, goal.item_level, item.entry, self.me.equipment.get(slot)
-            current_target = slot not in self.targets
-            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), goal.owned))
-            if goal.owned:
+            current_target = slot not in seen
+            seen.add(slot)
+            if goal.owned or slot in self.kept_final and current_target:
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
             search, recipe = None, None
@@ -920,18 +983,19 @@ class _Planner:
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
                     easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
         if self.wanted_gear:
-            self.progress.append(("Gear", len(owned), len(self.wanted_gear)))
+            self.progress.append(("Gear", len(self._owned(self.start)), len(self.wanted_gear)))
         return self._fit_gear(steps)
 
     def _craft(self, item_class, base, lines, exact):
         return craft(item_class, base, lines, exact) if self.crafting else None
 
-    def _owned(self):
+    def _owned(self, character=None):
         """Huecos que ya tienen la pieza de la build."""
+        equipment = (character or self.me).equipment
         found = set()
         for item in wanted_entries(self.data.get("inventory_slots", []), self.me.level):
             slot = SLOTS.get((item.entry["inventory_id"], item.entry.get("slot_x") or 0))
-            if current := self.me.equipment.get(slot):
+            if current := equipment.get(slot):
                 unique = str(item.entry.get("unique_name") or "").strip()
                 rows = [line.strip().casefold() for line in plain_text(item.entry).splitlines() if line.strip()][:2]
                 if unique.casefold() in (current.name.casefold(), current.base.casefold()) if unique else \
@@ -1005,10 +1069,10 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
         level = phase.level
         for step in phase.steps:
             ascended += [(node, step.level or now, label) for node in step.ascending]
-            if step.until:
-                if step.until > now:  # si la definitiva ya se puede llevar, solo cabe una de las dos
-                    stand_ins.append(step.entry | {"level_interval": [1, step.until], "additional_text": "\n".join(
-                        (step.title.partition(": ")[2].capitalize(), *(text for text, _ in step.lines), label))})
+            if step.until and step.entry:
+                if step.until > now and step.until >= step.level:  # si la definitiva ya se puede llevar, solo cabe una de las dos
+                    stand_ins.append(step.entry | {"level_interval": [step.level or 1, step.until], "additional_text": "\n".join(
+                        (step.title.partition(": ")[2][:1].upper() + step.title.partition(": ")[2][1:], *(text for text, _ in step.lines), label))})
             elif step.entry:
                 steps[id(step.entry)] = step.level or now, label
         details = [not phase.title.startswith("Level") and f"level {level}", returned and f"refund {returned} passives", phase.gold and f"about {_gold(phase.gold)} gold"]

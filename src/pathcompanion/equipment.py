@@ -209,6 +209,17 @@ def load_equipment(db, character):
     return {slot: item for slot, item in items.items() if item}
 
 
+def load_kept(db, character):
+    """{texto: Item} de los objetos inspeccionados que se guardan para el plan, del más antiguo al más nuevo."""
+    rows = db.execute("SELECT raw_text FROM kept_item WHERE character_id = ? ORDER BY kept_at, rowid", (character,))
+    return {raw: item for raw, in rows if (item := parse_item(raw))}
+
+
+def keep_item(db, character, raw, kept):
+    db.execute("INSERT OR IGNORE INTO kept_item (character_id, raw_text) VALUES (?, ?)" if kept else
+               "DELETE FROM kept_item WHERE character_id = ? AND raw_text = ?", (character, raw))
+
+
 def exact_slots(db, character):
     """Huecos cuya pieza viene copiada del juego."""
     return {slot for slot, in db.execute(

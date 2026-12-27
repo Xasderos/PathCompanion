@@ -262,6 +262,19 @@ El daño y la vida son **estimaciones para comparar**, hechas con tu equipo, joy
 
 Tampoco valora joyas, frascos ni «charms». El botón se quita en «Settings», «Compare with the plan».
 
+### Guardar un objeto para el plan
+
+Si el objeto aporta algo, «Compare with plan» termina con «In your plan»: en qué hueco y cuándo encajaría, y el botón «Keep for your plan» para que el plan cuente con él. Pulsarlo otra vez lo quita. En el juego no cambia nada.
+
+- **Ya puedes llevarlo:** el plan empieza por «Equip what you kept», y todo lo demás (resistencias, runas, piezas intermedias) se calcula con él puesto.
+- **Exige más nivel u otras pasivas:** es un paso de la fase en la que podrás llevarlo.
+- **Es la pieza que pide la build:** ocupa el lugar de su paso. Si no, es una pieza intermedia hasta conseguir la definitiva, también en «Save .build».
+- **Te dejaría sin atributos** para llevar el resto, ahora o más adelante: no entra en el plan y dice cuánto falta. Puedes guardarlo igualmente; entrará cuando sea posible.
+
+Si guardas varios, el plan los combina: en cada hueco elige el que más aporta y solo añade otro para más adelante si lo mejora. La ventana del plan los muestra todos en «Items you kept», con el motivo de los que no encajan y un botón para quitarlos. Se guardan por personaje, sirven para cualquiera de sus builds y se van solos al equiparlos con la app. Si los equipas a través de Path of Building, quítalos tú.
+
+Se desactiva en «Settings» con «Keep items for the plan»; los guardados no se pierden.
+
 ### Cómo se cuentan los puntos
 
 Los puntos se cuentan por conjunto de armas, como en el juego: con cada uno valen las pasivas comunes y las suyas, y lo que gastas en un conjunto no resta a los otros. En cada conjunto se pueden especializar los puntos de misiones (hasta 24) y los que convierta tu ascendencia.

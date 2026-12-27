@@ -35,6 +35,10 @@ class Verdict:
     gain: float = 0
     skills: list[tuple[str, str, str]] = field(default_factory=list)  # lo mismo que lines, por habilidad
 
+    @property
+    def useful(self):
+        return self.kind == "better" or self.kind == "mixed" and self.gain > _CLEAR
+
 
 def _class(slot, item):
     return (slot_base(slot, item) or ("",))[0] if item else ""
@@ -73,12 +77,15 @@ def _amount(row, lines):
     return min(have for have, _ in pairs), sum(min(1, max(0, have / want)) if want > 0 else 0 for have, want in pairs) / len(pairs)
 
 
-def judge(item, me, plan, goal, quests=None):
-    """[Verdict] por hueco, del que más mejora al que menos. Vacío si el plan no trata esa clase de objeto."""
+def judge(item, me, plan, goal, quests=None, wearing=True):
+    """[Verdict] por hueco, del que más mejora al que menos. Vacío si el plan no trata esa clase de objeto.
+
+    Sin «wearing», solo lo que aporta: si se puede llevar lo mira kept.py.
+    """
     slots = _slots(item, me, plan)
     if slots and "Unidentified" in item.flags:
         return [Verdict(slots[0], "same", "Identify it to check it against your plan", "")]
-    found = [_judge(item, slot, me, plan, goal, quests) for slot in slots]
+    found = [_judge(item, slot, me, plan, goal, quests, wearing) for slot in slots]
     return sorted(found, key=lambda v: (v.blocked, v.later, _ORDER.index(v.kind), -v.gain))
 
 
@@ -91,7 +98,7 @@ def _runes(item):
     return total
 
 
-def _same_piece(item, current):
+def same_piece(item, current):
     """Si es la que ya lleva, con las mismas runas. De una rara no se compara lo demás: PoB no aplica los catalizadores."""
     if not current or (item.name, item.base) != (current.name, current.base) or item.rarity not in ("Rare", "Unique"):
         return False
@@ -100,15 +107,17 @@ def _same_piece(item, current):
     return sorted(map(settle, item_lines(item))) == sorted(map(settle, item_lines(current)))
 
 
-def _judge(item, slot, me, plan, goal, quests):
+def _judge(item, slot, me, plan, goal, quests, wearing):
     current, target = me.equipment.get(slot), plan.targets.get(slot)
     found = Verdict(slot, "same", "", current.name or current.base if current else "")
-    if _same_piece(item, current):
+    if same_piece(item, current):
         found.title = "You are already wearing it"
         return found
     problems, warnings, helps = _wearable(item, slot, me, plan.outfit)
+    if not wearing:
+        problems, warnings = [], []
     found.blocked, found.later = bool(problems), bool(warnings)
-    if other := _other_hand(item, slot, me):
+    if other := other_hand(item, slot, me):
         warnings.insert(0, (f"You would have to take off {other.name or other.base}", "This weapon needs both hands", "worse"))
     changed = me.equipment | {slot: item}
     if other:
@@ -215,7 +224,7 @@ def wear_checks(item, me, outfit):
     """{hueco: líneas con lo que impediría llevar todo el equipo, ahora o más adelante}. Sin líneas, no hay problema."""
     found = {}
     for slot in possible_slots(item.item_class):
-        problems, warnings, helps = ([], [], []) if _same_piece(item, me.equipment.get(slot)) else _wearable(item, slot, me, outfit)
+        problems, warnings, helps = ([], [], []) if same_piece(item, me.equipment.get(slot)) else _wearable(item, slot, me, outfit)
         found[slot] = [*problems, *warnings, *helps]
     return found
 
@@ -224,12 +233,15 @@ def _with(item, slot, outfit):
     return put(outfit.worn, slot, wear(item.name, item.item_class, base_name(item), item_lines(item)))
 
 
+def required_level(item):
+    stated = re.search(r"Level (\d+)", item.requires)
+    return max(int(stated[1]) if stated else 0, gear_level(base_name(item)), gear_level(item.name) if item.rarity == "Unique" else 0)
+
+
 def _wearable(item, slot, me, outfit):
     """(lo que impide llevarlo ahora, lo que impedirá llevarlo todo más adelante, atributos que da para piezas por venir)"""
     problems, warnings, helps = [], [], []
-    base = base_name(item)
-    stated = re.search(r"Level (\d+)", item.requires)
-    level = max(int(stated[1]) if stated else 0, gear_level(base), gear_level(item.name) if item.rarity == "Unique" else 0)
+    level = required_level(item)
     if level > me.level:
         problems.append((f"Requires level {level}", f"You are level {me.level}", "worse"))
     trial = _with(item, slot, outfit)
@@ -240,7 +252,7 @@ def _wearable(item, slot, me, outfit):
         return {a: n for a, n in outfit.lack(trial, index, index, index > 0).items() if n > before.get(a, 0)}
 
     now = lack(0)
-    if missing := _listed(now):
+    if missing := listed(now):
         already = outfit.unmet(outfit.worn)
         names = [name for name in outfit.unmet(trial) if name not in already] or ["the rest of your gear and gems"]
         problems.append((f"You would lack {missing}", f"Needed for {', '.join(names[:3])}{' and more' if len(names) > 3 else ''}", "worse"))
@@ -249,22 +261,22 @@ def _wearable(item, slot, me, outfit):
     for index in range(1, len(outfit.states)):
         later = {a: n for a, n in lack(index).items() if n > now.get(a, 0)}
         if later:
-            text = f"you would lack {_listed(later)}" if _listed(later) else "you could not hold it with your other weapon"
+            text = f"you would lack {listed(later)}" if listed(later) else "you could not hold it with your other weapon"
             place = f"From level {outfit.states[index].level}" if outfit.states[index].level > me.level else "After reassigning passives"
             warnings.append((f"{place} {text}", "Following the plan with the gear you wear now", "worse"))
             break
     worse, better = outfit.ahead(trial, slot)
     for coming, more in worse:
         if more := {a: n for a, n in more.items() if n > now.get(a, 0)}:
-            text = f"Later you would lack {_listed(more)}" if _listed(more) else "Later you could not hold both weapons"
+            text = f"Later you would lack {listed(more)}" if listed(more) else "Later you could not hold both weapons"
             warnings.append((text, f"When you equip the next piece of your plan, {coming.piece.name}", "worse"))
             break
-    if better and not problems and not warnings and (given := _listed(better[0][1])):
+    if better and not problems and not warnings and (given := listed(better[0][1])):
         helps.append((f"Gives {given} you will need", f"For the next piece of your plan, {better[0][0].piece.name}", "better"))
     return problems, warnings, helps
 
 
-def _other_hand(item, slot, me):
+def other_hand(item, slot, me):
     """Lo que hay en la otra mano si con esta arma no cabe nada en ella. Las que sí pueden compartir manos las mira Outfit."""
     if item.item_class not in TWO_HAND - BIG:
         return None
@@ -273,7 +285,7 @@ def _other_hand(item, slot, me):
     return other if other and "Quiver" not in other.base else None
 
 
-def _listed(lacking):
+def listed(lacking):
     return " and ".join(f"{amount:.0f} {attribute}" for attribute, amount in lacking.items() if attribute != "grip")
 
 

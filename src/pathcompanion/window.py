@@ -345,7 +345,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         trade = trade_button(app.market, search, settings) if can_search(item, search.entries) else None
         self._result.set_child(item_view(item, warning, search, price_view(app.market, item), trade, comparison_view(
-            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, settings["compare_first"])))
+            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, settings["compare_first"],
+            keep=app.keeper(item, text) if settings["kept_items"] else None)))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
@@ -413,6 +414,10 @@ class MainWindow(Adw.ApplicationWindow):
             app.plans.check(name, step, done, character)
             app.refresh_plan()
 
+        def drop(fit):
+            app.plans.keep(fit.item, fit.raw, False, character)
+            app.refresh_plan()
+
         def export():
             return self._builds_page.add_data(self._plan_data(shown[0]))
 
@@ -438,7 +443,7 @@ class MainWindow(Adw.ApplicationWindow):
         try:
             load()
             self._plan = PlanDialog(shown[0].data["name"], load, check, export, trade,
-                                    lambda recipe, done: price_recipe(app.market, recipe, done), options, save)
+                                    lambda recipe, done: price_recipe(app.market, recipe, done), options, save, drop)
         except BuildError as error:
             self.toast(str(error))
             return
@@ -555,7 +560,8 @@ class MainWindow(Adw.ApplicationWindow):
                 choice("toggle", "Repeat the shortcut to close", ["Off", "Always", "Unless you copied another item"]))),
             ("Comparing items", "What you see when you inspect an item. The buttons on it switch between them.", (
                 choice("compare_first", "Compare at once", ["Nothing", "With the plan", "With your gear"]),
-                switch("judge", "Compare with the plan", "Adds a button that says whether the item is an upgrade towards your goal build."))),
+                switch("judge", "Compare with the plan", "Adds a button that says whether the item is an upgrade towards your goal build."),
+                switch("kept_items", "Keep items for the plan", "When the item helps your goal build, offers to keep it. The plan then says when to equip it."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
              (self._build_folder_row(),)),
             ("Import from Path of Building", "What is ticked by default when you import a build under “Builds”.", (
