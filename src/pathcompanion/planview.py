@@ -14,7 +14,7 @@ def step_tag(state):
     if state.status == SPARE:
         return "Not needed"
     if state.status == POSTPONED:
-        return "" if state.after else "Postponed"  # los arrastrados ya lo dicen con «before_text»
+        return "Postponed"
     if state.total > 1 and (state.done or state.postponed) and state.status != DONE:
         return f"{state.done} of {state.total}" + (f" · {state.postponed} postponed" if state.postponed else "")
     return "Optional" if state.optional and state.status != DONE else ""
@@ -42,6 +42,13 @@ def finished_text(phase, state):
     return f"Phase done: {phase.title}" if state.status == DONE else f"Only what you postponed is left in: {phase.title}"
 
 
+def postponed_text(title, before, after):
+    """El aviso al posponer algo, con los pasos que ha arrastrado: compara los «along» de los dos progress.Overview."""
+    known = {name for names in before.along.values() for name in names}
+    more = [name for names in after.along.values() for name in names if name not in known]
+    return f"Postponed: {title}" + (f", with {' and '.join(more)}" if 0 < len(more) < 3 else f", with {len(more)} related steps" if more else "")
+
+
 def postpone_button(title, act):
     """(botón, función que lo ajusta a si eso ya está pospuesto). act(posponer) se llama al pulsarlo."""
     button = Gtk.Button(valign=Gtk.Align.CENTER, css_classes=["flat"])
@@ -51,6 +58,7 @@ def postpone_button(title, act):
         now[0] = postponed
         text = "Resume" if postponed else "Postpone"
         button.set_icon_name("edit-undo-symbolic" if postponed else "alarm-symbolic")
+        (button.add_css_class if postponed else button.remove_css_class)("postponed")
         button.set_tooltip_text("Resume: put it back in the plan" if postponed else "Postpone: leave it for later")
         button.update_property([Gtk.AccessibleProperty.LABEL], [f"{text}: {title}"])
 
@@ -188,6 +196,7 @@ class PlanDialog(Adw.Dialog):
         self._fill(self._news, [_plain(Adw.ActionRow(title_lines=0), text, "") for text in self._shown.news])
         self._fill(self._doubts, self._doubt_rows())
         self._fill(self._next, [self._next_row(*found) for found in self._view.next])
+        self._later.set_title(f"Postponed ({len(self._view.postponed) + sum(map(len, self._view.along.values()))})")
         self._fill(self._later, [self._later_row(*found) for found in self._view.postponed])
         self._fill(self._summary, self._summary_rows())
         for update in self._updates:
@@ -227,7 +236,7 @@ class PlanDialog(Adw.Dialog):
     def _next_row(self, number, step):
         state, phase = self._view.steps[step.key], self._shown.plan.phases[number]
         row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=4, activatable=True, tooltip_text="Show it in the plan"), step.title,
-                     "\n".join(filter(None, (" · ".join(filter(None, (phase.title, step.detail))), state.why))))
+                     "\n".join(filter(None, (" · ".join(filter(None, (phase.title, step.detail))), state.note, state.why))))
         row.add_prefix(self._box(step.title, keys(step), state))
         if tag := step_tag(state):
             row.add_suffix(Gtk.Label(label=tag, css_classes=["dim-label"]))
@@ -245,7 +254,7 @@ class PlanDialog(Adw.Dialog):
         some = [key for key in keys(step) if key in self._shown.postponed and key not in self._shown.checks]
         also = self._view.along.get(step.key, [])
         names = [step.lines[i][0] for i, key in enumerate(step.parts) if key in some] if len(some) < len(keys(step)) else []
-        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=3, activatable=True, tooltip_text="Show it in the plan"), step.title,
+        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=6, activatable=True, tooltip_text="Show it in the plan"), step.title,
                      "\n".join(filter(None, (" · ".join(filter(None, (phase.title, ", ".join(names)))), also and f"Along with: {', '.join(also)}"))))
         button = Gtk.Button(label="Resume", tooltip_text="Puts it back in the plan", valign=Gtk.Align.CENTER, css_classes=["flat"])
         button.update_property([Gtk.AccessibleProperty.LABEL], [f"Resume: {step.title}"])
@@ -325,14 +334,12 @@ class PlanDialog(Adw.Dialog):
         """Deja para más adelante esas claves, o las recupera."""
         self._postpone(some, postponed)
 
-        before = sum(map(len, self._view.along.values()))
+        before = self._view
 
         def show():
             self.reload()
             if postponed:
-                more = sum(map(len, self._view.along.values())) - before
-                also = f", and {more} related {'step' if more == 1 else 'steps'}" if more > 0 else ""
-                self.toast(f"Postponed: {title}{also}", lambda: self._put_off(title, some, False))
+                self.toast(postponed_text(title, before, self._view), lambda: self._put_off(title, some, False))
             return GLib.SOURCE_REMOVE
 
         GLib.idle_add(show)  # como en «_mark»
@@ -400,7 +407,7 @@ class PlanDialog(Adw.Dialog):
         some, boxes, delays = keys(step), [], []
         box = self._box(step.title, some)
         row.add_prefix(box)
-        tag = Gtk.Label(css_classes=["dim-label", "number"])
+        tag = Gtk.Label(css_classes=["dim-label", "number"], valign=Gtk.Align.CENTER)
 
         def put_off(postponed):
             self._put_off(step.title, self._left(step) if postponed else some, postponed)
@@ -438,8 +445,11 @@ class PlanDialog(Adw.Dialog):
                 button.set_visible(state.status != SPARE and key not in self._shown.checks and (not dragged or key in self._shown.postponed))
                 show(key in self._shown.postponed)
             missing = doubtful(step, self._shown.doubts)
-            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", before_text(state), step.detail))))
-            (row.add_css_class if state.status in (DONE, SPARE, POSTPONED) else row.remove_css_class)("step-done")
+            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", before_text(state), state.note, step.detail))))
+            (row.add_css_class if state.status in (DONE, SPARE) else row.remove_css_class)("step-done")
+            for widget, name in ((row, "step-postponed"), (tag, "flag"), (tag, "postponed")):
+                (widget.add_css_class if state.status == POSTPONED else widget.remove_css_class)(name)
+            (tag.remove_css_class if state.status == POSTPONED else tag.add_css_class)("dim-label")
 
         self._updates.append(update)
         if step.craft:

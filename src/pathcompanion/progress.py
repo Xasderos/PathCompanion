@@ -46,6 +46,7 @@ class State:
     level: int = 0  # nivel que espera, si es LATER
     why: str = ""
     postponed: int = 0  # partes sin hacer que se han pospuesto
+    note: str = ""  # cuánto basta por ahora, si parte de lo que consigue era para algo pospuesto
 
 
 @dataclass
@@ -159,13 +160,14 @@ def _spread(plan, checks, aside, by_key):
 
 
 def _idle(plan, checks, aside, dragged, idle, by_key):
-    """{clave de un paso que solo consigue atributos: el pospuesto por el que ya no hacen falta por ahora}, sin repetir los de «idle»."""
+    """({clave de un paso que solo consigue atributos: el pospuesto por el que ya no hacen falta por ahora}, sin repetir los de «idle»;
+    {clave: (cuánto basta, nivel desde el que hace falta)} de los que siguen haciendo falta, pero menos)."""
     outfit = plan.outfit
     if not aside or not outfit or not outfit.moments:
-        return {}
+        return {}, {}
     steps = [s for s in by_key.values() if s.key.startswith(("swap:", "gem-attributes:")) and not all(key in checks or key in aside for key in keys(s))]
     if not steps:
-        return {}
+        return {}, {}
     waiting = aside | {part for key in dragged for part in by_key[key].parts if part not in checks}
     nodes = {int(key.split(":")[1]) for key in waiting if key.startswith("take:")}
     unchanged = {int(key.split(":")[1]) for key in aside if key.startswith("swap:")}
@@ -184,13 +186,47 @@ def _idle(plan, checks, aside, dragged, idle, by_key):
         if step.key.startswith("swap:"):
             swaps = {int(key.split(":")[1]) for key in keys(step) if key not in checks}
             after = outfit.margins_without(nodes, gone, unchanged | swaps)
-            return any(b < min(0, a) for (_, old), (_, new) in zip(before, after) for a, b in zip(old, new))
-        return any(margin[ATTRIBUTES.index(attribute)] < 0 for key, first, last, attribute, _ in outfit.gem_help if key == step.key
-                   for level, margin in before[1:] if first <= level - plan.level <= last)
+            return any(b < min(0, a) for (_, old, _), (_, new, _) in zip(before, after) for a, b in zip(old, new))
+        return bool(asked(step, gone))
 
-    everything, found = set().union(*groups.values()), {}
+    def asked(step, gone):
+        """{atributo: (lo que aún hay que buscar para las gemas, nivel desde el que falta)} de un paso «gem-attributes». Lo que ya falta por lo que lleva no es cosa suya."""
+        found = {}
+        for key, first, last, attribute, _ in outfit.gem_help:
+            if key == step.key:
+                amounts = [(lacking[attribute], level) for level, _, lacking in outfit.margins_without(nodes, gone, unchanged)[1:]
+                           if first <= level - plan.level <= last and attribute in lacking]
+                if amounts:
+                    found[attribute] = max(amounts)[0], amounts[0][1]
+        return found
+
+    def enough(step):
+        """(cuánto basta por ahora, nivel desde el que hace falta), o ("", 0) si es lo que dice el paso."""
+        if step.key.startswith("gem-attributes:"):
+            now, whole = asked(step, everything), asked(step, set())
+            if now == whole:
+                return "", 0
+            since = min(level for _, level in now.values())
+            amount = " and ".join(f"+{n:.0f} {a}" for a, (n, _) in now.items())
+            return amount + (f" from level {since}" if since > plan.level else "") + " is enough", since
+        swaps = [int(key.split(":")[1]) for key in keys(step) if key not in checks]
+        before = outfit.margins_without(nodes, everything, unchanged)
+        spare = 0
+        for count in range(1, len(swaps)):
+            after = outfit.margins_without(nodes, everything, unchanged | set(swaps[-count:]))
+            if any(b < min(0, a) for (_, old, _), (_, new, _) in zip(before, after) for a, b in zip(old, new)):
+                break
+            spare = count
+        return f"The first {len(swaps) - spare} of them {'is' if len(swaps) - spare == 1 else 'are'} enough" if spare else "", 0
+
+    everything, found, notes = set().union(*groups.values()), {}, {}
     for step in steps:
-        if not needed(step, set()) or needed(step, everything):
+        if not needed(step, set()):
+            continue
+        if needed(step, everything):
+            text, since = enough(step)
+            if text:
+                notes[step.key] = f"{text}: the rest is for what you postponed", since
             continue
         # Tampoco puede ser lo que permite usar una pieza provisional, con las que no cuenta «moments».
         swaps = {int(key.split(":")[1]) for key in keys(step) if key.startswith("swap:") and key not in checks}
@@ -203,7 +239,7 @@ def _idle(plan, checks, aside, dragged, idle, by_key):
             if not needed(step, gone):
                 found[step.key] = by_key[key]
                 break
-    return found
+    return found, notes
 
 
 def _why(step, piece):
@@ -236,7 +272,7 @@ def read(plan, checks, postponed=frozenset()):
     chosen, idle = set(aside), {}
     while True:
         needs, dragged = _spread(plan, checks, aside, by_key)
-        found = _idle(plan, checks, aside, dragged, idle, by_key)
+        found, notes = _idle(plan, checks, aside, dragged, idle, by_key)
         if not found:
             break
         idle |= found
@@ -251,7 +287,8 @@ def read(plan, checks, postponed=frozenset()):
     for phase in plan.phases:
         for step in phase.steps:
             piece = pieces.get(step.slot) if step.optional else None
-            level = step.level if step.level > plan.level else 0
+            note, since = notes.get(step.key, ("", 0))
+            level = max(step.level, since) if max(step.level, since) > plan.level else 0
             after = next((title for title, _ in needs[step.key]), "")
             if finished(step):
                 status = DONE
@@ -265,7 +302,7 @@ def read(plan, checks, postponed=frozenset()):
             optional = bool(piece and not piece.late and not resting(piece) and piece.level <= plan.level)
             states[step.key] = State(status, sum(key in checks for key in keys(step)), len(keys(step)), after if status in (READY, WAITING, POSTPONED) else "", optional,
                                      level if status == LATER else 0, _why(step, piece if optional else None),
-                                     sum(key in aside for key in keys(step)))
+                                     sum(key in aside for key in keys(step)), note if status in (READY, WAITING, LATER) else "")
         found = [states[s.key] for s in phase.steps]
         needed = [s for s in found if not s.optional] or found
         left = [s for s in needed if s.status not in (DONE, SPARE)]

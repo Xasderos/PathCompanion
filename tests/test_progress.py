@@ -7,7 +7,7 @@ from pathcompanion import equipment
 from pathcompanion.attributes import Coming, GemStep, Outfit, State, wear
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
-from pathcompanion.passives import connected, points_at
+from pathcompanion.passives import all_gems, connected, points_at
 from pathcompanion.plan import Phase, Plan, Step, make_plan
 from pathcompanion.pob import Build, Skill
 from pathcompanion.progress import DONE, LATER, POSTPONED, READY, SPARE, WAITING, achieved, area, doubtful, keys, news, read
@@ -220,6 +220,26 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual(([s for _, s in view.postponed], view.along[gem.key]), ([gem], [s.title for s in needs]))
         # Si la gema ya se tiene, lo que pide sigue haciendo falta.
         self.assertNotIn(POSTPONED, {s.status for s in read(made, {gem.key}).steps.values()})
+
+    def test_what_is_already_missing_is_not_for_the_gem(self):
+        """Lo que ya falta para las gemas que lleva no mantiene en el plan lo que se buscaba para la nueva."""
+        tree = grow(START, 20)
+        supports = [g.id for g in all_gems() if g.kind == "s" and g.weights[2] and g.id][:5]
+        me = Build("Ranger", "", 58, {}, tree, [Skill(GEMS + "SkillGemEarthquake", supports, 10)])
+        shroud = next(g for g in all_gems() if g.name == "Shroud")
+        made = make_plan(me, build(tree, skills=[{"id": GEMS + "SkillGemEarthquake", "support_skills": [{"id": s} for s in supports]}, {"id": shroud.id}]))
+        need = next(s for s in steps(made) if s.key.startswith("gem-attributes:") and "Intelligence" in s.title)
+        gem = next(s for s in steps(made) if s.title == "Get Shroud")
+        self.assertLess(made.outfit.margins_without(set(), {gem.key}, set())[1][1][2], 0)
+        self.assertEqual(read(made, set(), {gem.key, *gem.parts}).steps[need.key].after, gem.title)
+
+    def test_a_need_that_shrinks_says_how_much_is_enough(self):
+        made = self.needy("SkillGemSlicingWinds", "SkillGemEarthquake")
+        need = next(s for s in steps(made) if s.key.startswith("gem-attributes:") and "Strength" in s.title)
+        gems = [next(s for s in steps(made) if s.title == f"Get {n}") for n in ("Slicing Winds", "Earthquake")]
+        notes = [read(made, set(), {g.key}).steps[need.key].note for g in gems]
+        self.assertTrue(any("Strength is enough" in n for n in notes), notes)
+        self.assertEqual(read(made, set()).steps[need.key].note, "")
 
     def test_a_shared_need_stays_until_nothing_asks_for_it(self):
         made = self.needy("SkillGemSlicingWinds", "SkillGemEarthquake")

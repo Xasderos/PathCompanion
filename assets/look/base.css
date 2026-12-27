@@ -20,6 +20,7 @@ preferencesgroup > box > box.header label.heading { font-family: "Fontin SmallCa
 .headline { font-size: 14px; font-weight: 600; }
 .plan-panel .done { opacity: 0.5; }
 .plan-panel .step { padding: 3px 0; }
+.plan-panel .step.postponed { padding: 3px 0 3px 8px; background: alpha(@pc_gold, 0.08); box-shadow: inset 3px 0 @pc_gold; }
 .plan-panel .body button.flat { border: none; padding: 3px 8px; }
 .tier { border: 1px solid @pc_edge; border-radius: 2px; padding: 0 5px; font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
 .tier.top { border-color: @pc_gold; color: @pc_gold; background: alpha(@pc_gold, 0.14); }
@@ -92,3 +93,6 @@ window.companion > * { animation: unroll 170ms ease-out; }
 .stat-panel, preferencesgroup:nth-child(2), .piece > *:nth-child(2) { animation-delay: 50ms; }
 preferencesgroup:nth-child(n+3), .piece > *:nth-child(n+3) { animation-delay: 100ms; }
 .step-done { opacity: 0.6; }
+row.step-postponed { background: alpha(@pc_gold, 0.08); box-shadow: inset 3px 0 @pc_gold; }
+.postponed.flag, button.postponed { color: @pc_gold; }
+.postponed.flag { border-color: alpha(@pc_gold, 0.6); }

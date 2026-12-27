@@ -451,7 +451,8 @@ class Outfit:
         return other, lost
 
     def margins_without(self, nodes, keys, unchanged):
-        """[(nivel, [lo que sobra de cada atributo o, en negativo, lo que falta])] en cada momento del plan sin esas pasivas, piezas, gemas ni cambios."""
+        """[(nivel, [lo que sobra de cada atributo o, en negativo, lo que falta], {atributo: lo que falta solo por las gemas})] en cada momento del plan
+        sin esas pasivas, piezas, gemas ni cambios."""
         case = frozenset(nodes), frozenset(keys), frozenset(unchanged)
         if case not in self._asked:
             other, found = self._less(set(nodes), unchanged)[0], []
@@ -462,7 +463,7 @@ class Outfit:
                         worn = put(worn, coming.slot, coming.piece)
                 asked = [(name, needs) for name, needs, where in skills if not keys & where]
                 total = tuple(map(sum, zip((0, 0, 0), *(n for n, where in supports if not keys & where))))
-                found.append((level, [left for left, _ in other.margin(index, worn, asked, total)]))
+                found.append((level, [left for left, _ in other.margin(index, worn, asked, total)], other.gem_lack(index, worn, [n for _, n in asked], total)))
             self._asked[case] = found
         return self._asked[case]
 

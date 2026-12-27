@@ -3,7 +3,7 @@ from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
-from pathcompanion.planview import before_text, finished_phases, finished_text, phase_tag, postpone_button, step_tag
+from pathcompanion.planview import before_text, finished_phases, finished_text, phase_tag, postpone_button, postponed_text, step_tag
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, doubtful, keys
 
 WIDTH = 44
@@ -20,7 +20,7 @@ class PlanPanel(Gtk.Box):
         self._phase = None  # la que se ve
         self._open = {}  # paso -> si se ven sus detalles, cuando el usuario lo ha cambiado
         self._shown = self._view = None
-        self._closed = None  # (título de la fase que se acaba de completar, aviso, cómo deshacerlo)
+        self._closed = None  # (título de la fase, aviso de lo que se acaba de completar en ella o posponer, cómo deshacerlo)
         self._show(message_view("Working out your plan…"))
 
     def _show(self, view):
@@ -153,7 +153,7 @@ class PlanPanel(Gtk.Box):
     def _delay(self, title, some, postponed):
         """Botón para dejar para más adelante lo que quede de esas claves o, si ya lo está, recuperarlo."""
         left = some if postponed else [key for key in some if key not in self._shown.checks | self._shown.postponed]
-        button, show = postpone_button(title, lambda value: self._put_off(left, value))
+        button, show = postpone_button(title, lambda value: self._put_off(title, left, value))
         button.set_valign(Gtk.Align.START)
         show(postponed)
         return button
@@ -161,7 +161,7 @@ class PlanPanel(Gtk.Box):
     def _step(self, step, first):
         state = self._view.steps[step.key]
         done, resting = state.status == DONE, state.status in (DONE, POSTPONED)
-        line = Gtk.Box(spacing=8, css_classes=["step", *(["done"] if state.status in (DONE, SPARE, POSTPONED) else [])])
+        line = Gtk.Box(spacing=8, css_classes=["step", *(["done"] if state.status in (DONE, SPARE) else ["postponed"] if state.status == POSTPONED else [])])
         line.append(self._box(step.title, keys(step), 0 < state.done < state.total))
         texts = column(1)
         texts.set_hexpand(True)
@@ -177,10 +177,12 @@ class PlanPanel(Gtk.Box):
                 button.connect("clicked", lambda _, value=value: self._mark([key for key, _ in missing], value))
                 answers.append(button)
             texts.append(answers)
-        if tag := step_tag(state):
-            texts.append(label(tag, "base", width=WIDTH - 6))
+        if not (state.status == POSTPONED and state.after) and (tag := step_tag(state)):  # los arrastrados lo dicen con «before_text»
+            texts.append(label(tag, "base", *(["mixed"] if state.status == POSTPONED else []), width=WIDTH - 6))
         if before := before_text(state):
             texts.append(label(before, "mixed", width=WIDTH - 6))
+        if state.note:
+            texts.append(label(state.note, "mixed", width=WIDTH - 6))
         # De lo ya hecho o pospuesto basta con el título: deja sitio a lo que queda.
         if not resting and (detail := "\n".join(filter(None, (step.detail, state.why if first else "")))):
             texts.append(label(detail, "dim", width=WIDTH - 6))
@@ -271,8 +273,12 @@ class PlanPanel(Gtk.Box):
         changed = [key for key in some if (key in self._shown.checks) != done]
         self._change(lambda: self._check(self._shown.build, some, done), done, lambda: self._mark(changed, False))
 
-    def _put_off(self, some, postponed):
-        self._change(lambda: self._postpone(self._shown.build, some, postponed), postponed, lambda: self._put_off(some, False))
+    def _put_off(self, title, some, postponed):
+        before, phase, plan = self._view, self._phase, self._shown.plan
+        self._change(lambda: self._postpone(self._shown.build, some, postponed), postponed, lambda: self._put_off(title, some, False))
+        if postponed and self._shown and self._shown.plan is plan:  # qué ha arrastrado, que puede estar en otra fase
+            self._closed = plan.phases[phase].title, postponed_text(title, before, self._view), lambda: self._put_off(title, some, False)
+            self._draw()
 
     def _change(self, save, forward, undo):
         """Guarda un cambio. Si con él («forward») ya no queda nada que hacer en la fase, avisa y pasa a la siguiente."""
