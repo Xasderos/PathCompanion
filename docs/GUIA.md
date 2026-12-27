@@ -87,7 +87,7 @@ También puedes pegar un código de exportación con «Import a code», sin sinc
 
 Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X, o pégala en «Inspect» y guárdala en su hueco. Esa copia se conserva hasta que la pieza cambie en Path of Building.
 
-Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana. Para cerrarla del todo, usa «Quit» en el menú o Ctrl+Q.
+Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana, o con el botón derecho para ir directamente a una pestaña o salir. Para cerrarla del todo, usa «Quit» en ese menú o en el de la ventana, o Ctrl+Q.
 
 Las mismas acciones están disponibles en la terminal: `./pathcompanion help`.
 
