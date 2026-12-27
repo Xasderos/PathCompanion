@@ -375,25 +375,25 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _import_goal(self):
         character, settings = self._database(lambda db: (equipment.active_character(db), load_settings(db)))
-        ImportDialog(self._create_goal, bool(character), settings).present(self)
+        ImportDialog(self._create_goal, self._builds_page.named, bool(character), settings).present(self)
 
-    def _create_goal(self, data, as_goal, with_plan):
+    def _create_goal(self, data, as_goal, with_plan, replace):
         """Crea la build y, si se pide, la marca como objetivo y guarda su plan. Devuelve el motivo si no se ha creado nada."""
         page, plans = self._builds_page, self.get_application().plans
         try:
-            path = page.create(data)
+            path = page.create(data, replace)
         except BuildError as error:
             return str(error)
         done, problem = [path.name], self._set_goal(path.name) if as_goal else ""
         if with_plan:
             try:
-                done.append(page.create(self._plan_data(plans.load(path.name))).name)
+                done.append(page.create(self._plan_data(plans.load(path.name)), replace).name)
             except BuildError as error:
                 problem = problem or f"The plan could not be saved: {error}"
         page.reload()
         if self._database(equipment.active_character):
             self._show_plan(path)
-        (self._plan or self).toast(" · ".join(filter(None, (f"{' and '.join(done)} created", problem))))
+        (self._plan or self).toast(" · ".join(filter(None, (f"{' and '.join(done)} {'updated' if replace else 'created'}", problem))))
         return ""
 
     # Plan
@@ -579,7 +579,8 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("import_goal", "Set as your goal", "The plan panel and the item verdicts will use it."),
                 switch("import_stages", "Add the levelling stages", "Joins the earlier versions of the build in the same file, each with its levels."),
                 switch("import_notes", "Include the author's notes", "They go in the description of the build."),
-                switch("import_plan", "Save the plan as .build too", "Adds a second build with the steps from your character to the imported one."))),
+                switch("import_replace", "Replace the version you already have", "When you import the same build again. Keeps its star and the steps you ticked."),
+                switch("import_plan", "Save the plan as .build too", "Adds a second build to the list, for the game's Build Planner. The app does not need it."))),
             ("Plan panel", "Shows the steps towards your goal build over the game. Set its shortcut under “Shortcuts”.", (
                 choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]))),

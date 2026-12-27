@@ -3,6 +3,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from pathcompanion.builds import same_build
 from pathcompanion.passives import MAX_LEVEL, load_tree
 from pathcompanion.pob import Export, PobError, read_text
 from pathcompanion.pobgoal import Stage, goal_data, suggest_stages
@@ -30,14 +31,17 @@ def paste_box(hint, on_text):
 
 
 class ImportDialog(Adw.Dialog):
-    """«create» recibe (contenido del .build, si es el objetivo, si se guarda también el plan) y devuelve el motivo si no se puede.
+    """«create» recibe (contenido del .build, si es el objetivo, si se guarda también el plan, si sustituye la que hay) y devuelve el motivo si no se puede.
 
+    «named» da el contenido de la build que ya tiene un nombre, o None.
     «character» es si hay un personaje activo: sin él no se puede hacer el plan. «settings» da lo que se marca de entrada.
     """
 
-    def __init__(self, create, character, settings):
+    def __init__(self, create, named, character, settings):
         super().__init__(title="Import from Path of Building", content_width=560, content_height=680)
-        self._create = create
+        self._create, self._named = create, named
+        self._may_replace = bool(settings["import_replace"])
+        self._old = None  # la build que ya tiene ese nombre
         self._export = None
         self._data = None
         self._file_name = ""  # el del archivo elegido, sin extensión
@@ -51,6 +55,8 @@ class ImportDialog(Adw.Dialog):
 
         self._name = Adw.EntryRow(title="Build name")
         self._name.connect("changed", lambda _: self._refresh())
+        self._replace = Adw.SwitchRow(title="Replace the version you already have", visible=False,
+                                      subtitle="Keeps its star and the steps you ticked. The old file, with any changes you made to it, goes to the bin.")
         self._rows = {}
         for kind, title in SETS.items():
             row = self._rows[kind] = Adw.ComboRow(title=title, use_markup=False, visible=False)
@@ -58,7 +64,7 @@ class ImportDialog(Adw.Dialog):
         self._goal = Adw.SwitchRow(title="Set as your goal", subtitle="Used by the plan panel and to judge items. Replaces your current goal.",
                                    active=character and bool(settings["import_goal"]), sensitive=character)
         self._plan = Adw.SwitchRow(title="Save the plan as .build too", active=character and bool(settings["import_plan"]), sensitive=character,
-                                   subtitle="A second build with the steps from your character to this one, for the game's Build Planner.")
+                                   subtitle="Adds a second build to the list, for the game's Build Planner. The app does not need it.")
         self._notes = Adw.SwitchRow(title="Include the author's notes", subtitle="In the description of the build.", active=bool(settings["import_notes"]), visible=False)
         self._stages = Adw.SwitchRow(title="Add the levelling stages", subtitle="Tick the versions to join in the same file and the level each one starts at.",
                                      active=bool(settings["import_stages"]))
@@ -72,7 +78,7 @@ class ImportDialog(Adw.Dialog):
         self._button.connect("clicked", lambda _: self._accept())
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=6, margin_bottom=18, margin_start=18, margin_end=18)
-        for widget in (paste, browse, self._status, self._list(self._name, *self._rows.values()), self._stage_list, self._list(self._notes, self._goal, self._plan)):
+        for widget in (paste, browse, self._status, self._list(self._name, self._replace, *self._rows.values()), self._stage_list, self._list(self._notes, self._goal, self._plan)):
             box.append(widget)
         if not character:
             box.append(Gtk.Label(label="Add your character under “Character” to get a plan towards the build.", xalign=0, wrap=True, css_classes=["dimmed"]))
@@ -132,7 +138,13 @@ class ImportDialog(Adw.Dialog):
                 for level, stage in sorted(chosen, key=lambda c: c[0])]
 
     def _refresh(self):
-        self._button.set_sensitive(bool(self._data and self._name.get_text().strip()))
+        name = self._name.get_text().strip()
+        self._button.set_sensitive(bool(self._data and name))
+        old = self._named(name) if self._data and name else None
+        self._replace.set_visible(bool(old))
+        if old != self._old:  # si no, se respeta lo que haya elegido el usuario
+            self._replace.set_active(bool(old and self._may_replace and same_build(old, self._data)))
+        self._old = old
 
     def _choose_file(self):
         kinds = Gtk.FileFilter(name="Path of Building builds and codes")
@@ -229,11 +241,12 @@ class ImportDialog(Adw.Dialog):
         # El nombre que haya escrito el usuario se respeta; el sugerido, no.
         if self._name.get_text().strip() in ("", self._suggested):
             self._suggested = self._file_name or f"{title} build".strip()
-            self._name.set_text(self._suggested)
+            if self._name.get_text() != self._suggested:  # escribir el mismo pasa por vacío y reiniciaría «Replace»
+                self._name.set_text(self._suggested)
 
     def _accept(self):
         data = self._data | {"name": self._name.get_text().strip()}
-        if problem := self._create(data, self._goal.get_active(), self._plan.get_active()):
+        if problem := self._create(data, self._goal.get_active(), self._plan.get_active(), self._replace.get_visible() and self._replace.get_active()):
             toast = Adw.Toast(use_markup=False)
             toast.set_title(problem)
             self._toasts.dismiss_all()

@@ -27,6 +27,7 @@ FIELDS = {
 }
 _MARKUP = re.compile(r"<[^<>{}]+>\{|[{}]")
 _RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)  # nombres que Windows no admite
+SAME_PASSIVES = 0.7  # parte de las pasivas de dos builds que tiene que coincidir para tomarlas por la misma
 
 
 class BuildError(ValueError):
@@ -236,6 +237,31 @@ class Library:
         stem = file_stem(data["name"])
         return self._create(self._free(lambda n: stem if n == 1 else f"{stem} ({n})"), _dump(data))
 
+    def named(self, name):
+        """La build que ya usa el archivo que le tocaría a ese nombre, o None."""
+        stem = file_stem(name).casefold()
+        path = next((f for f in self._files() if f.stem.casefold() == stem), None)
+        try:
+            return path and self.load(path)
+        except BuildError:
+            return None  # dañada: no se ofrece sustituirla
+
+    def replace_data(self, data):
+        """Como «add_data», pero ocupa el archivo que ya tenga ese nombre, que va a la papelera."""
+        check(data)
+        old = self.named(data["name"])
+        if not old:
+            return self.add_data(data)
+        temporary = self._temporary(_dump(data))
+        try:
+            self._trash(old.path)
+            os.replace(temporary, old.path)
+        except OSError:
+            raise BuildError("The build could not be saved. The previous one is in the bin.") from None
+        finally:
+            temporary.unlink(missing_ok=True)
+        return old.path
+
     def duplicate(self, path):
         data = self.load(path).data
         base = data["name"]
@@ -324,6 +350,12 @@ class Library:
             path.unlink(missing_ok=True)
             raise BuildError("Could not write to the folder.") from None
         return path
+
+
+def same_build(one, other):
+    """Si parecen versiones de la misma build, y no dos con el mismo nombre: misma ascendencia y casi las mismas pasivas."""
+    first, second = ({p["id"] for p in data.get("passives", [])} for data in (one, other))
+    return one.get("ascendancy") == other.get("ascendancy") and len(first & second) >= SAME_PASSIVES * len(first | second)
 
 
 def snapshot(data):

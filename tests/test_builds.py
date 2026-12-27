@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pathcompanion.builds import BuildError, Library, default_folder, entry_summary, entry_title, field_text, file_stem, parse, set_field
+from pathcompanion.builds import BuildError, Library, default_folder, entry_summary, entry_title, field_text, file_stem, parse, same_build, set_field
 from pathcompanion.db import open_database
 from pathcompanion.settings import load_folder, save_folder
 
@@ -116,6 +116,33 @@ class BuildsTest(unittest.TestCase):
             self.assertEqual(self.library.add_data({"name": "Fase 1"}).name, name)
         with self.assertRaises(BuildError):
             self.library.add_data({"name": ""})
+
+    def test_replace_data_keeps_the_file_name_and_bins_the_old_one(self):
+        path = self.library.add_data({"name": "Fase 1"})
+        self.assertEqual(self.library.replace_data({"name": "fase 1", "author": "Yo"}), path)
+        self.assertEqual((self.names(), self.trashed), (["Fase 1.build"], [path]))
+        self.assertEqual(self.library.named("Fase 1").data["author"], "Yo")
+        self.assertEqual(self.library.replace_data({"name": "Otra"}).name, "Otra.build")
+        self.assertEqual(self.trashed, [path])
+
+    def test_replace_data_changes_nothing_without_a_trash(self):
+        def fail(_):
+            raise BuildError("no")
+
+        self.library.add_data({"name": "Fase 1"})
+        with self.assertRaises(BuildError):
+            Library(self.folder, fail).replace_data({"name": "Fase 1", "author": "Yo"})
+        self.assertEqual(self.names(), ["Fase 1.build"])
+        self.assertNotIn("author", self.library.named("Fase 1").data)
+
+    def test_same_build(self):
+        def build(ascendancy, *passives):
+            return {"ascendancy": ascendancy, "passives": [{"id": str(p)} for p in passives]}
+
+        old = build("A", *range(10))
+        self.assertTrue(same_build(old, build("A", *range(1, 11))))
+        self.assertFalse(same_build(old, build("A", *range(5, 15))))
+        self.assertFalse(same_build(old, build("B", *range(10))))
 
     def test_delete_uses_the_trash_and_only_inside_the_folder(self):
         path = self.library.add(self.source)

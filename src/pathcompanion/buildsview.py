@@ -178,11 +178,19 @@ class BuildsPage(Adw.Bin):
         self.reload()
         return f"{path.name} created"
 
-    def create(self, data):
-        """Como «add_data», pero devuelve el archivo creado y lanza BuildError si no se puede."""
+    def named(self, name):
+        """Contenido de la build que ya tiene ese nombre de archivo, o None."""
+        try:
+            build = self._library and self._library.named(name)
+        except BuildError:
+            return None
+        return build.data if build else None
+
+    def create(self, data, replace=False):
+        """Como «add_data», pero devuelve el archivo creado y lanza BuildError si no se puede. «replace» sustituye la que tenga ese nombre."""
         if not self._library:
             raise BuildError("Choose the builds folder first.")
-        return self._library.add_data(data)
+        return self._library.replace_data(data) if replace else self._library.add_data(data)
 
     def _add(self):
         builds = Gtk.FileFilter(name="Path of Exile 2 builds")

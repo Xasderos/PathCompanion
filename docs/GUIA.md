@@ -128,7 +128,10 @@ Se crea el `.build` de la build y se abre su plan, calculado desde tu personaje 
 
 - **Include the author's notes** pone las notas generales en la descripción. Solo aparece si las hay. Las de cada pasiva y gema van siempre en su elemento, y las de cada hueco, en la descripción.
 - **Set as your goal** la pone como objetivo, en lugar del que tuvieras.
-- **Save the plan as .build too** guarda también el plan en otro `.build`, como el botón [«Save .build»](#planificar-el-camino).
+- **Save the plan as .build too** (desactivado) guarda también el plan en otro `.build`, como el botón [«Save .build»](#planificar-el-camino). Sale en la lista como una build más, con «· plan» en el nombre, y solo sirve para verlo en el planificador del juego: la app no lo necesita.
+- **Replace the version you already have** aparece si ya hay una build con ese nombre. La sustituye y conserva su estrella y los pasos del plan que marcaste y siguen pendientes; la anterior, con los cambios que le hicieras, va a la papelera. Sale marcado si parecen la misma build (misma ascendencia y casi las mismas pasivas). Sin marcar, se crea otra, con su plan sin marcas.
+
+El plan se calcula con el equipo que la app conoce de tu personaje. Marcar un paso no cambia ese equipo: para que el paso desaparezca, [equipa la pieza en la app o vuelve a importar el personaje](#planificar-el-camino).
 
 Lo que sale marcado se elige en «Settings». Sin personaje solo se crea la build.
 
