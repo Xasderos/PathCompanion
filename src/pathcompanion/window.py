@@ -49,6 +49,11 @@ def combo_from_key(display, keyval, keycode, state, group):
     return "+".join([m for m in MODIFIERS if m in masks and state & masks[m]] + [name.upper() if len(name) == 1 else name])
 
 
+# Pestañas, en su orden: nombre interno, texto e icono. También forman el menú del icono de la barra.
+TABS = {"character": ("Character", "pc-character"), "inspect": ("Inspect", "pc-inspect"), "builds": ("Builds", "pc-tome"),
+        "shortcuts": ("Shortcuts", "pc-keys"), "settings": ("Settings", "pc-cog")}
+
+
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app, open_db):
         super().__init__(application=app, title="PathCompanion", default_width=1180, default_height=880)
@@ -59,14 +64,14 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._stack = Adw.ViewStack(enable_transitions=True, transition_duration=220)
         self._character_page = Adw.Bin()
-        self._stack.add_titled_with_icon(self._character_page, "character", "Character", "pc-character")
-        self._stack.add_titled_with_icon(self._build_inspect_page(), "inspect", "Inspect", "pc-inspect")
+        self._add_tab(self._character_page, "character")
+        self._add_tab(self._build_inspect_page(), "inspect")
         self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan, self._customise,
                                        app.plans.goal, self._set_goal, self._build_renamed, self._import_goal)
-        self._stack.add_titled_with_icon(self._builds_page, "builds", "Builds", "pc-tome")
+        self._add_tab(self._builds_page, "builds")
         self._shortcuts_page = Adw.Bin()
-        self._stack.add_titled_with_icon(self._shortcuts_page, "shortcuts", "Shortcuts", "pc-keys")
-        self._stack.add_titled_with_icon(self._build_settings_page(), "settings", "Settings", "pc-cog")
+        self._add_tab(self._shortcuts_page, "shortcuts")
+        self._add_tab(self._build_settings_page(), "settings")
 
         for name, handler in (("link", self._choose_build), ("import", self._import_code),
                               ("remove", self._confirm_remove), ("about", self._about)):
@@ -89,6 +94,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._reload_all()
         # Al volver a la ventana se recogen los cambios hechos en Path of Building, en las builds o en niri.
         self.connect("notify::is-active", lambda *_: self.is_active() and self._reload_all())
+
+    def _add_tab(self, page, name):
+        self._stack.add_titled_with_icon(page, name, *TABS[name])
+
+    def show_tab(self, name):
+        self._stack.set_visible_child_name(name)
 
     def _reload_all(self):
         self.reload()
@@ -577,6 +588,8 @@ class MainWindow(Adw.ApplicationWindow):
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
+                number("gear_match", "Match to count gear as done (%)",
+                       "A rare item completes its step when it has this much of every modifier the build asks for.", 5),
                 switch("crafting", "Explain how to craft gear", "Adds the crafting steps and their odds to the rare items in the plan."),
                 switch("craft_by_price", "Choose recipes by price",
                        "Uses poe.ninja to find the cheapest recipe and its cost. Otherwise recipes use the materials that are easiest to find yourself."),

@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass
 
 from pathcompanion.affixes import load_data, base_name, load_pool, template, values
-from pathcompanion.equipment import OFF_HAND, SINGLE
+from pathcompanion.attributes import effect_of
+from pathcompanion.equipment import OFF_HAND, ONE_HAND, SINGLE, TWO_HAND
 from pathcompanion.item import Item, Modifier, plain_line, resistances
 from pathcompanion.passives import QUEST_POINTS, best_rune, find_gear, gear_level, load_tree
 
@@ -58,6 +59,24 @@ def line_resistances(lines):
         for name, value in resistances(settle(line)).items():
             total[name] += value
     return total
+
+
+def amount_given(row, lines):
+    """(cuánto dan esas líneas de lo que pide una, qué parte de lo pedido es)"""
+    row = _RANGE.sub(lambda m: m[1], plain_line(row))
+    if wanted := resistances(row):
+        given = line_resistances(lines)
+        pairs = [(given[name], amount) for name, amount in wanted.items()]
+    elif any(flat := effect_of([row]).flat):
+        pairs = [(have, want) for have, want in zip(effect_of(lines).flat, flat) if want]
+    else:
+        form, numbers = template(row), values(row)
+        same = [line for line in map(settle, lines) if template(line) == form]
+        want = sum(v[1] for v in numbers) / len(numbers) if numbers else 0
+        if want <= 0:  # sin número, o un valor negativo: basta con tenerlo
+            return float(bool(same)), float(bool(same))
+        pairs = [(sum(sum(v[1] for v in values(line)) / len(numbers) for line in same), want)]
+    return min(have for have, _ in pairs), sum(min(1, max(0, have / want)) if want > 0 else 0 for have, want in pairs) / len(pairs)
 
 
 def item_lines(item):
@@ -190,6 +209,19 @@ def sample_unique(name, item_class, base, lines):
     """Un único de muestra. Los rangos de los datos, «(20-40)», pasan a la forma del juego, «20(20-40)», desde su mínimo."""
     lines = [re.sub(r"(?<![\d.])\((-?[\d.]+)([-–])(-?[\d.]+)\)", r"\1(\1\2\3)", line) for line in lines]
     return Item(item_class, "Unique", name, base, modifiers=[Modifier("Unique Modifier", lines=[line]) for line in lines])
+
+
+def modifiers_met(own, slot, stated, current, match):
+    """Lo que pide la build que ya da la pieza que se lleva, sin contar sus runas. Una rara nunca tendrá el nombre de la de la build."""
+    if not current or current.rarity == "Unique":
+        return []
+    if stated:
+        item_class, base = slot_base(slot, current) or (current.item_class, base_name(current))
+        # En un arma, los mismos modificadores en una base peor dan menos daño.
+        if item_class != stated[0] or item_class in ONE_HAND | TWO_HAND and gear_level(base) < gear_level(stated[1]):
+            return []
+    lines = [line for m in current.modifiers if "rune" not in m.kind.lower() for line in m.lines]
+    return [row for row in own if amount_given(row, lines)[1] >= match]
 
 
 # Resistencias

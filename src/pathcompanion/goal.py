@@ -13,7 +13,7 @@ from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import judge, outfit_now, same_piece, wear_checks
 
-OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting")
+OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match")
 
 
 def price_recipe(market, recipe, done):
@@ -122,6 +122,28 @@ class Plans:
 
             me = self._database(read)
             return wear_checks(item, me, outfit_now(me)) if me else {}
+
+    def gear_steps(self):
+        """{título: paso} de las piezas por cambiar hacia el objetivo, o None si no hay plan. Con los de antes de equipar, «advances» dice qué ha cambiado."""
+        try:
+            return {step.title: step for phase in self.load().plan.phases for step in phase.steps if step.slot}
+        except BuildError:
+            return None
+
+    def advances(self, before, slot):
+        """Líneas con los pasos de ese hueco que se han completado o han avanzado."""
+        after = self.gear_steps()
+        if before is None or after is None:
+            return []
+        found = []
+        for title, step in before.items():
+            if step.slot != slot:
+                continue
+            if title not in after:
+                found.append(f"Plan step completed: {title}.")
+            elif after[title].met > step.met:
+                found.append(f"Plan step closer: {title}. Modifiers done: {after[title].met}, {step.met} before.")
+        return found
 
     def check(self, build, step, done, character=None):
         self._database(lambda db: equipment.save_check(db, character or equipment.active_character(db), build, step, done))

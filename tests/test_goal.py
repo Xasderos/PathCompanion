@@ -239,6 +239,28 @@ class PlansTest(unittest.TestCase):
         self.assertIsNot(self.plans.load().plan, found.plan)
         self.assertNotIn("otro", equipment.load_checks(self.db, character, "one.build"))
 
+    def test_equipping_moves_the_plan_forward(self):
+        (self.folder / "one.build").write_text(json.dumps({"name": "one", "passives": [], "skills": [], "inventory_slots": [
+            {"inventory_id": "Belt1", "additional_text": "Doom Lash\nHeavy Belt\n+100 to maximum Life\n+30% to Fire Resistance"}]}))
+        character = equipment.import_build(self.db, "Prueba", parse_build(XML))
+
+        def wear(*lines):
+            before = self.plans.gear_steps()
+            equipment.equip(self.db, character, "Belt", "Item Class: Belts\nRarity: Rare\nOther Name\nLong Belt\n--------\nItem Level: 75\n--------\n"
+                            + "\n".join(f'{{ Suffix Modifier "x" (Tier: 2) }}\n{line}' for line in lines))
+            return self.plans.advances(before, "Belt")
+
+        self.assertEqual(wear("+100 to maximum Life"), [])  # sin objetivo no hay plan
+        equipment.save_goal(self.db, character, "one.build")
+        self.assertEqual(wear("+20 to maximum Life"), [])
+        title = "Belt: Doom Lash"
+        self.assertIn(title, self.plans.gear_steps())
+        self.assertEqual(wear("+95 to maximum Life"), [f"Plan step closer: {title}. Modifiers done: 1, 0 before."])
+        self.assertIn(f"Plan step completed: {title}.", wear("+95 to maximum Life", "+30(26-30)% to Fire Resistance"))
+        self.assertNotIn(title, self.plans.gear_steps())
+        self.assertEqual(wear("+20 to maximum Life"), [])  # al quitársela, el paso vuelve
+        self.assertIn(title, self.plans.gear_steps())
+
     def test_going_straight_is_chosen_for_each_plan(self):
         for name in ("one", "two"):
             (self.folder / f"{name}.build").write_text(json.dumps({"name": name, "ascendancy": "Ranger1", "passives": [

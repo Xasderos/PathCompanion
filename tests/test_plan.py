@@ -431,6 +431,34 @@ class PriorityTest(unittest.TestCase):
         self.me.equipment["Body Armour"] = Item("", "Rare", "Good Robe", "Silk Robe", modifiers=[Modifier("", lines=[text for text, _ in easy.lines[:-1]])])
         self.assertEqual([s.key for s in steps(make_plan(self.me, data, stand_ins=True))], [final.key])
 
+    def test_a_rare_with_what_the_build_asks_for_is_done(self):
+        """Una comprada o fabricada nunca se llama como la de la build."""
+        def plan(entry, item, slot, **options):
+            me = Build("Ranger", "", 90, {slot: item}, {}, [])
+            made = make_plan(me, build({}, inventory_slots=[entry]), **options)
+            return next((s for s in steps(made) if s.key.startswith("gear:")), None), dict((p[0], p[1:]) for p in made.progress)["Gear"], made
+
+        def rare(item_class, base, *lines, rune=""):
+            return Item(item_class, "Rare", "Other", base, modifiers=[Modifier("Suffix Modifier", lines=[line]) for line in lines]
+                        + [Modifier("rune", lines=[rune])] * bool(rune))
+
+        belt = {"inventory_id": "Belt1", "additional_text": "Doom Lash\nHeavy Belt\n+100 to maximum Life\n+30% to Fire Resistance\n+10% to Cold Resistance (rune)"}
+        step, progress, made = plan(belt, rare("Belts", "Long Belt", "+90 to maximum Life", "+28% to Fire Resistance"), "Belt")
+        self.assertEqual((step, progress, made.targets["Belt"].owned), (None, (1, 1), False))  # otra mejor aún puede ser una mejora
+        step, progress, _ = plan(belt, rare("Belts", "Long Belt", "+90 to maximum Life", "+28% to Fire Resistance"), "Belt", match=100)
+        self.assertEqual((step.met, progress), (0, (0, 1)))
+        # Lo que dan las runas no es de la pieza.
+        step, _, _ = plan(belt, rare("Belts", "Long Belt", "+100 to maximum Life", rune="+30% to Fire Resistance"), "Belt")
+        self.assertIn("1 of 2 modifiers done", step.detail)
+        self.assertIn(("+100 to maximum Life", "Done · Now: +100 to maximum Life"), step.lines)
+        # Un arma de otra clase o con una base peor no es la de la build.
+        sword = {"inventory_id": "Weapon1", "additional_text": "Doom Edge\nClaymore\n100% increased Physical Damage"}
+        for item_class, base, done in (("Two Hand Swords", "Claymore", True), ("Bows", "Crude Bow", False)):
+            step, _, _ = plan(sword, rare(item_class, base, "100% increased Physical Damage"), "Weapon 1")
+            self.assertEqual(step is None, done, base)
+        # Sin modificadores que comprobar, no se da por hecha.
+        self.assertIsNotNone(plan({"inventory_id": "Belt1", "additional_text": "Any belt"}, rare("Belts", "Long Belt"), "Belt")[0])
+
     def test_warns_about_lost_resistances(self):
         data = build(self.passives, inventory_slots=[{"inventory_id": "Ring1", "additional_text": "Gold Ring\n+50 to maximum Life"}])
         ring = next(s for s in steps(make_plan(self.me, data, goal=75)) if s.key.startswith("gear:"))

@@ -30,7 +30,7 @@ from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
 from pathcompanion.trade import Search, can_search, prepare
 from pathcompanion.tray import show_tray_icon
-from pathcompanion.window import MainWindow
+from pathcompanion.window import TABS, MainWindow
 
 APPLICATION_ID = "io.github.pathcompanion"
 if IS_WORKTREE:  # con el mismo nombre, las órdenes llegarían a la app abierta por el usuario
@@ -68,7 +68,15 @@ class Companion(Adw.Application):
         self.add_action(quit_action)
         self.set_accels_for_action("app.quit", ["<Control>q"])
         if connection := self.get_dbus_connection():
-            show_tray_icon(connection, self.activate)
+            show_tray_icon(connection, self.activate, self._tray_entries())
+
+    def _tray_entries(self):
+        tabs = [(text, lambda name=name: self._open_tab(name)) for name, (text, _icon) in TABS.items()]
+        return [*tabs, None, ("Quit", self.quit)]
+
+    def _open_tab(self, name):
+        self.activate()
+        self._main.show_tab(name)
 
     def reload_theme(self):
         db = self._open_db()
@@ -242,15 +250,17 @@ class Companion(Adw.Application):
             if not slot:
                 return f"It can go in {' or '.join(options)}. Inspect it and press “Compare with equipped” to choose the slot."
             lines = self.plans.wear_checks(item).get(slot, [])  # antes de guardar: después ya sería su equipo
+            before = self.plans.gear_steps()
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
         self.plans.keep(item, raw, False)  # ya no está por poner
         if self._main:
             self._main.reload()
+            self._main.reload_plan()
         GLib.idle_add(self.refresh_plan)
         warnings = [f"{text}. {detail}." for text, detail, kind in lines if kind == "worse"]
-        return "\n".join([f"{item.name} saved as equipped in {slot}.", *warnings])
+        return "\n".join([f"{item.name} saved as equipped in {slot}.", *self.plans.advances(before, slot), *warnings])
 
     def show(self, content, open_window=None):
         """Con open_window es el panel de un objeto y acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""

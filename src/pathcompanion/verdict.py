@@ -5,12 +5,12 @@ import re
 from dataclasses import dataclass, field
 
 from pathcompanion.affixes import base_name, template, values
-from pathcompanion.attributes import BIG, Outfit, State, effect_of, put, wear
+from pathcompanion.attributes import BIG, Outfit, State, put, wear
 from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.equipment import ONE_HAND, TWO_HAND, WEAPON_SLOTS, possible_slots
-from pathcompanion.item import plain_line, resistances
+from pathcompanion.item import plain_line
 from pathcompanion.passives import best_rune, gear_level, load_tree
-from pathcompanion.upgrades import ELEMENTS, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
+from pathcompanion.upgrades import ELEMENTS, amount_given, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
 
 _ORDER = ("better", "mixed", "same", "worse")
 # Cuánto cuenta cada cosa: con 1 ya es un cambio claro. Las resistencias que faltan pesan más, como en el plan.
@@ -20,7 +20,6 @@ _LIFE = 1 / 10  # por 1 % de vida y escudo de energía
 _MATCH = 1 / 2  # por modificador de la build; menos, porque suelen notarse también en lo demás
 _CLEAR = 0.3  # a partir de aquí, un cambio se nota
 _WORTH_SAYING = 0.5  # a partir de aquí, una mejora no tapa una pérdida, ni al revés
-_LOW = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 
 
 @dataclass
@@ -57,24 +56,6 @@ def _slots(item, me, plan):
             if item.item_class in (wanted and wanted.item_class, _class(other, me.equipment.get(other))):
                 options.append(other)
     return options
-
-
-def _amount(row, lines):
-    """(cuánto dan esas líneas de lo que pide una, qué parte de lo pedido es)"""
-    row = _LOW.sub(lambda m: m[1], plain_line(row))
-    if wanted := resistances(row):
-        given = line_resistances(lines)
-        pairs = [(given[name], amount) for name, amount in wanted.items()]
-    elif any(flat := effect_of([row]).flat):
-        pairs = [(have, want) for have, want in zip(effect_of(lines).flat, flat) if want]
-    else:
-        form, numbers = template(row), values(row)
-        same = [line for line in map(settle, lines) if template(line) == form]
-        want = sum(v[1] for v in numbers) / len(numbers) if numbers else 0
-        if want <= 0:  # sin número, o un valor negativo: basta con tenerlo
-            return float(bool(same)), float(bool(same))
-        pairs = [(sum(sum(v[1] for v in values(line)) / len(numbers) for line in same), want)]
-    return min(have for have, _ in pairs), sum(min(1, max(0, have / want)) if want > 0 else 0 for have, want in pairs) / len(pairs)
 
 
 def judge(item, me, plan, goal, quests=None, wearing=True):
@@ -319,7 +300,7 @@ def _match(item, current, slot, target):
     if target.item_class and current and (known := _class(slot, current)) and known != target.item_class:
         old = []
     for row in target.wants:
-        (have, new), (had, before) = _amount(row, mine), _amount(row, old)
+        (have, new), (had, before) = amount_given(row, mine), amount_given(row, old)
         total += new - before
         if new or before:
             change = "better" if new > before else "worse" if new < before else ""

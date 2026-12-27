@@ -4,8 +4,12 @@ import unittest.mock
 from types import SimpleNamespace
 
 from pathcompanion.db import ROOT, open_database
+from pathcompanion.equipment import import_build
+from pathcompanion.item import parse_item
 from pathcompanion.overlay import Companion
+from pathcompanion.pob import parse_build
 from pathcompanion.settings import save_setting
+from test_equipment import XML
 from test_item import BOW, RING
 
 
@@ -80,6 +84,15 @@ class ShortcutTest(unittest.TestCase):
         self.clipboard = RING
         self.assertTrue(self.press("inspect"))
         self.assertTrue(self.app._is_panel)
+
+    def test_equipping_says_what_it_does_to_the_plan_and_refreshes_it(self):
+        steps, done = {"Ring 1: Doom Loop": SimpleNamespace(slot="Ring 1", met=0)}, []
+        import_build(self.db, "Prueba", parse_build(XML))
+        self.app._main = SimpleNamespace(reload=lambda: done.append("character"), reload_plan=lambda: done.append("plan"))
+        with unittest.mock.patch.object(self.app.plans, "gear_steps", side_effect=[steps, {}]):
+            text = self.app.equip(parse_item(RING), RING, "Ring 1")
+        self.assertIn("saved as equipped in Ring 1.\nPlan step completed: Ring 1: Doom Loop.", text)
+        self.assertEqual(done, ["character", "plan"])
 
     def test_choosing_the_slot_does_not_close(self):
         self.press("equip")

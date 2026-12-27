@@ -5,7 +5,7 @@ from hashlib import sha1
 from pathcompanion.affixes import base_name
 from pathcompanion.attributes import Coming, Outfit, Worn, put, wear
 from pathcompanion.item import Item
-from pathcompanion.upgrades import item_lines
+from pathcompanion.upgrades import item_lines, modifiers_met
 from pathcompanion.verdict import judge, listed, other_hand, required_level
 
 PREFIX = "kept:"  # de las claves de sus pasos
@@ -29,7 +29,8 @@ class Fit:
     slot: str = ""
     level: int = 0
     index: int = 0  # estado del árbol desde el que se lleva; 0, ya
-    final: bool = False  # si es la pieza que pide la build
+    final: bool = False  # si completa lo que pide la build en ese hueco
+    named: bool = False  # si además es su misma pieza
     until: str = ""  # la pieza de la build a la que espera
     replaces: str = ""
     lines: list[tuple[str, str]] = field(default_factory=list)  # qué cambia con él
@@ -44,9 +45,15 @@ class Fit:
         return Coming(self.key, self.slot, self.piece, self.index, self.index == 0)
 
 
-def is_final(item, target):
-    """Si es la pieza que pide la build en ese hueco."""
+def is_named(item, target):
+    """Si es la misma pieza de la build, no otra que cumple lo que pide."""
     return bool(target) and item.rarity in ("Rare", "Unique") and item.name.casefold() == (target.unique or target.title).casefold()
+
+
+def is_final(item, slot, target):
+    """Si con ella ya no hace falta la de la build: es la misma o una rara con todo lo que pide."""
+    return is_named(item, target) or bool(target and not target.unique and target.own) \
+        and len(modifiers_met(target.own, slot, target.base, item, target.match)) == len(target.own)
 
 
 def worn_at(worn, fits, index):
@@ -86,7 +93,7 @@ def _place(items, me, view, goal, quests):
             useful += [(v, raw) for v in good]
             if not good:
                 found[raw] = Fit(raw, left[raw], verdicts[0].title if verdicts else "Your plan does not cover this kind of item")
-        return sorted(useful, key=lambda o: (not is_final(left[o[1]], view.targets.get(o[0].slot)), -o[0].gain))
+        return sorted(useful, key=lambda o: (not is_final(left[o[1]], o[0].slot, view.targets.get(o[0].slot)), -o[0].gain))
 
     def accept(raws, latest):
         """Coloca el mejor de esos objetos, si alguno se puede llevar a tiempo. Devuelve si lo ha hecho."""
@@ -100,7 +107,7 @@ def _place(items, me, view, goal, quests):
                 if other_hand(fit.item, fit.slot, me):
                     equipment.pop(fit.slot.replace("Weapon 1", "Weapon 2"))
                 me = replace(me, equipment=equipment)
-                if fit.final:
+                if fit.named:
                     view.targets[fit.slot] = replace(view.targets[fit.slot], owned=True)
                 outfit.worn = worn_at(worn, found.values(), len(outfit.states))
                 del left[raw]
@@ -121,7 +128,7 @@ def _place(items, me, view, goal, quests):
 def _fit(raw, item, verdict, me, view, worn, others):
     outfit, slot, target = view.outfit, verdict.slot, view.targets.get(verdict.slot)
     piece = wear(item.name or item.base, item.item_class, base_name(item), item_lines(item))
-    fit = Fit(raw, item, "", True, slot=slot, piece=piece, final=is_final(item, target), replaces=verdict.current,
+    fit = Fit(raw, item, "", True, slot=slot, piece=piece, final=is_final(item, slot, target), named=is_named(item, target), replaces=verdict.current,
               lines=[(text, detail) for text, detail, _ in verdict.lines])
     fit.until = target.title if target and not fit.final and not target.owned else ""
     states, level = outfit.states, required_level(item)
@@ -145,5 +152,5 @@ def _fit(raw, item, verdict, me, view, worn, others):
         return fit
     fit.placed, fit.index, fit.level = True, ready, max(level, states[ready].level if ready else 0, me.level)
     when = f"at level {fit.level}" if fit.level > me.level else "after reassigning passives" if ready else "now"
-    fit.text = f"Equip it {when} in {slot}" + (f", until you get {fit.until}" if fit.until else ": it is the piece your build uses" if fit.final else "")
+    fit.text = f"Equip it {when} in {slot}" + (f", until you get {fit.until}" if fit.until else ": it is the piece your build uses" if fit.named else ": it has everything your build asks for" if fit.final else "")
     return fit

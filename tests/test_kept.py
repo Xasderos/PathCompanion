@@ -92,6 +92,14 @@ class KeptTest(unittest.TestCase):
             self.assertIn(("Gear", 0, 1), plan.progress)
             self.assertEqual(len(plan_build(plan, self.data)["inventory_slots"]), 1)
 
+    def test_one_with_all_the_build_asks_for_takes_its_step_too(self):
+        slot = {"inventory_id": "Belt1", "additional_text": "Doom Lash\nHeavy Belt\n+100 to maximum Life"}
+        for level in (70, 40):
+            plan = self.plan([rare("Belts", "Heavy Belt", "+95 to maximum Life", requires="Level 62")], slots=[slot], level=level)
+            self.assertIn("has everything your build asks for", plan.kept[0].text)
+            self.assertEqual([s.key for p in plan.phases for s in p.steps if s.key.startswith("gear:")], [])
+        self.assertIn("until you get Doom Lash", self.plan([rare("Belts", "Heavy Belt", "+50 to maximum Life")], slots=[slot]).kept[0].text)
+
     def test_a_weapon_for_both_hands_frees_the_other(self):
         worn = {"Weapon 1": rare("One Hand Swords", "Sanctuary Sword"), "Weapon 2": rare("Foci", "Twig Focus")}
         bow = rare("Bows", "Crude Bow", "+300 to maximum Life", "+40% to Fire Resistance", "+40% to Cold Resistance")

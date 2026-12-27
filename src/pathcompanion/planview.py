@@ -97,7 +97,7 @@ class PlanDialog(Adw.Dialog):
     def _page(self, character, plan, checks):
         page = Adw.PreferencesPage()
         summary = Adw.PreferencesGroup(title="Progress", description=(
-            "The plan is rebuilt when the character changes in Path of Building. Tick the steps you complete meanwhile."))
+            "The plan is rebuilt when you equip an item here or the character changes in Path of Building. Tick the other steps you complete meanwhile."))
         page.add(summary)
         for name, done, total in plan.progress:
             row = _plain(Adw.ActionRow(), name, "")

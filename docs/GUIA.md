@@ -87,7 +87,7 @@ También puedes pegar un código de exportación con «Import a code», sin sinc
 
 Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X, o pégala en «Inspect» y guárdala en su hueco. Esa copia se conserva hasta que la pieza cambie en Path of Building.
 
-Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana. Para cerrarla del todo, usa «Quit» en el menú o Ctrl+Q.
+Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana, o con el botón derecho para ir directamente a una pestaña o salir. Para cerrarla del todo, usa «Quit» en ese menú o en el de la ventana, o Ctrl+Q.
 
 Las mismas acciones están disponibles en la terminal: `./pathcompanion help`.
 
@@ -212,7 +212,16 @@ Las **notables y claves van antes que las pasivas pequeñas**. El plan elige las
 
 Todo parte del nivel de tu personaje: lo que aún no puedes usar pasa a la fase del nivel que lo permite, y los puntos de ascendencia que te faltan, al nivel en que se suele superar cada prueba (22, 45, 65 y 75, orientativos). Si una fase devuelve pasivas, indica el oro aproximado al nivel que tendrás entonces.
 
-El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos.
+El plan se rehace cuando equipas una pieza en la app (con «Equip» o su atajo) y cuando vuelves a importar y guardar el personaje en Path of Building. Los demás pasos puedes marcarlos tú mientras tanto.
+
+Al equipar una pieza:
+
+- Si es la de la build, o una rara con **todos los modificadores que pide**, su paso desaparece y cuenta en el progreso. No importa el nombre. Basta con el 90 % de cada valor; se cambia en «Settings», «Match to count gear as done (%)». Las runas no cuentan. Un arma tiene que ser además de la misma clase y de una base de nivel igual o superior.
+- Si solo tiene algunos, el paso dice cuántos («3 of 5 modifiers done») y los señala con «Done».
+- El aviso al equipar dice qué paso de ese hueco has completado o acercado, y el panel pasa a la siguiente fase pendiente si has terminado la que veías.
+- Si después te pones una peor, el paso vuelve.
+
+Si el texto de la build tiene líneas que no son modificadores, como un consejo del autor, el paso no se completa solo: márcalo tú.
 
 «Save .build» crea una sola build con todas las fases, para seguirlas en el planificador del juego. El formato separa por nivel, así que las pasivas, gemas y piezas aparecen al llegar al suyo. Lo que se hace a tu nivel actual aparece todo a la vez, y cada elemento lleva la nota de su fase. Las pasivas que hay que devolver ahora no salen; la descripción resume cuántas son y su coste, y la lista está en la app. Si el plan cambia, vuelve a guardarlo: se crea otro archivo. 
 En «Options», dentro del plan:
@@ -268,7 +277,7 @@ Si el objeto aporta algo, «Compare with plan» termina con «In your plan»: en
 
 - **Ya puedes llevarlo:** el plan empieza por «Equip what you kept», y todo lo demás (resistencias, runas, piezas intermedias) se calcula con él puesto.
 - **Exige más nivel u otras pasivas:** es un paso de la fase en la que podrás llevarlo.
-- **Es la pieza que pide la build:** ocupa el lugar de su paso. Si no, es una pieza intermedia hasta conseguir la definitiva, también en «Save .build».
+- **Es la pieza que pide la build**, o una rara con todos sus modificadores: ocupa el lugar de su paso. Si no, es una pieza intermedia hasta conseguir la definitiva, también en «Save .build».
 - **Te dejaría sin atributos** para llevar el resto, ahora o más adelante: no entra en el plan y dice cuánto falta. Puedes guardarlo igualmente; entrará cuando sea posible.
 
 Si guardas varios, el plan los combina: en cada hueco elige el que más aporta y solo añade otro para más adelante si lo mejora. La ventana del plan los muestra todos en «Items you kept», con el motivo de los que no encajan y un botón para quitarlos. Se guardan por personaje, sirven para cualquiera de sus builds y se van solos al equiparlos con la app. Si los equipas a través de Path of Building, quítalos tú.
