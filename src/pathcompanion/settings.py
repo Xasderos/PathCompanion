@@ -29,6 +29,7 @@ DEFAULTS = {
     "compare_first": 0,  # comparación que se ve de entrada: 0 ninguna, 1 con el plan, 2 con lo equipado
     "plan_horizontal": 0, # posición del panel del plan, como la del otro
     "plan_vertical": 0,
+    "plan_advance": 1,   # al completar una fase, el panel del plan pasa a la siguiente que se pueda hacer
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
     "hard_uniques": 2,   # cuántos tiers de únicos, desde el más raro (0), deja el plan para el final
     "unique_options": 5, # cuántos únicos más fáciles recomienda mientras no se consigue el de la build; 0 para ninguno

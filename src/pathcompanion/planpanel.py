@@ -3,20 +3,24 @@ from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
+from pathcompanion.planview import finished_phases, phase_tag, step_tag
+from pathcompanion.progress import DONE, SPARE, WAITING, doubtful, keys
 
 WIDTH = 44
+MAX_NEWS = 5
 
 
 class PlanPanel(Gtk.Box):
-    """«load» devuelve un goal.Found o lanza ValueError con el motivo; «check» guarda la marca de un paso; «price» busca lo que cuesta una receta (goal.price_recipe); «trade» crea el buscador en trade (itemview.sample_search); «resized» avisa de que cambia el alto."""
+    """«load» devuelve un goal.Found o lanza ValueError con el motivo; «check» marca o desmarca unas claves (progress.keys); «dismiss» da por visto lo conseguido; «price» busca lo que cuesta una receta (goal.price_recipe); «trade» crea el buscador en trade (itemview.sample_search); «resized» avisa de que cambia el alto."""
 
-    def __init__(self, load, check, price, trade, resized):
+    def __init__(self, load, check, dismiss, price, trade, resized):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["plan-panel"], width_request=380)
-        self._load, self._check, self._price, self._trade, self._resized = load, check, price, trade, resized
+        self._load, self._check, self._dismiss, self._price, self._trade, self._resized = load, check, dismiss, price, trade, resized
         self._searches = {}  # paso -> lo ajustado en su búsqueda
         self._phase = None  # la que se ve
         self._open = {}  # paso -> si se ven sus detalles, cuando el usuario lo ha cambiado
-        self._shown = None
+        self._shown = self._view = None
+        self._closed = None  # (título, claves) de la fase que se acaba de completar, para poder deshacerlo
         self._show(message_view("Working out your plan…"))
 
     def _show(self, view):
@@ -32,23 +36,20 @@ class PlanPanel(Gtk.Box):
             self._shown = None
             self._show(message_view(str(error)))
             return
-        if self._shown and self._shown.plan is found.plan and self._shown.checks == found.checks:
+        if found.same(self._shown):
             return
-        phases = found.plan.phases
+        view, phases = found.overview(), found.plan.phases
         if not self._shown or self._shown.build != found.build or self._phase is None:
-            self._phase = self._first_pending(found)
+            self._phase, self._closed = view.current, None
         elif self._shown.plan is not found.plan:  # al rehacer el plan, la fase que se veía puede haber cambiado de sitio o estar ya completa
             title = self._shown.plan.phases[self._phase].title if self._shown.plan.phases else ""
-            self._phase = next((i for i, p in enumerate(phases) if p.title == title and any(s.key not in found.checks for s in p.steps)), self._first_pending(found))
-        self._shown = found
+            self._phase = next((i for i, p in enumerate(phases) if p.title == title and view.phases[i].status != DONE), view.current)
+            self._closed = None
+        self._shown, self._view = found, view
         self._draw()
 
-    @staticmethod
-    def _first_pending(found):
-        return next((i for i, p in enumerate(found.plan.phases) if any(s.key not in found.checks for s in p.steps)), 0)
-
     def _draw(self):
-        plan, checks = self._shown.plan, self._shown.checks
+        plan, view = self._shown.plan, self._view
         panel = column(0, "panel")
         header = column(0, "item-header", "rarity-currency")
         title = label(self._shown.data["name"], "name", "rarity-currency", width=34)
@@ -60,58 +61,134 @@ class PlanPanel(Gtk.Box):
         panel.append(body)
         if plan.warning:
             body.append(label(plan.warning, "worse", width=WIDTH))
+        if self._shown.news:
+            body.append(self._achieved())
         if not plan.phases:
             body.append(label("Nothing left to do: you already have everything the build specifies that can be checked.", width=WIDTH))
             self._show(panel)
             return
         phase = plan.phases[self._phase]
+        bar = Gtk.ProgressBar(fraction=view.done / view.total if view.total else 1, tooltip_text=f"{view.done} of {view.total} steps of the whole plan")
+        bar.update_property([Gtk.AccessibleProperty.LABEL], ["Whole plan"])
+        body.append(bar)
+        if self._closed:
+            body.append(self._undo())
+        if not view.next and view.phases[self._phase].status != DONE:  # no queda nada para el nivel actual
+            body.append(label(f"{view.headline}. If you are there already, update your character in Path of Building.", "dim", width=WIDTH))
         body.append(self._navigation(len(plan.phases)))
         body.append(label(phase.title, "base", "mixed", width=WIDTH))
         if phase.detail:
             body.append(label(phase.detail, "dim", width=WIDTH))
         body.append(Gtk.Separator())
-        first = next((s.key for s in phase.steps if s.key not in checks), None)
+        first = next((s.key for s in phase.steps if view.steps[s.key].status not in (DONE, SPARE)), None)
         for step in phase.steps:
-            body.append(self._step(step, step.key in checks, step.key == first))
+            body.append(self._step(step, step.key == first))
         self._show(panel)
+
+    def _achieved(self):
+        box = Gtk.Box(spacing=8)
+        texts = column(1)
+        texts.set_hexpand(True)
+        texts.append(label("Achieved since you last looked", "base", width=WIDTH - 8))
+        news = self._shown.news
+        for text in news[:MAX_NEWS]:
+            texts.append(label(f"✓ {text}", "affix", width=WIDTH - 8))
+        if len(news) > MAX_NEWS:
+            texts.append(label(f"And {len(news) - MAX_NEWS} more", "dim"))
+        button = Gtk.Button(label="Got it", valign=Gtk.Align.START, css_classes=["flat"])
+
+        def clicked(_):
+            self._dismiss(self._shown.build)
+            self.reload()
+
+        button.connect("clicked", clicked)
+        box.append(texts)
+        box.append(button)
+        return box
+
+    def _undo(self):
+        title, some = self._closed
+        box = Gtk.Box(spacing=8)
+        text = label(f"Phase done: {title}", "affix", width=WIDTH - 8)
+        text.set_hexpand(True)
+        button = Gtk.Button(label="Undo", valign=Gtk.Align.CENTER, css_classes=["flat"])
+
+        def clicked(_):
+            self._phase = next((i for i, p in enumerate(self._shown.plan.phases) if p.title == title), self._phase)
+            self._closed = None
+            self._mark(some, False)
+
+        button.connect("clicked", clicked)
+        box.append(text)
+        box.append(button)
+        return box
 
     def _navigation(self, total):
         box = Gtk.Box(spacing=4)
 
         def go(phase):
-            self._phase = phase
+            self._phase, self._closed = phase, None
             self._draw()
 
-        phase = self._shown.plan.phases[self._phase]
-        done = sum(s.key in self._shown.checks for s in phase.steps)
-        text = Gtk.Label(label=f"Phase {self._phase + 1} of {total} · {done} of {len(phase.steps)} done", hexpand=True, css_classes=["dim"])
+        state, current = self._view.phases[self._phase], self._view.current
+        text = Gtk.Label(label=f"Phase {self._phase + 1} of {total} · {phase_tag(state)}", hexpand=True, css_classes=["dim"])
         for icon, tooltip, target in (("go-previous-symbolic", "Previous phase", self._phase - 1), ("go-next-symbolic", "Next phase", self._phase + 1)):
             button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, css_classes=["flat"], sensitive=0 <= target < total)
             button.connect("clicked", lambda _, target=target: go(target))
             box.append(button)
         box.insert_child_after(text, box.get_first_child())
+        if self._phase != current:
+            back = Gtk.Button(label="Go to current", tooltip_text=f"Phase {current + 1}: {self._shown.plan.phases[current].title}", css_classes=["flat"])
+            back.connect("clicked", lambda _: go(current))
+            box.append(back)
         return box
 
-    def _step(self, step, done, first):
-        line = Gtk.Box(spacing=8, css_classes=["step", *(["done"] if done else [])])
-        check = Gtk.CheckButton(active=done, valign=Gtk.Align.START, tooltip_text="Done")
-        check.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {step.title}"])
-        check.connect("toggled", lambda box: self._toggle(step.key, box.get_active()))
-        line.append(check)
+    def _box(self, title, some, partial=False):
+        check = Gtk.CheckButton(active=all(key in self._shown.checks for key in some), inconsistent=partial, valign=Gtk.Align.START, tooltip_text="Done")
+        check.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {title}"])
+        check.connect("toggled", lambda box: self._mark(some, box.get_active()))
+        return check
+
+    def _step(self, step, first):
+        state = self._view.steps[step.key]
+        done = state.status == DONE
+        line = Gtk.Box(spacing=8, css_classes=["step", *(["done"] if state.status in (DONE, SPARE) else [])])
+        line.append(self._box(step.title, keys(step), 0 < state.done < state.total))
         texts = column(1)
         texts.set_hexpand(True)
         title = label(step.title, width=WIDTH - 6)
         describe_step(title, step, step.title)
         texts.append(title)
-        if step.detail:
-            texts.append(label(step.detail, "dim", width=WIDTH - 6))
+        if missing := doubtful(step, self._shown.doubts):
+            names = ", ".join(text for _, text in missing if text)
+            texts.append(label(f"Ticked, but your character does not show it yet{': ' if names else ''}{names}", "worse", width=WIDTH - 6))
+            answers = Gtk.Box(spacing=4)
+            for text, value in (("Not done", False), ("It is done", True)):
+                button = Gtk.Button(label=text, css_classes=["flat"])
+                button.connect("clicked", lambda _, value=value: self._mark([key for key, _ in missing], value))
+                answers.append(button)
+            texts.append(answers)
+        if tag := step_tag(state):
+            texts.append(label(tag, "base", width=WIDTH - 6))
+        if state.status == WAITING:
+            texts.append(label(f"First: {state.after}", "mixed", width=WIDTH - 6))
+        # De lo ya hecho basta con el título: deja sitio a lo que queda.
+        if not done and (detail := "\n".join(filter(None, (step.detail, state.why if first else "")))):
+            texts.append(label(detail, "dim", width=WIDTH - 6))
         line.append(texts)
         if step.lines:
             lines = column(1)
-            for title, detail in step.lines:
-                item = label(f"• {title}", "affix", width=WIDTH - 6)
+            for position, (title, detail) in enumerate(step.lines):
+                split = len(step.parts) > 1
+                item = label(title if split else f"• {title}", "affix", width=WIDTH - (12 if split else 6))
                 describe_step(item, step, title)
-                lines.append(item)
+                if split:
+                    row = Gtk.Box(spacing=6)
+                    row.append(self._box(title, [step.parts[position]]))
+                    row.append(item)
+                    lines.append(row)
+                else:
+                    lines.append(item)
                 if detail:
                     lines.append(label(detail, "dim", width=WIDTH - 6))
             lines.set_visible(self._open.get(step.key, first))
@@ -174,6 +251,14 @@ class PlanPanel(Gtk.Box):
             box.append(child)
         return box
 
-    def _toggle(self, key, done):
-        self._check(self._shown.build, key, done)
+    def _mark(self, some, done):
+        before, plan = self._view, self._shown.plan
+        changed = [key for key in some if (key in self._shown.checks) != done]
+        self._check(self._shown.build, some, done)
+        self._closed = None
         self.reload()
+        if self._shown and done and self._shown.plan is plan and self._phase in finished_phases(before, self._view):
+            self._closed = plan.phases[self._phase].title, changed
+            if self._shown.settings["plan_advance"]:
+                self._phase = self._view.current
+            self._draw()

@@ -1,0 +1,147 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from pathcompanion import equipment
+from pathcompanion.db import open_database
+from pathcompanion.goal import Plans
+from pathcompanion.passives import points_at
+from pathcompanion.plan import Phase, Plan, Step, make_plan
+from pathcompanion.pob import Build, Skill
+from pathcompanion.progress import DONE, LATER, READY, SPARE, WAITING, achieved, area, doubtful, keys, news, read
+from pathcompanion.settings import save_folder
+from test_plan import GEMS, TREE, build, grow, steps
+
+START = TREE.starts["Ranger"]
+
+
+def plan(*phases, level=50):
+    return Plan([Phase(title, "", list(some), level, {}) for title, some in phases], [], [], {}, level=level)
+
+
+class OverviewTest(unittest.TestCase):
+    def test_parts_add_up_to_their_step(self):
+        step = Step("skill:X:A,B", "Adjust X", lines=[("Add A", ""), ("Add B", "")], parts=["gem:X:A", "gem:X:B"])
+        made = plan(("Skills", [step]))
+        half = read(made, {"gem:X:A"})
+        self.assertEqual((half.steps[step.key].status, half.steps[step.key].done, half.steps[step.key].total), (READY, 1, 2))
+        self.assertEqual((half.done, half.total, half.next), (0, 1, [(0, step)]))
+        whole = read(made, {"gem:X:A", "gem:X:B"})
+        self.assertEqual((whole.phases[0].status, whole.done, whole.headline), (DONE, 1, "You have ticked the whole plan"))
+        self.assertEqual(doubtful(step, {"gem:X:B"}), [("gem:X:B", "B")])
+
+    def test_what_waits_for_a_level_is_not_for_now(self):
+        now, later = Step("gear:Belt:0:a", "Belt", slot="Belt"), Step("gear:Boots:0:b", "Boots", slot="Boots", level=60)
+        made = plan(("Now", [now]), ("Later", [later]))
+        view = read(made, set())
+        self.assertEqual(([s for _, s in view.next], view.steps[later.key].status, view.phases[1].level, view.current), ([now], LATER, 60, 0))
+        view = read(made, {now.key})
+        self.assertEqual((view.next, view.current), ([], 1))
+        self.assertIn("waits for level 60", view.headline)
+
+    def test_a_temporary_piece_is_spare_once_covered(self):
+        final = Step("gear:Belt:0:a", "Belt: Final", slot="Belt")
+        rare = Step("stand-in:Belt:x", "Belt: rare", slot="Belt", optional=True)
+        options = Step("options:Belt:Final:x", "Belt: easier", slot="Belt", optional=True, options=["x"])
+        made = plan(("Gear", [rare, options, final]))
+        view = read(made, set())
+        self.assertEqual([s for _, s in view.next], [final, rare])  # de lo provisional, basta con proponer una forma
+        self.assertTrue(view.steps[rare.key].optional)
+        self.assertEqual(read(made, {rare.key}).steps[options.key].status, SPARE)
+        self.assertEqual(read(made, {final.key}).phases[0].status, DONE)
+        # Si la definitiva se deja para el final, lo provisional es lo que toca ahora.
+        final.late = True
+        self.assertFalse(read(made, set()).steps[rare.key].optional)
+        self.assertEqual(read(made, set()).next[0][1], rare)
+
+    def test_what_goes_first(self):
+        piece, rune = Step("gear:Belt:0:a", "Belt: Final", slot="Belt"), Step("runes:Belt:0:['x']", "Belt: add x")
+        made = plan(("Gear", [piece, rune]))
+        self.assertEqual((read(made, set()).steps[rune.key].status, read(made, set()).steps[rune.key].after), (WAITING, piece.title))
+        self.assertEqual(read(made, {piece.key}).steps[rune.key].status, READY)
+
+    def test_each_tree_phase_follows_the_one_before(self):
+        me = Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), [])
+        made = make_plan(me, build(grow(START, 110)))
+        tree = [p for p in made.phases if p.moves]
+        view = read(made, set())
+        self.assertEqual({view.steps[s.key].status for s in tree[1].steps}, {WAITING})
+        ready = [s for s in steps(made) if s.key.startswith(("in:", "out:")) and view.steps[s.key].status == READY]
+        self.assertTrue(ready)
+        self.assertTrue(all(s in tree[0].steps for s in ready))
+        view = read(made, {k for s in tree[0].steps for k in keys(s)})
+        self.assertIn(READY, {view.steps[s.key].status for s in tree[1].steps})
+
+    def test_area(self):
+        self.assertEqual([area(k) for k in ("take:1:0", "gem:X:Y", "gear:Ring 1:0:x", "rune-now:Belt:x", "anoint:0:5", "trial:x", "quest:Fire")],
+                         ["tree", "gems", "Ring 1", "Belt", "Amulet", "", ""])
+
+
+class PartsTest(unittest.TestCase):
+    def test_marks_survive_another_split(self):
+        me = Build("Ranger", "Deadeye", 40, {}, grow(START, points_at(40), 2), [])
+        data = build(grow(START, 110), skills=[{"id": GEMS + "SkillGemEarthquake", "support_skills": [GEMS + "SupportGemImpalingBlade"]}])
+        some, other = ([k for s in steps(make_plan(me, data, size)) for k in keys(s)] for size in (5, 20))
+        self.assertEqual(set(some), set(other))
+        self.assertEqual(len(some), len(set(some)))
+        for step in steps(make_plan(me, data)):
+            self.assertIn(len(step.parts), (0, len(step.lines)))
+
+    def test_only_what_the_character_confirms_is_news(self):
+        me = Build("Ranger", "Deadeye", 40, {}, grow(START, 30), [])
+        target = grow(START, 60)
+        data = build(target, skills=[{"id": GEMS + "SkillGemEarthquake", "support_skills": [GEMS + "SupportGemImpalingBlade"]}])
+        seen = {k for s in steps(make_plan(me, data)) for k in keys(s)} | {"level:40"}
+        after = Build("Ranger", "Deadeye", 42, {}, grow(START, 33), [Skill(GEMS + "SkillGemEarthquake", [GEMS + "SupportGemImpalingBlade"])])
+        made = make_plan(after, data)
+        found = achieved(seen, {k for s in steps(made) for k in keys(s)}, after, made)
+        self.assertEqual(sum(k.startswith("take:") for k in found), 3)
+        lines = news(found, seen, after, made)
+        self.assertEqual(lines[0], "Level 40 → 42")
+        self.assertIn("Earthquake: Impaling Blade I", lines)
+        # Lo que desaparece porque ha cambiado la build no lo ha conseguido nadie.
+        self.assertEqual(achieved(seen, set(), me, make_plan(me, build({}))), set())
+
+
+class StoredTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file, builds = Path(folder.name) / "test.db", Path(folder.name) / "BuildPlanner"
+        builds.mkdir()
+        entries = [{"id": TREE.nodes[n].id} for n in grow(START, 60)]
+        (builds / "one.build").write_text(json.dumps({"name": "one", "ascendancy": "Ranger1", "passives": entries}))
+        self.db = open_database(self.file)
+        self.addCleanup(self.db.close)
+        save_folder(self.db, str(builds))
+        self.character = self.wear(30)
+        equipment.save_goal(self.db, self.character, "one.build")
+        self.plans = Plans(lambda: open_database(self.file))
+
+    def wear(self, count, level=40):
+        return equipment.import_build(self.db, "Prueba", Build("Ranger", "Deadeye", level, {}, grow(START, count), []))
+
+    def test_ticks_are_checked_when_the_character_changes(self):
+        found = self.plans.load()
+        nodes = [f"take:{n}:0" for n in list(grow(START, 32))[30:]]
+        self.assertLessEqual(set(nodes), {k for s in steps(found.plan) for k in keys(s)})
+        self.plans.check("one.build", nodes, True)
+        self.assertEqual((self.plans.load().doubts, self.plans.load().overview().unconfirmed), (set(), 2))
+        self.wear(31, 41)  # solo ha cogido la primera
+        found = self.plans.load()
+        self.assertEqual((found.checks, found.doubts), ({nodes[1]}, {nodes[1]}))
+        self.assertEqual(found.news[0], "Level 40 → 41")
+        self.assertTrue(found.news[1].startswith("1 passive allocated"))
+        self.assertEqual(Plans(lambda: open_database(self.file)).load().news, found.news)  # también al volver a abrir la app
+        # «It is done» vale por lo que lleva ahora.
+        self.plans.check("one.build", nodes[1:], True)
+        self.plans.dismiss("one.build")
+        found = self.plans.load()
+        self.assertEqual((found.checks, found.doubts, found.news), ({nodes[1]}, set(), []))
+
+    def test_whole_steps_ticked_in_older_versions_still_count(self):
+        step = next(s for s in steps(self.plans.load().plan) if len(s.parts) > 1)
+        self.db.execute("INSERT INTO plan_check (character_id, build, step) VALUES (?, 'one.build', ?)", (self.character, step.key))
+        found = Plans(lambda: open_database(self.file)).load()
+        self.assertEqual((found.checks, found.doubts), (set(step.parts), set()))

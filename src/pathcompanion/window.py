@@ -419,10 +419,14 @@ class MainWindow(Adw.ApplicationWindow):
                 if not shown:
                     raise
                 self._plan.toast(str(error))
-            return shown[0].character, shown[0].plan, shown[0].checks
+            return shown[0]
 
-        def check(step, done):
-            app.plans.check(name, step, done, character)
+        def check(keys, done):
+            app.plans.check(name, keys, done, character)
+            app.refresh_plan()
+
+        def dismiss():
+            app.plans.dismiss(name, character)
             app.refresh_plan()
 
         def drop(fit):
@@ -453,7 +457,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         try:
             load()
-            self._plan = PlanDialog(shown[0].data["name"], load, check, export, trade,
+            self._plan = PlanDialog(shown[0].data["name"], load, check, dismiss, export, trade,
                                     lambda recipe, done: price_recipe(app.market, recipe, done), options, save, drop)
         except BuildError as error:
             self.toast(str(error))
@@ -583,7 +587,8 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("import_plan", "Save the plan as .build too", "Adds a second build to the list, for the game's Build Planner. The app does not need it."))),
             ("Plan panel", "Shows the steps towards your goal build over the game. Set its shortcut under “Shortcuts”.", (
                 choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),
-                choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]))),
+                choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]),
+                switch("plan_advance", "Move on when a phase is done", "When you tick its last step, the panel shows the next phase you can work on."))),
             ("Plan", "How the steps towards a build are ordered. Applies when you open a plan.", (
                 self._phase_row,
                 number("resist_goal", "Elemental resistance goal (%)",

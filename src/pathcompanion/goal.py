@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from pathcompanion import equipment, sync
+from pathcompanion import equipment, progress, sync
 from pathcompanion.builds import BuildError, Library, default_folder
 from pathcompanion.craft import craft
 from pathcompanion.item import Item
@@ -39,13 +39,22 @@ def find_kept(kept, item, raw):
 class Found:
     character: str
     plan: Plan
-    checks: set[str]  # copia: marcar pasos en un sitio no cambia lo que otro cree estar mostrando
+    checks: set[str]  # lo marcado (progress.keys); copia: marcar en un sitio no cambia lo que otro cree estar mostrando
     data: dict
     build: str  # nombre del archivo
     me: Build
     settings: dict
     quests: int | None
     kept: dict[str, Item]  # objetos guardados para el plan
+    doubts: set[str]  # lo marcado que el personaje, puesto al día después, sigue sin tener
+    news: list[str]  # lo conseguido desde que el usuario lo dio por visto
+
+    def overview(self):
+        return progress.read(self.plan, self.checks)
+
+    def same(self, other):
+        """Si enseñan lo mismo."""
+        return other and self.plan is other.plan and (self.build, self.checks, self.doubts, self.news) == (other.build, other.checks, other.doubts, other.news)
 
     def place(self, item, raw):
         """(dónde encaja en el plan junto a los guardados, si ya lo está)"""
@@ -62,7 +71,7 @@ class Found:
 class Plans:
     def __init__(self, open_db):
         self._open_db = open_db
-        self._made = {}  # (personaje, build) -> (de qué ha salido, plan)
+        self._made = {}  # (personaje, build) -> (de qué ha salido, plan, lo conseguido)
 
     def _database(self, work):
         db = self._open_db()
@@ -90,9 +99,9 @@ class Plans:
                 raise BuildError("No goal chosen. Open “Builds” in PathCompanion and press the star of a build.")
             sync.refresh(db, active)
             return (active, name, load_folder(db) or default_folder(), load_settings(db), *equipment.load_character(db, active),
-                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name), equipment.load_kept(db, active))
+                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name), equipment.load_kept(db, active), equipment.load_stamps(db, active))
 
-        active, name, folder, settings, title, me, quests, checks, direct, kept = self._database(read)
+        active, name, folder, settings, title, me, quests, checks, direct, kept, stamps = self._database(read)
         if not folder:
             raise BuildError("Choose the builds folder first.")
         library = Library(folder)
@@ -108,13 +117,37 @@ class Plans:
         if not made or made[0] != source:
             plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
                              anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main))
-            made = self._made[active, name] = source, plan
-            # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
-            gone = checks - {step.key for phase in plan.phases for step in phase.steps}
-            for step in gone:
-                self.check(name, step, False, active)
-            checks -= gone
-        return Found(title, made[1], checks, data, name, me, settings, quests, kept)
+            made = self._made[active, name] = source, plan, self._database(lambda db: self._settle(db, active, name, plan, me, checks, stamps))
+        doubts = {key for key, stamp in checks.items() if stamp and progress.stamp(key, stamps) != stamp}
+        return Found(title, made[1], set(checks), data, name, me, settings, quests, kept, doubts, list(made[2]))
+
+    @staticmethod
+    def _settle(db, active, name, plan, me, checks, stamps):
+        """Pone al día las marcas («checks», que cambia) con un plan recién hecho y devuelve lo conseguido."""
+        steps = [step for phase in plan.phases for step in phase.steps]
+        pending = {key for step in steps for key in progress.keys(step)}
+        # Las marcas de versiones anteriores eran de pasos enteros. Las que no tienen huella valen por lo que lleva ahora.
+        whole = {key for step in steps if step.key in checks for key in progress.keys(step)}
+        known = {key: progress.stamp(key, stamps) for key in whole | (checks.keys() & pending) if not checks.get(key)}
+        # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
+        gone = checks.keys() - pending
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            equipment.save_checks(db, active, name, known, known)
+            equipment.save_checks(db, active, name, gone)
+            for key in gone:
+                del checks[key]
+            checks |= known
+            seen = equipment.load_seen(db, active, name)
+            found = progress.achieved(seen, pending, me, plan)
+            levels = {key for key in seen if key.startswith("level:")}
+            equipment.save_seen(db, active, name, pending - seen | (set() if levels else {f"level:{me.level}"}), seen - pending - found - levels)
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        return progress.news(found, seen, me, plan)
 
     def wear_checks(self, item):
         """Por hueco, lo que impediría llevar todo el equipo con ese objeto. Sin build objetivo, solo mira el equipo actual."""
@@ -132,7 +165,7 @@ class Plans:
     def gear_steps(self):
         """{título: paso} de las piezas por cambiar hacia el objetivo, o None si no hay plan. Con los de antes de equipar, «advances» dice qué ha cambiado."""
         try:
-            return {step.title: step for phase in self.load().plan.phases for step in phase.steps if step.slot}
+            return {step.title: step for phase in self.load().plan.phases for step in phase.steps if step.slot and not step.options}
         except BuildError:
             return None
 
@@ -151,8 +184,34 @@ class Plans:
                 found.append(f"Plan step closer: {title}. Modifiers done: {after[title].met}, {step.met} before.")
         return found
 
-    def check(self, build, step, done, character=None):
-        self._database(lambda db: equipment.save_check(db, character or equipment.active_character(db), build, step, done))
+    def check(self, build, keys, done, character=None):
+        """Marca como hechos esos pasos o partes (progress.keys), con lo que lleva ahora el personaje, o les quita la marca."""
+        def write(db):
+            active = character or equipment.active_character(db)
+            stamps = equipment.load_stamps(db, active) if done else {}
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                equipment.save_checks(db, active, build, keys, {key: progress.stamp(key, stamps) for key in keys} if done else None)
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+
+        self._database(write)
+
+    def dismiss(self, build, character=None):
+        """Da por visto lo conseguido: lo siguiente se cuenta desde aquí."""
+        def write(db):
+            active = character or equipment.active_character(db)
+            level = db.execute("SELECT level FROM character WHERE id = ?", (active,)).fetchone()[0]
+            made = self._made.get((active, build))
+            pending = {key for phase in made[1].phases for step in phase.steps for key in progress.keys(step)} if made else set()
+            equipment.save_seen(db, active, build, pending | {f"level:{level}"}, equipment.load_seen(db, active, build))
+            if made:
+                self._made[active, build] = *made[:2], []
+
+        self._database(write)
 
     def keep(self, item, raw, kept=True, character=None):
         """Guarda un objeto para los planes del personaje activo, o lo quita."""

@@ -1,4 +1,6 @@
 """Equipo del personaje activo y comparación con un objeto inspeccionado."""
+from hashlib import sha1
+
 from pathcompanion.item import parse_item
 from pathcompanion.pob import Build, Skill, parse_pob_item
 
@@ -129,12 +131,36 @@ def load_character(db, character):
 
 
 def load_checks(db, character, build):
-    return {step for step, in db.execute("SELECT step FROM plan_check WHERE character_id = ? AND build = ?", (character, build))}
+    """{paso o parte de un paso: huella de lo que llevaba el personaje al marcarlo, o "" si no se sabe}"""
+    return dict(db.execute("SELECT step, stamp FROM plan_check WHERE character_id = ? AND build = ?", (character, build)))
 
 
-def save_check(db, character, build, step, done):
-    db.execute("INSERT OR IGNORE INTO plan_check VALUES (?, ?, ?)" if done else
-               "DELETE FROM plan_check WHERE character_id = ? AND build = ? AND step = ?", (character, build, step))
+def save_checks(db, character, build, steps, stamps=None):
+    """Marca como hechos esos pasos o, sin «stamps» ({paso: huella}), les quita la marca."""
+    if stamps is None:
+        db.executemany("DELETE FROM plan_check WHERE character_id = ? AND build = ? AND step = ?", [(character, build, s) for s in steps])
+    else:
+        db.executemany("""INSERT INTO plan_check (character_id, build, step, stamp) VALUES (?, ?, ?, ?)
+                          ON CONFLICT (character_id, build, step) DO UPDATE SET stamp = excluded.stamp""",
+                       [(character, build, s, stamps.get(s, "")) for s in steps])
+
+
+def load_stamps(db, character):
+    """{"tree", "gems" o hueco: huella de lo que se sabe del personaje}, para saber si ha cambiado desde que se marcó un paso."""
+    found = {slot: raw for slot, raw in db.execute("SELECT slot, raw_text FROM equipped_item WHERE character_id = ?", (character,))}
+    found["tree"] = repr(db.execute("SELECT node, weapon_set FROM character_passive WHERE character_id = ? ORDER BY node", (character,)).fetchall())
+    found["gems"] = repr(db.execute("SELECT skill, position, gem FROM character_gem WHERE character_id = ? ORDER BY skill, position", (character,)).fetchall())
+    return {area: sha1(text.encode()).hexdigest()[:12] for area, text in found.items()}
+
+
+def load_seen(db, character, build):
+    """Lo que quedaba por hacer la última vez que el usuario dio por visto lo conseguido."""
+    return {step for step, in db.execute("SELECT step FROM plan_seen WHERE character_id = ? AND build = ?", (character, build))}
+
+
+def save_seen(db, character, build, added, removed=()):
+    db.executemany("DELETE FROM plan_seen WHERE character_id = ? AND build = ? AND step = ?", [(character, build, s) for s in removed])
+    db.executemany("INSERT OR IGNORE INTO plan_seen VALUES (?, ?, ?)", [(character, build, s) for s in added])
 
 
 def load_quest_points(db, character):
@@ -167,6 +193,8 @@ def rename_build(db, old, new):
         db.execute("UPDATE plan_goal SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_direct SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_check SET build = ? WHERE build = ?", (new, old))
+        db.execute("DELETE FROM plan_seen WHERE build = ?", (new,))
+        db.execute("UPDATE plan_seen SET build = ? WHERE build = ?", (new, old))
 
 
 def load_direct(db, character, build):

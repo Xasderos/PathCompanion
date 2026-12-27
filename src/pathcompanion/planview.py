@@ -4,6 +4,27 @@ from gi.repository import Adw, GLib, Gtk
 from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
 from pathcompanion.itemview import material_icons
+from pathcompanion.progress import DONE, LATER, SPARE, WAITING, doubtful, keys
+
+
+def step_tag(state):
+    """Lo que hay que saber de un paso antes de abrirlo, en dos palabras."""
+    if state.status == LATER:
+        return f"Level {state.level}"
+    if state.status == SPARE:
+        return "Not needed"
+    if state.total > 1 and state.done and state.status != DONE:
+        return f"{state.done} of {state.total}"
+    return "Optional" if state.optional and state.status != DONE else ""
+
+
+def phase_tag(state):
+    return "Done" if state.status == DONE else f"From level {state.level}" if state.status == LATER else f"{state.done} of {state.total}"
+
+
+def finished_phases(before, after):
+    """Las fases que se han completado entre dos progress.Overview del mismo plan."""
+    return [n for n, (a, b) in enumerate(zip(before.phases, after.phases)) if a.status != DONE and b.status == DONE]
 
 
 def _plain(row, title, detail):
@@ -15,15 +36,18 @@ def _plain(row, title, detail):
 
 
 class PlanDialog(Adw.Dialog):
-    """«load» devuelve (nombre del personaje, plan, pasos marcados); «check» guarda una marca; «export», el plan entero como .build.
+    """«load» devuelve un goal.Found; «check» marca o desmarca unas claves (progress.keys); «dismiss» da por visto lo conseguido; «export», el plan entero como .build.
 
     «trade» crea el buscador en trade de algo parecido a un objeto (itemview.sample_search). «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites. «drop» quita un objeto guardado (kept.Fit).
     """
 
-    def __init__(self, build_name, load, check, export, trade, price, options, save, drop):
+    def __init__(self, build_name, load, check, dismiss, export, trade, price, options, save, drop):
         super().__init__(title=f"Plan towards {build_name}", content_width=680, content_height=720)
         self._load = load
-        self._check = check
+        self._check, self._dismiss = check, dismiss
+        self._opened = {}  # título de la fase -> si se ven sus pasos, cuando el usuario lo ha cambiado
+        self._filled, self._updates, self._rows = {}, [], {}
+        self._syncing = False
         self._export = export
         self._trade, self._searches = trade, {}  # paso -> lo ajustado en su búsqueda
         self._price = price
@@ -46,13 +70,16 @@ class PlanDialog(Adw.Dialog):
         self.reload()
 
     def reload(self):
-        state = self._load()
-        if state != self._shown:
-            self._shown = state
-            self._stages.set_visible(state[1].staged)
-            self._banner.set_title(state[1].warning)
-            self._banner.set_revealed(bool(state[1].warning))
-            self._scroll.set_child(self._page(*state))
+        found, before = self._load(), self._shown
+        if found.same(before):
+            return
+        self._shown, self._view = found, found.overview()
+        if not before or before.plan is not found.plan:
+            self._stages.set_visible(found.plan.staged)
+            self._banner.set_title(found.plan.warning)
+            self._banner.set_revealed(bool(found.plan.warning))
+            self._scroll.set_child(self._page())
+        self._sync()
 
     def _options(self, quests, size, limits, direct, save):
         done = Adw.SwitchRow(title="Quests done", subtitle="Counts every passive point they give up to each level.",
@@ -88,37 +115,161 @@ class PlanDialog(Adw.Dialog):
             box.append(row)
         return Gtk.Popover(child=box)
 
-    def toast(self, text):
+    def toast(self, text, undo=None):
         toast = Adw.Toast(use_markup=False)
         toast.set_title(text)
+        if undo:
+            toast.set_button_label("Undo")
+            toast.connect("button-clicked", lambda _: undo())
         self._toasts.dismiss_all()
         self._toasts.add_toast(toast)
 
-    def _page(self, character, plan, checks):
+    def _page(self):
+        """La página de un plan nuevo. Lo que cambia al marcar un paso lo rellena «_sync», sin perder el sitio por el que se va."""
+        plan = self._shown.plan
         page = Adw.PreferencesPage()
-        summary = Adw.PreferencesGroup(title="Progress", description=(
-            "The plan is rebuilt when you equip an item here or the character changes in Path of Building. Tick the other steps you complete meanwhile."))
-        page.add(summary)
-        for name, done, total in plan.progress:
-            row = _plain(Adw.ActionRow(), name, "")
-            bar = Gtk.ProgressBar(fraction=done / total if total else 1, valign=Gtk.Align.CENTER, width_request=180)
-            bar.update_property([Gtk.AccessibleProperty.LABEL], [name])
-            row.add_suffix(bar)
-            row.add_suffix(Gtk.Label(label=f"{done} of {total}", css_classes=["number"], width_chars=10, xalign=1))
-            summary.add(row)
-        for note in plan.notes:
-            row = _plain(Adw.ActionRow(title_lines=0), note, "")
-            row.add_prefix(Gtk.Image(icon_name="dialog-information-symbolic"))
-            summary.add(row)
+        self._filled, self._updates, self._rows = {}, [], {}
+        self._news = Adw.PreferencesGroup(title="Achieved since you last looked", description="Your character confirms it.")
+        seen = Gtk.Button(label="Got it", valign=Gtk.Align.CENTER, css_classes=["flat"])
+        seen.connect("clicked", lambda _: self._forget())
+        self._news.set_header_suffix(seen)
+        self._doubts = Adw.PreferencesGroup(title="Check these again", description=(
+            "You ticked them and your character was updated afterwards, but it still does not show them."))
+        self._next = Adw.PreferencesGroup(title="Do next")
+        self._summary = Adw.PreferencesGroup(title="Progress", description=(
+            "Equip an item here or update the character in Path of Building and its steps complete by themselves. Tick the others as you go."))
+        for group in (self._news, self._doubts, self._next, self._summary):
+            page.add(group)
         if plan.kept:
             page.add(self._kept(plan.kept))
         for number, phase in enumerate(plan.phases):
-            page.add(self._phase(number, phase, checks))
+            page.add(self._phase(number, phase))
         if not plan.phases:
             done = Adw.PreferencesGroup()
-            done.add(_plain(Adw.ActionRow(), "Nothing left to do", f"{character} already has everything the build specifies that can be checked."))
+            done.add(_plain(Adw.ActionRow(), "Nothing left to do", f"{self._shown.character} already has everything the build specifies that can be checked."))
             page.add(done)
         return page
+
+    def _sync(self):
+        self._syncing = True
+        self._fill(self._news, [_plain(Adw.ActionRow(title_lines=0), text, "") for text in self._shown.news])
+        self._fill(self._doubts, self._doubt_rows())
+        self._fill(self._next, [self._next_row(*found) for found in self._view.next])
+        self._fill(self._summary, self._summary_rows())
+        for update in self._updates:
+            update()
+        self._syncing = False
+
+    def _fill(self, group, rows):
+        for old in self._filled.get(group, ()):
+            group.remove(old)
+        for row in rows:
+            group.add(row)
+        self._filled[group] = rows
+        group.set_visible(bool(rows))
+
+    def _summary_rows(self):
+        plan, view = self._shown.plan, self._view
+        waiting = (f"{view.unconfirmed} ticked {'thing' if view.unconfirmed == 1 else 'things'} not confirmed yet: "
+                   "update the character in Path of Building, or equip the item here") if view.unconfirmed else ""
+        rows = []
+        for name, detail, done, total in ((view.headline, waiting, view.done, view.total), *((name, "", *numbers) for name, *numbers in plan.progress)):
+            row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), name, detail)
+            if total or name != view.headline:
+                bar = Gtk.ProgressBar(fraction=done / total if total else 1, valign=Gtk.Align.CENTER, width_request=160)
+                bar.update_property([Gtk.AccessibleProperty.LABEL], [name])
+                row.add_suffix(bar)
+                row.add_suffix(Gtk.Label(label=f"{done} of {total}", css_classes=["number"], width_chars=10, xalign=1))
+            rows.append(row)
+        if plan.notes:
+            notes = _plain(Adw.ExpanderRow(), "What this plan takes into account", f"{len(plan.notes)} {'note' if len(plan.notes) == 1 else 'notes'}")
+            notes.set_expanded(self._opened.get("notes", False))
+            notes.connect("notify::expanded", lambda row, _: self._opened.update(notes=row.get_expanded()))
+            for note in plan.notes:
+                notes.add_row(_plain(Adw.ActionRow(title_lines=0), note, ""))
+            rows.append(notes)
+        return rows
+
+    def _next_row(self, number, step):
+        state, phase = self._view.steps[step.key], self._shown.plan.phases[number]
+        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=4, activatable=True, tooltip_text="Show it in the plan"), step.title,
+                     "\n".join(filter(None, (" · ".join(filter(None, (phase.title, step.detail))), state.why))))
+        row.add_prefix(self._box(step.title, keys(step), state))
+        if tag := step_tag(state):
+            row.add_suffix(Gtk.Label(label=tag, css_classes=["dim-label"]))
+        row.add_suffix(Gtk.Image(icon_name="go-down-symbolic"))
+        row.connect("activated", lambda _: self._go_to(phase.title, step.key))
+        return row
+
+    def _go_to(self, phase, key):
+        self._opened[phase] = True
+        self._sync()
+        # Cuando la fase ya se ha desplegado y tiene su tamaño. El foco solo no siempre llega a enseñar la fila entera.
+        def focus():
+            if row := self._rows.get(key):
+                row.grab_focus()
+                if view := row.get_ancestor(Gtk.ScrolledWindow):
+                    place, bar = row.compute_bounds(view), view.get_vadjustment()
+                    bar.set_value(bar.get_value() + place[1].get_y() - 100)
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(100, focus)
+
+    def _doubt_rows(self):
+        rows, everything = [], []
+        for step in (step for phase in self._shown.plan.phases for step in phase.steps):
+            if not (found := doubtful(step, self._shown.doubts)):
+                continue
+            some = [key for key, _ in found]
+            everything += some
+            names = [text for _, text in found if text]
+            row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=3), step.title, f"Does not match: {', '.join(names)}" if names else "")
+            for button in self._doubt_buttons(step.title, some):
+                row.add_suffix(button)
+            rows.append(row)
+        if len(rows) > 1:
+            box = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+            for button in self._doubt_buttons("all of them", everything, "All not done", "All done"):
+                box.append(button)
+            self._doubts.set_header_suffix(box)
+        else:
+            self._doubts.set_header_suffix(None)
+        return rows
+
+    def _doubt_buttons(self, name, some, missing="Not done", fine="It is done"):
+        for text, tooltip, done in ((missing, "Takes the tick off, so that the plan asks for it again", False),
+                                    (fine, "Keeps the tick: Path of Building may be out of date", True)):
+            button = Gtk.Button(label=text, tooltip_text=tooltip, valign=Gtk.Align.CENTER, css_classes=["flat"])
+            button.update_property([Gtk.AccessibleProperty.LABEL], [f"{text}: {name}"])
+            button.connect("clicked", lambda _, done=done: self._mark(some, done))
+            yield button
+
+    def _box(self, title, some, state=None):
+        """Casilla para esas claves. Con «state», el de su paso, enseña también si está a medias."""
+        done = all(key in self._shown.checks for key in some)
+        box = Gtk.CheckButton(active=done, inconsistent=bool(state and state.done and not done), valign=Gtk.Align.CENTER, tooltip_text="Done")
+        box.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {title}"])
+        box.connect("toggled", lambda box: self._syncing or self._mark(some, box.get_active()))
+        return box
+
+    def _mark(self, some, done):
+        changed = [key for key in some if (key in self._shown.checks) != done]
+        self._check(some, done)
+
+        def show():
+            before, plan = self._view, self._shown.plan
+            self.reload()
+            if done and self._shown.plan is plan and (closed := finished_phases(before, self._view)):
+                left = self._view.done < self._view.total
+                self.toast(f"Phase done: {plan.phases[closed[0]].title}" + (f". Next: {plan.phases[self._view.current].title}" if left else ". That was the last one"),
+                           lambda: self._mark(changed, False))
+            return GLib.SOURCE_REMOVE
+
+        GLib.idle_add(show)  # la casilla pulsada puede ser de una fila que se va a rehacer
+
+    def _forget(self):
+        self._dismiss()
+        self.reload()
 
     def _kept(self, fits):
         group = Adw.PreferencesGroup(title="Items you kept", description="From “Compare with plan” when you inspect an item. The ones that fit have their own step.")
@@ -135,23 +286,73 @@ class PlanDialog(Adw.Dialog):
         self._drop(fit)
         self.reload()
 
-    def _phase(self, number, phase, checks):
-        group = Adw.PreferencesGroup(title=f"{number + 1}. {phase.title}", description=phase.detail)
+    def _phase(self, number, phase):
+        group = Adw.PreferencesGroup(title=f"{number + 1}. {phase.title}")
+        rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])  # propia, para poder ocultarla entera
         for step in phase.steps:
-            group.add(self._step(step, step.key in checks))
+            rows.append(self._step(step))
+        group.add(rows)
+        tag = Gtk.Label(css_classes=["dim-label", "number"])
+        every = Gtk.Button(label="Tick all", tooltip_text="Marks every step of this phase as done", css_classes=["flat"])
+        every.connect("clicked", lambda _: self._mark([key for step in phase.steps if self._view.steps[step.key].status != SPARE for key in keys(step)], True))
+        more = Gtk.Button(css_classes=["flat"])
+        header = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        for child in (tag, every, more):
+            header.append(child)
+        group.set_header_suffix(header)
+
+        def is_open():
+            return self._opened.get(phase.title, number == self._view.current)
+
+        def update():
+            state, opened = self._view.phases[number], is_open()
+            tag.set_label(phase_tag(state))
+            every.set_visible(opened and state.status != DONE)
+            group.set_description(phase.detail if opened else "")
+            rows.set_visible(opened)
+            more.set_icon_name("pan-up-symbolic" if opened else "pan-down-symbolic")
+            text = "Hide the steps" if opened else f"Show {len(phase.steps)} {'step' if len(phase.steps) == 1 else 'steps'}"
+            more.set_tooltip_text(text)
+            more.update_property([Gtk.AccessibleProperty.LABEL], [f"{text}: {phase.title}"])
+
+        def toggle(_):
+            self._opened[phase.title] = not is_open()
+            update()
+
+        more.connect("clicked", toggle)
+        self._updates.append(update)
         return group
 
-    def _step(self, step, done):
-        row = _plain(Adw.ExpanderRow(subtitle_lines=2) if step.lines or step.search or step.craft else Adw.ActionRow(subtitle_lines=3), step.title, step.detail)
-        box = Gtk.CheckButton(active=done, valign=Gtk.Align.CENTER, tooltip_text="Done")
-        box.update_property([Gtk.AccessibleProperty.LABEL], [f"Done: {step.title}"])
-        box.connect("toggled", lambda box: self._toggle(step.key, box.get_active()))
+    def _step(self, step):
+        expands = step.lines or step.search or step.craft
+        row = self._rows[step.key] = _plain(Adw.ExpanderRow(subtitle_lines=3) if expands else Adw.ActionRow(subtitle_lines=4), step.title, step.detail)
+        some, boxes = keys(step), []
+        box = self._box(step.title, some)
         row.add_prefix(box)
+        tag = Gtk.Label(css_classes=["dim-label", "number"])
+        row.add_suffix(tag)
         describe_step(row, step, step.title)
-        for title, detail in step.lines:
+        for position, (title, detail) in enumerate(step.lines):
             line = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail)
             describe_step(line, step, title)
+            if len(step.parts) > 1:
+                boxes.append((step.parts[position], self._box(title, [step.parts[position]])))
+                line.add_prefix(boxes[-1][1])
+                line.set_activatable_widget(boxes[-1][1])
             row.add_row(line)
+
+        def update():
+            state = self._view.steps[step.key]
+            box.set_active(state.status == DONE)
+            box.set_inconsistent(0 < state.done < state.total)
+            for key, part in boxes:
+                part.set_active(key in self._shown.checks)
+            tag.set_label(step_tag(state))
+            missing = doubtful(step, self._shown.doubts)
+            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", state.status == WAITING and f"First: {state.after}", step.detail))))
+            (row.add_css_class if state.status in (DONE, SPARE) else row.remove_css_class)("step-done")
+
+        self._updates.append(update)
         if step.craft:
             row.add_row(self._recipe(step.craft))
         if step.search:
@@ -187,7 +388,3 @@ class PlanDialog(Adw.Dialog):
         fill(craft)
         box.connect("notify::expanded", opened)
         return box
-
-    def _toggle(self, key, done):
-        self._check(key, done)
-        (self._shown[2].add if done else self._shown[2].discard)(key)

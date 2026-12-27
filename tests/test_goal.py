@@ -279,11 +279,11 @@ class PlansTest(unittest.TestCase):
         found = self.plans.load()
         self.assertIs(self.plans.load().plan, found.plan)
         step = found.plan.phases[0].steps[0].key
-        self.plans.check("one.build", step, True)
+        self.plans.check("one.build", [step], True)
         self.assertEqual((self.plans.load().checks, found.checks), ({step}, set()))
         self.assertEqual(found.judge(Item("Helmets", "Unique", "Goldrim", "Felt Cap"))[0].kind, "better")
         # Al cambiar la build, el plan se rehace y las marcas que ya no valen se olvidan.
-        self.plans.check("one.build", "otro", True)
+        self.plans.check("one.build", ["otro"], True)
         self.write("one", "Temporalis")
         self.assertIsNot(self.plans.load().plan, found.plan)
         self.assertNotIn("otro", equipment.load_checks(self.db, character, "one.build"))
@@ -330,9 +330,9 @@ class PlansTest(unittest.TestCase):
     def test_rename_and_missing_file(self):
         character = equipment.import_build(self.db, "Prueba", parse_build(XML))
         equipment.save_goal(self.db, character, "one.build")
-        equipment.save_check(self.db, character, "one.build", "paso", True)
+        equipment.save_checks(self.db, character, "one.build", ["paso"], {})
         equipment.rename_build(self.db, "one.build", "two.build")
-        self.assertEqual((self.plans.goal(), equipment.load_checks(self.db, character, "two.build")), ("two.build", {"paso"}))
+        self.assertEqual((self.plans.goal(), equipment.load_checks(self.db, character, "two.build")), ("two.build", {"paso": ""}))
         with self.assertRaisesRegex(BuildError, "no longer"):
             self.plans.load()
         equipment.save_goal(self.db, character, "")

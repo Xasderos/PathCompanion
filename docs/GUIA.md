@@ -302,11 +302,36 @@ Las piezas raras del plan llevan, además del botón de trade, «How to craft it
 
 Se desactiva en «Settings» con «Explain how to craft gear».
 
+### Seguir el plan y marcar lo hecho
+
+Arriba del todo está lo que importa ahora:
+
+- **«Do next»**: hasta tres pasos que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Púlsalos para ir a su sitio en el plan.
+- **«Progress»**: cuántos pasos llevas de todo el plan y cuánto de la build tiene ya tu personaje. Las notas del plan están plegadas en «What this plan takes into account».
+
+Debajo, cada fase enseña cuánto llevas («3 of 5»), si está hecha («Done») o desde qué nivel se puede hacer. Solo se despliega la fase por la que vas; las demás, con su flecha. «Tick all» marca una fase entera.
+
+En cada paso puede poner:
+
+| Texto | Qué significa |
+|---|---|
+| «First: X» | Conviene hacer antes otro paso: por ejemplo, devolver pasivas antes de gastar esos puntos, o conseguir la pieza antes que sus runas. |
+| «Level 62» | Todavía no tienes el nivel. |
+| «Optional» | Una pieza provisional cuando la de la build ya está a tu alcance: solo compensa si tardas en conseguirla. |
+| «Not needed» | Has marcado otra pieza que ya cubre ese hueco. |
+| «2 of 5» | Está a medias. |
+
+**Marcar.** Las pasivas, gemas, runas y recompensas de un paso tienen cada una su casilla, así que puedes marcarlas según las consigues; con todas, el paso queda hecho. Las marcas se conservan aunque cambies el número de pasivas por fase. Al completar una fase, un aviso dice cuál es la siguiente y permite deshacerlo.
+
+**Lo que se marca solo.** Al equipar un objeto en la app o actualizar el personaje en Path of Building, los pasos conseguidos desaparecen del plan y salen resumidos en «Achieved since you last looked», hasta que pulses «Got it».
+
+**Marcas que no cuadran.** Si marcaste algo y el personaje, ya actualizado, sigue sin tenerlo, sale en «Check these again»: «Not done» quita la marca y «It is done» la conserva. La app solo pregunta si ha cambiado esa parte del personaje (el árbol, las gemas o ese hueco). Las pruebas de ascendencia y las recompensas de misiones no se pueden comprobar.
+
 ### Ver el plan sobre el juego
 
 En «Builds», pulsa la estrella de una build para marcarla como objetivo de tu personaje. Después asigna un atajo a «Show or hide the plan»: muestra u oculta un panel con los pasos, independiente del de los objetos. Los dos pueden estar a la vez.
 
-El panel enseña una fase cada vez, empezando por la primera que tenga algo pendiente. Las flechas cambian de fase, la casilla marca un paso como hecho (también en la ventana) y la flecha de cada paso muestra sus detalles. No se oculta solo. Su posición se elige en «Settings».
+El panel enseña una fase cada vez, empezando por la primera en la que puedas hacer algo; la barra es el avance de todo el plan. Las flechas cambian de fase y «Go to current» vuelve a la que toca. Las casillas son las mismas que en la ventana, y la flecha de cada paso muestra sus detalles. Al completar una fase pasa a la siguiente, con un botón para deshacerlo; se quita en «Settings», «Move on when a phase is done». No se oculta solo. Su posición se elige en «Settings».
 
 ### Saber si compensa llevar un objeto
 

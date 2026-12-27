@@ -52,6 +52,8 @@ class Step:
     source: str = ""  # dónde se consigue
     instead: dict | None = None  # elemento de la build al que sustituyen mientras tanto las opciones que propone
     options: list[str] = field(default_factory=list)
+    parts: list[str] = field(default_factory=list)  # si se cumple por partes, la clave de cada línea: vale aunque el plan reparta las cosas de otra forma
+    optional: bool = False  # ayuda mientras tanto, pero la build no lo pide
 
 
 @dataclass
@@ -94,6 +96,7 @@ class Plan:
     staged: bool = False  # si la build cambia de árbol por el camino, se siga o no
     outfit: Outfit | None = None  # con el equipo que lleva ahora, para probar otras piezas en cada estado del árbol
     kept: list[Fit] = field(default_factory=list)  # dónde encaja cada objeto guardado
+    owned: dict[str, str] = field(default_factory=dict)  # clave de cada pieza de la build ya conseguida -> su título
     sockets: dict[int, int] = field(default_factory=dict)  # id() de una gema de asistencia de la build -> nivel desde el que tiene hueco
 
 
@@ -301,8 +304,15 @@ class _Planner:
         coming = [replace(c, level=max(c.level, starts.get(c.key, 0))) for c in coming]
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, coming
-        return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
-                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits, self.sockets)
+        phases, seen = [p for p in phases if p.steps], {}
+        for step in (s for p in phases for s in p.steps):
+            for i, part in enumerate(step.parts):  # una pasiva puede volver a hacer falta en otra etapa: cada vez se marca aparte
+                seen[part] = seen.get(part, 0) + 1
+                if seen[part] > 1:
+                    step.parts[i] = f"{part}#{seen[part]}"
+        return Plan(phases, self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
+                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits,
+                    {self._gear_key(g): g.title for g in self.wanted_gear if g.owned}, self.sockets)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
@@ -416,7 +426,7 @@ class _Planner:
                     steps.append((now, Step(
                         f"ascend-clear:{sorted(current)}", f"Refund {_count(points, 'point', 'points')} of {self.me.ascendancy}",
                         "All of them. Do it after the trial, with the NPC next to the altar, so you do not run it without your bonuses.",
-                        [self._line(n) for n in sorted(current)])))
+                        [self._line(n) for n in sorted(current)], parts=[f"give:{n}:0" for n in sorted(current)])))
                 steps.append((now, Step(f"ascend:{new}", f"Choose {name} at the altar",
                                         "“Change” appears once no points are allocated. You keep the points you earned.")))
             else:
@@ -425,7 +435,7 @@ class _Planner:
         elif target and (surplus := sorted(current - target)):
             self.returned_ascendancy = set(surplus)
             steps.append((now, Step(f"ascend-out:{surplus}", f"Refund {_count(self._cost(surplus), 'ascendancy point', 'ascendancy points')}", "",
-                                    [self._line(n) for n in surplus])))
+                                    [self._line(n) for n in surplus], parts=[f"give:{n}:0" for n in surplus])))
         if target - current:
             groups, spent = {}, self._cost(current & target)
             for node in ascendancy_order(self.tree, self.tree.starts[new], current & target, target):
@@ -441,7 +451,7 @@ class _Planner:
                 cost = self._cost(nodes)
                 steps.append((max(now, TRIAL_LEVELS[trial - 1]) if trial else now, Step(
                     f"ascend-in:{nodes}", f"Allocate {_count(cost, 'point', 'points')} of {name}" if cost else f"Choose the {name} options", detail,
-                    [self._line(n) for n in nodes], ascending=nodes)))
+                    [self._line(n) for n in nodes], ascending=nodes, parts=[f"take:{n}:0" for n in nodes])))
         return steps
 
     def _route(self, current, stages, before, unlocked, ascending):
@@ -460,7 +470,7 @@ class _Planner:
             current = {n: s for n, s in current.items() if n not in lost}
             ascending.insert(min(1, len(ascending)), (now, Step(
                 f"out:{sorted(lost)}", f"Refund {len(lost)} {_pool(3)} {'passive' if len(lost) == 1 else 'passives'}", "That set only exists with the ascendancy points you are about to change.",
-                [self._line(n, s) for n, s in lost.items()])))
+                [self._line(n, s) for n, s in lost.items()], parts=[f"give:{n}:{s}" for n, s in lost.items()])))
         if over := sum(s > budget.sets for s in target.values()):
             self.notes.append(f"The build has {_count(over, 'passive', 'passives')} in a third weapon set, which its ascendancy does not give.")
         gained = {n: level for level, step in ascending for n in step.ascending}
@@ -784,7 +794,7 @@ class _Planner:
         return chunks
 
     def _tree_phase(self, title, moves, detail):
-        steps, loose = [], {}
+        steps, loose, since = [], {}, 0
         together = self._all_removed(moves)
         position = {id(s.passives): i for i, s in enumerate(self.outfit.states)}
         for move in moves:
@@ -797,17 +807,21 @@ class _Planner:
                 pool = [n for n, s in removed.items() if s == number]
                 one, many = ("shared passive", "shared passives") if not number else (f"{_pool(number)} passive", f"{_pool(number)} passives")
                 steps.append(Step(f"out:{number}:{sorted(pool)}", f"Refund {_count(len(pool), one, many)}",
-                                  ", ".join(dict.fromkeys(self._line(n)[0] for n in pool)), [self._line(n) for n in pool]))
+                                  ", ".join(dict.fromkeys(self._line(n)[0] for n in pool)), [self._line(n) for n in pool],
+                                  level=move.level if move.level > self.me.level else 0, parts=[f"give:{n}:{number}" for n in pool]))
             if self.tree.nodes[move.goal].is_goal:
                 name = self._line(move.goal)[0]
                 steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Reach {name}", self._price(move.added),
-                                  [self._line(n, s) for n, s in move.added.items()]))
+                                  [self._line(n, s) for n, s in move.added.items()],
+                                  level=move.level if move.level > self.me.level else 0, parts=[f"take:{n}:{s}" for n, s in move.added.items()]))
             else:  # las pequeñas sueltas van juntas al final de la fase
                 loose.update(move.added)
+                since = since or move.level
         if loose:
             names = ", ".join(dict.fromkeys(self._line(n)[0] for n in loose))
             steps.append(Step(f"in:{sorted(loose)}", f"Fill in {_count(len(loose), 'small passive', 'small passives')}", f"{self._price(loose)} · {names}",
-                              [self._line(n, s) for n, s in loose.items()]))
+                              [self._line(n, s) for n, s in loose.items()], level=since if since > self.me.level else 0,
+                              parts=[f"take:{n}:{s}" for n, s in loose.items()]))
         first, last = moves[0].level, moves[-1].level
         gold = sum(len(m.removed) * self._respec_price(m.level) for m in moves)
         return Phase(title or self._levels(first, last), detail, steps, last, moves[-1].taken, moves, gold)
@@ -864,7 +878,8 @@ class _Planner:
                 acts = {"Cold": ("Act 1", "Head of the Winter Wolf, dropped by Beira"), "Lightning": ("Act 2", "Sisters of Garukhan shrine"),
                         "Fire": ("Act 3", "The Flame Core, dropped by Blackjaw")}
                 lines = [(f"+10% to {e} Resistance", " · ".join(acts[e])) for e in self.resists.quests]
-                steps.append((now, Step(f"resist-quests:{self.resists.quests}", "Collect the permanent resistance rewards", "Free, from campaign quests", lines)))
+                steps.append((now, Step(f"resist-quests:{self.resists.quests}", "Collect the permanent resistance rewards", "Free, from campaign quests", lines,
+                                        parts=[f"quest:{e}" for e in self.resists.quests])))
                 for element in self.resists.quests:
                     need[element] -= 10
             outfit = self.outfit
@@ -893,7 +908,7 @@ class _Planner:
                 lines = [(f"{r.slot}: {r.name}", f"+{r.value}% to {r.element} Resistance"
                           + (" · replaces a rune, which is lost. You can still wear everything" if r.replaces else "")) for r in runes]
                 steps.append((now, Step(f"resist-runes:{lines}", f"Add {_count(len(runes), 'resistance rune', 'resistance runes')}",
-                                        "The cheapest fix", lines)))
+                                        "The cheapest fix", lines, parts=[f"resist-rune:{r.slot}:{r.name}" for r in runes])))
             for piece in choose_pieces(
                     self.me, need, {g.slot for g in self.wanted_gear if g.owned}, lambda slot, *new: outfit.harm(slot, wear(slot, *new)), chosen):
                 change = ", ".join(f"{e} {value:+.0f}%" for e, value in piece.change.items() if round(value))
@@ -1000,19 +1015,21 @@ class _Planner:
                 extended.append(name)
             notes = {title: note for title, note, _ in supports}
             for (number, opens), group in sorted(waiting.items(), key=lambda w: w[0][0]):
-                lines, since = [], max(now, self.rules.level(5, True)) if opens is None else opens
+                lines, parts, since = [], [], max(now, self.rules.level(5, True)) if opens is None else opens
                 for title, support in group:
                     if support.end < since or title in gems:
                         continue
                     if title not in hard:
                         lines.append((f"Add {title}", notes[title]))
+                        parts.append(f"gem:{name}:{title}")
                     elif hard[title] and not {g.name for g in hard[title]} & set(gems):
                         lines.append((f"Add {hard[title][-1].name}", f"In place of {title}, a lineage gem to leave for later"))
+                        parts.append(f"gem:{name}:{hard[title][-1].name}")
                 if not lines or item.end < since:
                     continue
                 reason = "One of your main damage gems" if opens and number > 3 else "After your main damage gems" if opens is None else ""
                 step = Step(f"sockets:{name}:{number}:{','.join(title for title, _ in group)}", f"{name}: {number} support sockets",
-                            " · ".join(filter(None, (item.until, *((grant.explain(number),) if grant else (ORBS[min(number, 5)], reason))))), lines)
+                            " · ".join(filter(None, (item.until, *((grant.explain(number),) if grant else (ORBS[min(number, 5)], reason))))), lines, parts=parts)
                 if opens is None:
                     step.late, step.rank = True, 3 if number == 4 else 2
                     rare.append(step)
@@ -1023,11 +1040,12 @@ class _Planner:
                     rare.append(Step(f"lineage:{name}:{title}", f"{name}: get {title}",
                                      f"Lineage support gem. {rarity(title)}. It cannot be engraved from an Uncut Support Gem, only found or bought",
                                      [("Where to find it", where(title))] + [(f"Meanwhile: {g.name}", f"Same family, from an Uncut Support Gem of tier {g.tier}") for g in easier],
-                                     late=True, rank=tier(title), source=where(title)))
+                                     level=self.lineage if self.lineage > now else 0, late=True, rank=tier(title), source=where(title)))
             if not same:
                 before = any(gem_name(w.entry["id"]) == name and w.start < item.start for w in wanted)
                 steps.append((level, Step(key, f"Change the support gems of {name}" if before else f"Get {name}",
-                                          " · ".join(filter(None, (orb, detail))), [(s, note) for s, note, _ in opened], item.entry)))
+                                          " · ".join(filter(None, (orb, detail))), [(s, note) for s, note, _ in opened], item.entry,
+                                          parts=[f"gem:{name}:{s}" for s, _, _ in opened])))
                 continue
             missing = [(f"Add {s}", " · ".join(filter(None, (start > now and f"From level {start}", note))))
                        for s, note, start in opened if s not in gems and s not in hard]
@@ -1038,7 +1056,8 @@ class _Planner:
             surplus = [(f"Remove {g}", "") for g in gems if g not in names and g not in standing] if missing else []
             if missing:
                 summary = f"{_count(len(missing), 'support gem', 'support gems')} to add"
-                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, orb, detail))), missing + surplus, item.entry)))
+                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, orb, detail))), missing + surplus, item.entry,
+                                          parts=[f"{'gem' if row.startswith('Add ') else 'drop'}:{name}:{row.split(' ', 1)[1]}" for row, _ in missing + surplus])))
         if not wanted:
             return steps, rare, []
         self.progress.append(("Skills", have, len(wanted)))
@@ -1051,7 +1070,8 @@ class _Planner:
         if not extra:
             return steps, rare, []
         return steps, rare, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
-                            "The .build format does not support meta gems. If the build uses one, add it under “Customise” so that the plan knows.", [(n, "") for n in extra])]
+                            "The .build format does not support meta gems. If the build uses one, add it under “Customise” so that the plan knows.", [(n, "") for n in extra],
+                                  parts=[f"unused:{n}" for n in extra])]
 
     # Equipo
 
@@ -1141,7 +1161,7 @@ class _Planner:
                         *base, own, current, self.me.level, lambda *new: self.outfit.harm(slot, wear(slot, *new)))):
                 steps.append(((0, 0), self.me.level, Step(
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
-                    easier.wanted + self._runes_meanwhile(goal, base[0]), {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1, slot=slot), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
+                    easier.wanted + self._runes_meanwhile(goal, base[0]), {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1, slot=slot, optional=True), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
             if unique and base and current_target and self.options and (options := self._options_step(goal)):
                 alternatives.append((max(self.me.level, options.level), options, goal))
         if self.wanted_gear:
@@ -1168,7 +1188,7 @@ class _Planner:
         names = [o.name for o in found]
         return Step(f"options:{slot}:{unique}:{','.join(names)}", f"{slot}: easier uniques until {unique}",
                     "Any one of these: easier to get, and similar or useful to your build. Unless noted, they drop anywhere, "
-                    "or try an Orb of Chance on a Normal item of the same base", lines, instead=goal.item.entry, options=names,
+                    "or try an Orb of Chance on a Normal item of the same base", lines, instead=goal.item.entry, options=names, slot=slot, optional=True,
                     level=found[0].level if found[0].level > now else 0)
 
     # Runas
@@ -1188,7 +1208,7 @@ class _Planner:
         """([paso para ahora], [(nivel, paso)], [pasos a largo plazo])"""
         if not self.runes:
             return [], [], []
-        now, lines, later, late = self.me.level, [], [], []
+        now, lines, parts, later, late = self.me.level, [], [], [], []
         for slot, item in self.me.equipment.items():
             free, place = item.free_sockets - self.resist_runes.get(slot, 0), slot_base(slot, item)
             if free <= 0 or not place:
@@ -1202,9 +1222,10 @@ class _Planner:
                 runes = [rune] * free
             for rune in dict.fromkeys(runes[:free]):
                 final = next((w.rune.name for w in asked if w.rune.family == rune.family and w.rune != rune), "")
+                parts.append(f"rune-now:{slot}:{rune.name}")
                 lines.append((f"{slot}: {Wanted(runes[:free].count(rune), rune).title}", " · ".join(filter(None, (
                     rune.text, f"Later: {final}" if final else "" if asked else "Your build does not say which rune goes here")))))
-        steps = [Step(f"runes-now:{[title for title, _ in lines]}", "Fill your empty rune sockets", "", lines)] if lines else []
+        steps = [Step(f"runes-now:{[title for title, _ in lines]}", "Fill your empty rune sockets", "", lines, parts=parts)] if lines else []
         for goal in self.wanted_gear:
             item, wanted = self.me.equipment.get(goal.slot), goal.runes
             if goal.item.end < MAX_LEVEL:  # no se gastan las caras en una pieza que se va a cambiar
@@ -1220,7 +1241,7 @@ class _Planner:
                 titles = [w.title for w in some]
                 step = Step(f"runes:{goal.slot}:{goal.item.start}:{titles}", f"{goal.slot}: add {_listed_text(titles)}",
                             f"In {goal.unique or goal.rows[0]}", [(w.title, " · ".join(filter(None, (w.rune.text, self._rune_source(w.rune))))) for w in some],
-                            late=hard, rank=tier(goal.unique) if goal.late else 2)
+                            late=hard, rank=tier(goal.unique) if goal.late else 2, parts=[f"rune:{goal.slot}:{goal.item.start}:{t}" for t in titles])
                 level = max(goal.level, *(w.rune.level for w in some))
                 if hard:
                     step.level = level if level > now else 0

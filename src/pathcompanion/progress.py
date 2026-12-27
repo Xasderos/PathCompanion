@@ -1,0 +1,210 @@
+"""Cómo va el plan: qué pasos están hechos, cuáles se pueden hacer ya, qué ha confirmado el personaje y qué marcas no cuadran. Solo calcula."""
+from dataclasses import dataclass, field
+
+from pathcompanion.passives import load_tree
+from pathcompanion.plan import gem_name
+
+DONE, READY, WAITING, LATER, SPARE = "done", "ready", "waiting", "later", "spare"  # SPARE: ya no hace falta, por lo que se ha marcado
+MAX_NEXT = 3
+# Qué parte del personaje confirma cada clase de paso. En las que llevan un hueco, el hueco.
+_AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems",
+          "anoint": "Amulet", "anoint-now": "Amulet"}
+_SLOTTED = {"gear", "stand-in", "options", "resist", "resist-rune", "rune", "rune-now", "kept"}
+
+
+def keys(step):
+    """Lo que se marca: cada una de sus partes o, si no las tiene, el paso."""
+    return step.parts or [step.key]
+
+
+def area(key):
+    """"tree", "gems", un hueco o "" si el personaje no lo puede confirmar."""
+    kind, _, rest = key.partition(":")
+    return rest.partition(":")[0] if kind in _SLOTTED else _AREAS.get(kind, "")
+
+
+def stamp(key, stamps):
+    """La huella (equipment.load_stamps) de lo que puede confirmar ese paso, o "" si nada puede."""
+    place = area(key)
+    return stamps.get(place, "empty") if place else ""
+
+
+def doubtful(step, doubts):
+    """[(clave, texto)] de lo marcado en ese paso que el personaje sigue sin tener."""
+    return [(key, step.lines[i][0].removeprefix("Add ").removeprefix("Remove ") if step.parts else "") for i, key in enumerate(keys(step)) if key in doubts]
+
+
+@dataclass
+class State:
+    status: str
+    done: int  # partes hechas
+    total: int
+    after: str = ""  # el paso que conviene hacer antes
+    optional: bool = False  # se puede dejar sin hacer
+    level: int = 0  # nivel que espera, si es LATER
+    why: str = ""
+
+
+@dataclass
+class PhaseState:
+    status: str  # DONE, READY si se puede avanzar en ella, o LATER
+    done: int
+    total: int
+    level: int = 0
+
+
+@dataclass
+class Overview:
+    steps: dict[str, State]  # por la clave del paso
+    phases: list[PhaseState]
+    current: int  # la fase por la que va
+    next: list = field(default_factory=list)  # [(fase, Step)] que conviene hacer ahora
+    done: int = 0
+    total: int = 0
+    headline: str = ""
+    unconfirmed: int = 0  # marcas que confirmará el personaje cuando se ponga al día
+
+
+def _before(step, phase, by_key, finished, tree_phase):
+    """El título del paso pendiente que conviene hacer antes, o "". «tree_phase» es la primera fase del árbol sin acabar: cada una parte de la anterior."""
+    kind, _, rest = step.key.partition(":")
+    if kind in ("in", "out") and tree_phase and phase is not tree_phase:
+        return f"“{tree_phase.title}”"
+    if kind in ("runes", "anoint"):  # se ponen en la pieza de la build
+        slot, _, rest = rest.partition(":") if kind == "runes" else ("Amulet", "", rest)
+        piece = f"gear:{slot}:{rest.partition(':')[0]}:"
+        found = next((s for key, s in by_key.items() if key.startswith(piece)), None)
+        if found and not finished(found):
+            return found.title
+    for other in phase.steps:
+        if other is step:
+            break
+        first = other.key.partition(":")[0]
+        if not finished(other) and (first == "attributes" or first == "out" and kind == "in" or
+                                    first in ("trial", "ascend", "ascend-clear", "ascend-out") and kind.startswith("ascend")):
+            return other.title
+    return ""
+
+
+def _why(step, piece):
+    kind = step.key.partition(":")[0]
+    if step.optional:
+        return f"Optional: only if {piece.title} takes you a while." if piece else ""
+    if kind == "in":
+        name = step.title.removeprefix("Reach ")
+        return next((detail for title, detail in step.lines if title == name), "")
+    return {"out": "Frees the points for the next steps.", "shortage": "You cannot use them until then.", "resist-quests": "Permanent, whatever you wear.",
+            "unused": "They take up room for the ones in the build."}.get(kind, "")
+
+
+def read(plan, checks):
+    """Overview del plan con esos pasos marcados."""
+    by_key = {step.key: step for phase in plan.phases for step in phase.steps}
+    pieces = {step.slot: step for step in reversed(by_key.values()) if step.key.startswith("gear:")}  # la primera de cada hueco
+
+    def finished(step):
+        return all(key in checks for key in keys(step))
+
+    replaced = {step.slot for step in by_key.values() if step.optional and finished(step)}
+    tree_phase = next((p for p in plan.phases if p.moves and not all(finished(s) for s in p.steps if s.key.startswith(("in:", "out:")))), None)
+    states, phases = {}, []
+    for phase in plan.phases:
+        for step in phase.steps:
+            piece = pieces.get(step.slot) if step.optional else None
+            level = step.level if step.level > plan.level else 0
+            after = _before(step, phase, by_key, finished, tree_phase if phase.moves else None)
+            if finished(step):
+                status = DONE
+            elif step.optional and (step.slot in replaced or piece and finished(piece)):
+                status = SPARE
+            else:
+                status = LATER if level else WAITING if after else READY
+            # Lo provisional se puede saltar si la pieza de la build ya está al alcance; si no, es lo que toca.
+            optional = bool(piece and not piece.late and piece.level <= plan.level)
+            states[step.key] = State(status, sum(key in checks for key in keys(step)), len(keys(step)), after if status in (READY, WAITING) else "", optional,
+                                     level if status == LATER else 0, _why(step, piece if optional else None))
+        found = [states[s.key] for s in phase.steps]
+        needed = [s for s in found if not s.optional] or found
+        left = [s for s in needed if s.status not in (DONE, SPARE)]
+        status = DONE if not left else READY if any(s.status != LATER for s in left) else LATER
+        phases.append(PhaseState(status, len(needed) - len(left), len(needed), min((s.level for s in left if s.level), default=0) if status == LATER else 0))
+
+    order = [(number, step) for number, phase in enumerate(plan.phases) for step in phase.steps]
+    ready = [(n, s) for n, s in order if states[s.key].status == READY]
+    ready.sort(key=lambda found: (found[1].late, states[found[1].key].optional))
+    listed, slots = [], set()
+    for number, step in ready:  # de dos formas de cubrir el mismo hueco, basta con proponer una
+        if step.optional and step.slot in slots:
+            continue
+        slots |= {step.slot} if step.optional else set()
+        listed.append((number, step))
+    later = [(n, s) for n, s in order if states[s.key].status == LATER]
+    current = next((n for n, _ in listed), next((n for n, _ in later), 0))
+    view = Overview(states, phases, current, listed[:MAX_NEXT], sum(p.done for p in phases), sum(p.total for p in phases))
+    view.unconfirmed = sum(bool(area(key)) for step in by_key.values() for key in keys(step) if key in checks)
+    if not order:
+        view.headline = "Nothing left to do"
+    elif count := sum(not step.late for _, step in listed):
+        view.headline = f"{count} {'step' if count == 1 else 'steps'} ready at level {plan.level}"
+    elif listed:
+        view.headline = f"Only long-term goals left for level {plan.level}"
+    elif later:
+        view.headline = f"You have ticked everything for level {plan.level}. The next step waits for level {min(states[s.key].level for _, s in later)}"
+    else:
+        view.headline = "You have ticked the whole plan"
+    return view
+
+
+def _achieved(key, me, plan):
+    """Si el personaje confirma que eso, que estaba pendiente, se ha conseguido. None si no se puede saber."""
+    kind, _, rest = key.partition("#")[0].partition(":")
+    first, _, second = rest.partition(":")
+    supports = {}
+    for skill in me.skills or ():
+        supports.setdefault(gem_name(skill.gem), set()).update(map(gem_name, skill.supports))
+    if kind == "take":
+        return me.passives.get(int(first)) == int(second)
+    if kind == "give":
+        return me.passives.get(int(first)) != int(second)
+    if kind in ("gem", "lineage"):
+        return second in supports.get(first, ())
+    if kind == "drop":
+        return first in supports and second not in supports[first]
+    if kind == "unused":
+        return rest not in supports
+    if kind == "skill":
+        return first in supports
+    if kind == "gear":
+        return key in plan.owned
+    return None
+
+
+def achieved(seen, pending, me, plan):
+    """De lo que quedaba por hacer («seen»), lo que ya no está en el plan porque el personaje lo ha conseguido."""
+    return {key for key in seen - pending if not key.startswith("level:") and _achieved(key, me, plan)}
+
+
+def news(found, seen, me, plan):
+    """[texto] que resume lo conseguido, de lo más importante a lo menos."""
+    tree, lines = load_tree(), []
+    before = next((int(key[6:]) for key in seen if key.startswith("level:")), me.level)
+    if before != me.level:
+        lines.append(f"Level {before} → {me.level}")
+    lines += sorted(plan.owned[key] for key in found if key.startswith("gear:"))
+    gems = {}
+    for key in sorted(found):
+        kind, _, rest = key.partition(":")
+        if kind == "skill":
+            gems.setdefault(rest.partition(":")[0], [])
+        elif kind in ("gem", "lineage"):
+            name, _, support = rest.partition(":")
+            gems.setdefault(name, []).append(support)
+    lines += [f"{name}: {', '.join(dict.fromkeys(added))}" if added else name for name, added in gems.items()]
+    if taken := [int(key.split(":")[1]) for key in found if key.startswith("take:")]:
+        names = sorted({tree.nodes[n].name for n in taken if n in tree.nodes and tree.nodes[n].worth})
+        lines.append(f"{len(taken)} {'passive' if len(taken) == 1 else 'passives'} allocated{': ' if names else ''}{', '.join(names)}")
+    if given := sum(key.startswith("give:") for key in found):
+        lines.append(f"{given} {'passive' if given == 1 else 'passives'} refunded")
+    if dropped := sum(key.startswith(("drop:", "unused:")) for key in found):
+        lines.append(f"{dropped} {'gem' if dropped == 1 else 'gems'} removed")
+    return lines
