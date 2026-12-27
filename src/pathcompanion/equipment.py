@@ -207,8 +207,22 @@ def rename_build(db, old, new):
         db.execute("UPDATE OR REPLACE plan_direct SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_check SET build = ? WHERE build = ?", (new, old))
         db.execute("UPDATE OR REPLACE plan_postponed SET build = ? WHERE build = ?", (new, old))
+        db.execute("UPDATE OR REPLACE plan_file SET build = ? WHERE build = ?", (new, old))
         db.execute("DELETE FROM plan_seen WHERE build = ?", (new,))
         db.execute("UPDATE plan_seen SET build = ? WHERE build = ?", (new, old))
+
+
+def load_plan_file(db, character, build):
+    """(archivo en el que se guardó el plan de esa build, huella de lo que escribió la app), o None."""
+    return db.execute("SELECT file, digest FROM plan_file WHERE character_id = ? AND build = ?", (character, build)).fetchone()
+
+
+def save_plan_file(db, character, build, file, digest):
+    """Sin «file», el plan deja de tener archivo."""
+    if file:
+        db.execute("INSERT OR REPLACE INTO plan_file VALUES (?, ?, ?, ?)", (character, build, file, digest))
+    else:
+        db.execute("DELETE FROM plan_file WHERE character_id = ? AND build = ?", (character, build))
 
 
 def load_direct(db, character, build):

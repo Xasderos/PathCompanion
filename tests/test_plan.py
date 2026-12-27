@@ -10,7 +10,7 @@ from pathcompanion.item import Item, Modifier
 from pathcompanion.passives import Budget, ascendancy_order, Node, Tree, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
 from pathcompanion.plan import _Planner, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
-from pathcompanion.progress import achieved, keys, read
+from pathcompanion.progress import achieved, focus, keys, read
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.sources import tier
 from pathcompanion.trade import can_search, prepare
@@ -325,6 +325,58 @@ class PlanTest(unittest.TestCase):
         self.assertIn("Phase 1", result["skills"][1]["additional_text"])
         self.assertIn(" gold", result["description"])
         self.assertEqual(data["skills"][1], {"id": GEMS + "SkillGemRendingDash"})  # la build original no cambia
+
+    def test_the_build_file_follows_the_phase(self):
+        target = grow(TREE.starts["Ranger"], 90, 1)
+        me = Build("Ranger", "", 90, {}, grow(TREE.starts["Ranger"], 90, 2))
+        data = build(target)
+        plan = make_plan(me, data)
+        self.assertGreater(len([p for p in plan.phases if p.level <= 90]), 2)
+
+        def shown(level, *marks):
+            result = parse(json.dumps(plan_build(plan, data, focus=focus(plan, *marks))).encode())
+            found = {}
+            for entry in result["passives"]:
+                low, high = entry.get("level_interval", [1, 100])
+                if low <= level <= high:
+                    self.assertNotIn(entry["id"], found)
+                    found[entry["id"]] = entry
+            return {TREE.by_id[k]: v.get("weapon_set", 0) for k, v in found.items()}, found, result["description"]
+
+        # Con cada fase hecha se ve el árbol de la siguiente, y al subir de nivel no falta nada.
+        checks = set()
+        for number, phase in enumerate(plan.phases, 1):
+            tree, entries, text = shown(90, checks)
+            if phase.level <= 90:
+                self.assertEqual(tree, phase.passives)
+                self.assertIn(f"You are in phase {number} of {len(plan.phases)}", text)
+                self.assertEqual({e["additional_text"].partition(",")[0] for e in entries.values() if "take it now" in e.get("additional_text", "")} - {f"Phase {number}"}, set())
+            self.assertEqual(shown(100, checks)[0], plan.phases[-1].passives)
+            checks |= {k for s in phase.steps for k in keys(s)}
+        tree, entries, text = shown(90, checks)
+        self.assertEqual((tree, [e for e in entries.values() if "Phase" in e.get("additional_text", "")]), (plan.phases[-1].passives, []))
+        self.assertIn("You have done every phase", text)
+        # Lo pospuesto espera, y lo que se va a devolver en otra fase lo dice.
+        checks = {k for s in plan.phases[0].steps for k in keys(s)}
+        step = next(s for s in plan.phases[1].steps if s.key.startswith("in:"))
+        self.assertFalse({int(k.split(":")[1]) for k in step.parts} & shown(90, checks, set(step.parts))[0].keys())
+        self.assertTrue(any("Refund it after phase" in e.get("additional_text", "") for e in shown(90, set())[1].values()))
+
+    def test_the_build_file_keeps_the_stand_in_until_the_phase_of_the_unique(self):
+        self.me.level = 70
+        data = build(self.passives, inventory_slots=[{"inventory_id": "Belt1", "unique_name": "Headhunter"}, {"inventory_id": "Boots1", "unique_name": "Wanderlust"}])
+        for options in (0, 5):
+            plan = make_plan(self.me, data, stand_ins=True, options=options)
+            self.assertGreater(len(plan.phases), 1)
+            slots = plan_build(plan, data, focus=focus(plan, set()))["inventory_slots"]
+            now = [s for s in slots if s["inventory_id"] == "Belt1" and s.get("level_interval", [1])[0] <= self.me.level]
+            self.assertEqual(len(now), 1)
+            self.assertEqual("ny of these: " in now[0]["additional_text"], bool(options))
+            done = {k for p in plan.phases[:-1] for s in p.steps for k in keys(s)}
+            slots = plan_build(plan, data, focus=focus(plan, done))["inventory_slots"]
+            belt = next(s for s in slots if s.get("unique_name") == "Headhunter")
+            self.assertEqual(belt.get("level_interval", [1])[0] <= self.me.level, True)
+            self.assertIn("get it now", belt["additional_text"])
 
     def test_respec_gold_follows_the_level(self):
         target = grow(TREE.starts["Ranger"], 40, 1)

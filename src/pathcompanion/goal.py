@@ -10,7 +10,7 @@ from pathcompanion.kept import View, place
 from pathcompanion.links import Rules
 from pathcompanion.market import Prices
 from pathcompanion.moment import advise
-from pathcompanion.plan import Plan, make_plan
+from pathcompanion.plan import Plan, make_plan, plan_build
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import outfit_now, same_piece, wear_checks
@@ -57,6 +57,11 @@ class Found:
         """Si enseñan lo mismo."""
         return other and self.plan is other.plan and (self.build, self.checks, self.doubts, self.postponed, self.news) == (
             other.build, other.checks, other.doubts, other.postponed, other.news)
+
+    def file_data(self):
+        """El contenido del .build del plan: por la fase en la que va o, según los ajustes, entero."""
+        focus = progress.focus(self.plan, self.checks, self.postponed) if self.settings["plan_follow"] else None
+        return plan_build(self.plan, self.data, self.settings["lineage_level"], focus)
 
     def place(self, item, raw):
         """(dónde encaja en el plan junto a los guardados, si ya lo está)"""
@@ -121,6 +126,7 @@ class Plans:
             plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
                              anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main), gem_level=gem_level, early_tree=bool(early))
             made = self._made[active, name] = source, plan, self._database(lambda db: self._settle(db, active, name, plan, me, checks, postponed, stamps))
+        data = made[0][4]  # el mismo del que salió el plan, que reconoce cada elemento de la build por su id()
         doubts = {key for key, stamp in checks.items() if stamp and progress.stamp(key, stamps) != stamp}
         return Found(title, made[1], set(checks), data, name, me, settings, quests, kept, doubts, postponed, list(made[2]))
 
@@ -202,6 +208,54 @@ class Plans:
     def postpone(self, build, keys, postponed, character=None):
         """Deja para más adelante esos pasos o partes (progress.keys), o los recupera."""
         self._change(lambda db, active: equipment.save_postponed(db, active, build, keys, postponed), character)
+
+    def save_file(self, build, character=None, replace=False):
+        """Guarda el plan como .build. Devuelve (archivo, si ya existía). Si va por fases, ocupa siempre el mismo mientras siga como lo dejó la app;
+        si no, crea otro o, con «replace», sustituye el que tenga ese nombre."""
+        active, found, library, known = self._plan_file(build, character)
+        follows = found.settings["plan_follow"]
+        if known and follows and (path := library.folder / known[0]).exists() and (digest := library.rewrite(path, found.file_data(), known[1])):
+            existed = True
+        else:
+            data = found.file_data()
+            existed = bool(replace and library.named(data["name"]))
+            path = library.replace_data(data) if replace else library.add_data(data)
+            digest = library.digest(path)
+        self._database(lambda db: equipment.save_plan_file(db, active, build, path.name if follows else "", digest))
+        return path, existed
+
+    def follow(self, build="", character=None):
+        """Pone al día el .build del plan, si se guardó, con la fase por la que va. Devuelve el motivo si no se puede, o "".
+
+        Solo se llama tras una pulsación del usuario (docs/COMPLIANCE.md, «Archivos .build»).
+        """
+        try:
+            build = build or self.goal()
+            if not build or not self._database(lambda db: load_settings(db)["plan_follow"] and self._known_file(db, build, character)):
+                return ""
+            active, found, library, (name, digest) = self._plan_file(build, character)
+            path, new = library.folder / name, ""
+            if path.exists():
+                new = library.rewrite(path, found.file_data(), digest)
+            if new != digest:
+                self._database(lambda db: equipment.save_plan_file(db, active, build, name if new else "", new))
+            if not new and path.exists():
+                return f"{name} was changed outside the plan, so it no longer follows it. Save it again from the plan to get a new one."
+        except BuildError as error:
+            return f"The plan's .build was not updated: {error}"
+        return ""
+
+    @staticmethod
+    def _known_file(db, build, character):
+        active = character or equipment.active_character(db)
+        return equipment.load_plan_file(db, active, build) if active else None
+
+    def _plan_file(self, build, character):
+        """(personaje, Found, Library, lo que se sabe de su archivo)"""
+        active = character or self._database(equipment.active_character)
+        found = self.load(build, active)
+        folder, known = self._database(lambda db: (load_folder(db) or default_folder(), self._known_file(db, build, active)))
+        return active, found, Library(folder), known
 
     def _change(self, work, character):
         """Hace todos los cambios de work(db, personaje) o ninguno."""

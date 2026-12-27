@@ -104,6 +104,7 @@ Condiciones:
 - Si `BuildPlanner` no existe, la crea al abrir la ventana (pedido por el usuario), pero no las carpetas que la contienen. El usuario puede elegir otra en «Ajustes», siempre con ese nombre.
 - Solo abre y modifica los `.build` que están directamente en ella; ni subcarpetas, ni enlaces simbólicos, ni otros archivos. Para guardar usa un temporal, `.pathcompanion.tmp`, en la misma carpeta.
 - Cada cambio nace de una pulsación del usuario. La carpeta se relee al abrir la ventana o volver a ella; no hay vigilancia en segundo plano.
+- El `.build` del plan, si el usuario lo ha guardado, se reescribe con la fase por la que va (pedido por el usuario el 2026-12-27). Solo tras una pulsación suya en la app o en sus atajos, y solo si el archivo sigue exactamente como lo dejó la app.
 - Eliminar mueve a la papelera. Un archivo que cambió fuera de la app no se sobrescribe.
 - No provoca ninguna acción en el juego, no se conecta a la red y no abre los enlaces de las builds.
 - La instalación del juego, su configuración y sus logs siguen prohibidos.

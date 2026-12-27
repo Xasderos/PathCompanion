@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 from pathcompanion.attributes import ATTRIBUTES
 from pathcompanion.passives import load_tree
-from pathcompanion.plan import gem_name
+from pathcompanion.plan import Focus, gem_name
 
 # SPARE: ya no hace falta, por lo que se ha marcado. POSTPONED: el usuario ha dejado para más adelante todo lo que le queda.
 DONE, READY, WAITING, LATER, SPARE, POSTPONED = "done", "ready", "waiting", "later", "spare", "postponed"
@@ -343,6 +343,21 @@ def read(plan, checks, postponed=frozenset()):
     else:
         view.headline = "You have ticked the whole plan"
     return view
+
+
+def focus(plan, checks, postponed=frozenset()):
+    """Por dónde va el plan, para que su .build enseñe esa fase (plan.plan_build)."""
+    view = read(plan, checks, postponed)
+    found = Focus(view.current + 1, set(checks), set(postponed) - set(checks), set(), {n for n, phase in enumerate(view.phases, 1) if phase.status == DONE})
+    for step in (step for phase in plan.phases for step in phase.steps):
+        status = view.steps[step.key].status
+        if status == DONE:
+            found.done.add(step.key)
+        elif status == SPARE:
+            found.spare.add(step.key)
+        elif status == POSTPONED:
+            found.postponed |= {step.key, *keys(step)} - found.done
+    return found
 
 
 def _achieved(key, me, plan):

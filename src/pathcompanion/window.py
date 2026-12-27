@@ -12,7 +12,6 @@ from pathcompanion.goalview import GoalEditor
 from pathcompanion.importview import ImportDialog, paste_box
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import comparison_view, item_view, price_view, sample_search, trade_button
-from pathcompanion.plan import plan_build
 from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
@@ -387,7 +386,7 @@ class MainWindow(Adw.ApplicationWindow):
         done, problem = [path.name], self._set_goal(path.name) if as_goal else ""
         if with_plan:
             try:
-                done.append(page.create(self._plan_data(plans.load(path.name)), replace).name)
+                done.append(plans.save_file(path.name, replace=replace)[0].name)
             except BuildError as error:
                 problem = problem or f"The plan could not be saved: {error}"
         page.reload()
@@ -397,10 +396,6 @@ class MainWindow(Adw.ApplicationWindow):
         return ""
 
     # Plan
-
-    @staticmethod
-    def _plan_data(found):
-        return plan_build(found.plan, found.data, found.settings["lineage_level"])
 
     def _show_plan(self, path):
         if self._plan:
@@ -421,12 +416,18 @@ class MainWindow(Adw.ApplicationWindow):
                 self._plan.toast(str(error))
             return shown[0]
 
+        def follow():
+            if problem := app.plans.follow(name, character):
+                (self._plan or self).toast(problem)
+
         def check(keys, done):
             app.plans.check(name, keys, done, character)
+            follow()
             app.refresh_plan()
 
         def postpone(keys, postponed):
             app.plans.postpone(name, keys, postponed, character)
+            follow()
             app.refresh_plan()
 
         def dismiss():
@@ -435,10 +436,17 @@ class MainWindow(Adw.ApplicationWindow):
 
         def drop(fit):
             app.plans.keep(fit.item, fit.raw, False, character)
+            follow()
             app.refresh_plan()
 
         def export():
-            return self._builds_page.add_data(self._plan_data(shown[0]))
+            try:
+                path, existed = app.plans.save_file(name, character)
+            except BuildError as error:
+                return str(error)
+            self._builds_page.reload()
+            follows = ". It will follow the phase you are in" if shown[0].settings["plan_follow"] else ""
+            return f"{path.name} {'updated' if existed else 'created'}{follows}"
 
         def trade(item, state):
             return sample_search(app.market, item, self._database(load_settings), state)
@@ -451,6 +459,7 @@ class MainWindow(Adw.ApplicationWindow):
 
             self._database(store)
             self._phase_row.set_value(size)  # la misma opción está en «Ajustes»
+            follow()
             app.refresh_plan()
 
         def closed(_):
@@ -466,6 +475,7 @@ class MainWindow(Adw.ApplicationWindow):
         except BuildError as error:
             self.toast(str(error))
             return
+        follow()  # con lo que haya cambiado en Path of Building desde la última vez
         self._plan.connect("closed", closed)
         self._plan.present(self)
 
@@ -611,6 +621,8 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
                 choice("hard_uniques", "Uniques to leave for last", ["None", "Tier 0", "Tiers 0 and 1", "Tiers 0 to 2"]),
                 number("unique_options", "Easier uniques to suggest", "Similar ones of lower rarity, until you get the one in the build. 0 hides them."),
+                switch("plan_follow", "Saved plan follows your phase",
+                       "The .build of the plan shows the phase you are in and is updated as you tick steps or equip items. Otherwise it shows every phase at once and each save is a new file."),
                 switch("early_tree", "Change the tree first when it pays off",
                        "When your passives can give the attributes your gear and gems need, now or later, those changes come before looking for them on gear."),
                 switch("plan_runes", "Include runes", "Cheap ones for the gear you wear now, and the ones in the build at the end."),

@@ -12,7 +12,7 @@ from pathcompanion.item import Item, Modifier, parse_item
 from pathcompanion.moment import advise
 from pathcompanion.plan import make_plan
 from pathcompanion.pob import Build, Skill, parse_build
-from pathcompanion.settings import save_folder
+from pathcompanion.settings import save_folder, save_setting
 from pathcompanion.verdict import judge, outfit_now, wear_checks
 from test_equipment import XML
 
@@ -337,3 +337,51 @@ class PlansTest(unittest.TestCase):
             self.plans.load()
         equipment.save_goal(self.db, character, "")
         self.assertEqual(self.plans.goal(), "")
+
+    def test_the_saved_plan_follows_the_phase(self):
+        character = equipment.import_build(self.db, "Prueba", parse_build(XML))
+        (self.folder / "one.build").write_text(json.dumps({"name": "one", "passives": [], "skills": [], "inventory_slots": [
+            {"inventory_id": "Helm1", "unique_name": "Goldrim"}, {"inventory_id": "Boots1", "unique_name": "Wanderlust"}]}))
+        equipment.save_goal(self.db, character, "one.build")
+        self.assertEqual((self.plans.follow(), len(list(self.folder.iterdir()))), ("", 1))  # sin guardarlo no se crea nada
+        path, existed = self.plans.save_file("one.build")
+        self.assertEqual((path.name, existed), ("one · plan.build", False))
+        self.assertEqual(self.plans.save_file("one.build"), (path, True))
+
+        def note(name):
+            return next(s for s in parse(path.read_bytes())["inventory_slots"] if s.get("unique_name") == name)["additional_text"]
+
+        before = [k for s in self.plans.load().plan.phases[0].steps for k in s.parts or [s.key]]
+        self.assertIn("get it after phase 1", note("Goldrim"))
+        self.plans.check("one.build", before, True)
+        self.assertEqual(self.plans.follow(), "")
+        self.assertIn("get it now", note("Goldrim"))
+        step = next(s for p in self.plans.load().plan.phases for s in p.steps if "Goldrim" in s.title)
+        self.plans.check("one.build", [step.key], True)
+        self.assertEqual(self.plans.follow(), "")
+        self.assertNotIn("get it", next(s for s in parse(path.read_bytes())["inventory_slots"] if s["unique_name"] == "Goldrim").get("additional_text", ""))
+        stamp = path.stat().st_mtime_ns
+        self.plans.follow()
+        self.assertEqual(path.stat().st_mtime_ns, stamp)  # sin cambios no se escribe
+        # Al cambiar de nombre la build, su plan sigue siendo el mismo archivo.
+        (self.folder / "one.build").rename(self.folder / "two.build")
+        equipment.rename_build(self.db, "one.build", "two.build")
+        self.plans.check("two.build", [step.key], False)
+        self.assertEqual(self.plans.follow(), "")
+        self.assertIn("get it now", note("Goldrim"))
+
+    def test_a_saved_plan_changed_by_someone_else_is_left_alone(self):
+        character = equipment.import_build(self.db, "Prueba", parse_build(XML))
+        equipment.save_goal(self.db, character, "one.build")
+        path, _ = self.plans.save_file("one.build")
+        path.write_text(edited := json.dumps({"name": "mine", "passives": []}))
+        self.assertIn("no longer follows", self.plans.follow())
+        self.assertEqual((path.read_text(), self.plans.follow()), (edited, ""))  # y solo se avisa una vez
+        again, existed = self.plans.save_file("one.build")
+        self.assertEqual((again.name, existed, path.read_text()), ("one · plan (2).build", False, edited))
+        again.unlink()
+        self.assertEqual((self.plans.follow(), again.exists()), ("", False))  # si se borra, no vuelve solo
+        # Sin el ajuste, cada vez se crea otro y ninguno cambia después.
+        save_setting(self.db, "plan_follow", 0)
+        names = {self.plans.save_file("one.build")[0].name for _ in range(2)}
+        self.assertEqual((len(names), self.plans.follow()), (2, ""))

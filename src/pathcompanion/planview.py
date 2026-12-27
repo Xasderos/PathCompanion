@@ -97,7 +97,7 @@ class PlanDialog(Adw.Dialog):
         self._toasts = Adw.ToastOverlay(child=self._scroll)
         view = Adw.ToolbarView(content=self._toasts)
         header = Adw.HeaderBar()
-        whole = Gtk.Button(label="Save .build", tooltip_text="Creates a single build with every phase, to follow in the game's Build Planner")
+        whole = Gtk.Button(label="Save .build", tooltip_text="Saves the plan as a build, to follow it in the game's Build Planner")
         whole.connect("clicked", lambda _: self.toast(self._export()))
         header.pack_end(whole)
         header.pack_start(Gtk.MenuButton(label="Options", popover=self._options(*options, save)))

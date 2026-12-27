@@ -3,6 +3,7 @@
 Es la única carpeta relacionada con el juego que toca la app: ver «Archivos .build» en docs/COMPLIANCE.md.
 Los campos desconocidos se conservan, porque GGG marca el formato como experimental.
 """
+import hashlib
 import json
 import os
 import re
@@ -261,6 +262,22 @@ class Library:
         finally:
             temporary.unlink(missing_ok=True)
         return old.path
+
+    def digest(self, path):
+        """Huella del contenido, para saber si alguien lo ha cambiado."""
+        self._own(path)
+        return hashlib.sha256(_read(path)).hexdigest()
+
+    def rewrite(self, path, data, digest):
+        """Pone otro contenido en un archivo que creó la app, si sigue como lo dejó. Devuelve la huella nueva, o "" si ya no es el mismo."""
+        check(data)
+        raw = _dump(data)
+        if self.digest(path) != digest:
+            return ""
+        new = hashlib.sha256(raw).hexdigest()
+        if new != digest:  # sin cambios no se escribe: el juego vigila la carpeta
+            self._create(path, raw)
+        return new
 
     def duplicate(self, path):
         data = self.load(path).data

@@ -236,6 +236,19 @@ Al guardar el plan como `.build`, cada elemento dice en el planificador del jueg
 
 Lo que no lleva fase ya lo tienes.
 
+**Sigue tu fase.** A tu nivel, el archivo enseña el árbol, las gemas y el equipo de la fase por la que vas:
+
+- Lo que marcas como hecho se queda, sin nota.
+- Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
+- Mientras la pieza o la gema definitiva sea de otra fase, en su sitio sale la provisional.
+- La descripción dice en qué fase estás y qué pasos te quedan en ella.
+
+La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él o equipas una pieza; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
+
+Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Los `.build` guardados con versiones anteriores tampoco cambian: guarda el plan una vez más.
+
+Con «Saved plan follows your phase» desactivado en «Settings», el archivo enseña todas las fases a la vez, no cambia después y cada vez que guardas se crea otro.
+
 ### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
 
 Cada único y cada gema de linaje tiene un tier, del 0 (rarísimo) al 3 (corriente). Los de tier 0 y 1 van siempre al final del plan, aunque ya puedas llevarlos. «Uniques to leave for last», en «Settings», cambia cuáles.
@@ -304,7 +317,7 @@ Al equipar una pieza:
 
 Si el texto de la build tiene líneas que no son modificadores, como un consejo del autor, el paso no se completa solo: márcalo tú.
 
-«Save .build» crea una sola build con todas las fases, para seguirlas en el planificador del juego. El formato separa por nivel, así que las pasivas, gemas y piezas aparecen al llegar al suyo. Lo que se hace a tu nivel actual aparece todo a la vez, y cada elemento lleva la nota de su fase. Las pasivas que hay que devolver ahora no salen; la descripción resume cuántas son y su coste, y la lista está en la app. Si el plan cambia, vuelve a guardarlo: se crea otro archivo. 
+«Save .build» guarda el plan como una build más, para seguirlo en el planificador del juego. Enseña la fase por la que vas y se pone al día solo: ver [«El plan como `.build`»](#el-plan-como-build).
 En «Options», dentro del plan:
 
 - **Quests done** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.

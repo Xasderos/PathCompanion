@@ -212,7 +212,7 @@ class Companion(Adw.Application):
         self.plans.keep(item, raw, kept)
         if self._main:
             self._main.reload_plan()
-        GLib.timeout_add(60, self.refresh_plan)
+        GLib.timeout_add(60, self._update_plan)
 
     def toggle_plan(self):
         if self._plan:
@@ -227,13 +227,23 @@ class Companion(Adw.Application):
         self._free_mouse(window, settings["free_mouse"])
         window.present()
         # Rehacer el plan puede tardar un par de segundos: el panel ya está a la vista.
-        GLib.timeout_add(60, self.refresh_plan)
+        GLib.timeout_add(60, self._update_plan)
 
     def refresh_plan(self):
         """Pone al día el panel del plan, si está a la vista."""
         if self._plan:
             self._plan[1].reload()
         return GLib.SOURCE_REMOVE
+
+    def follow_plan(self, build="", character=None):
+        """Pone al día el .build del plan tras algo que ha hecho el usuario."""
+        if (problem := self.plans.follow(build, character)) and self._main:
+            self._main.toast(problem)
+        return GLib.SOURCE_REMOVE
+
+    def _update_plan(self):
+        self.refresh_plan()
+        return self.follow_plan()
 
     def hide_plan(self):
         self._release_mouse()
@@ -252,11 +262,13 @@ class Companion(Adw.Application):
 
     def _check_step(self, build, keys, done):
         self.plans.check(build, keys, done)
+        self.follow_plan(build)
         if self._main:
             self._main.reload_plan()
 
     def _postpone_step(self, build, keys, postponed):
         self.plans.postpone(build, keys, postponed)
+        self.follow_plan(build)
         if self._main:
             self._main.reload_plan()
 
@@ -297,7 +309,7 @@ class Companion(Adw.Application):
         if self._main:
             self._main.reload()
             self._main.reload_plan()
-        GLib.idle_add(self.refresh_plan)
+        GLib.idle_add(self._update_plan)
         warnings = [f"{text}. {detail}." for text, detail, kind in lines if kind == "worse"]
         return "\n".join([f"{item.name} saved as equipped in {slot}.", *self.plans.advances(before, slot), *warnings])
 

@@ -169,15 +169,6 @@ class BuildsPage(Adw.Bin):
         self.reload()
         self._window.toast(problem or (f"{title} is now your goal" if name else "You have no goal build now"))
 
-    def add_data(self, data):
-        """Crea una build con ese contenido. Devuelve el resultado para mostrarlo."""
-        try:
-            path = self.create(data)
-        except BuildError as error:
-            return str(error)
-        self.reload()
-        return f"{path.name} created"
-
     def named(self, name):
         """Contenido de la build que ya tiene ese nombre de archivo, o None."""
         try:
@@ -187,7 +178,7 @@ class BuildsPage(Adw.Bin):
         return build.data if build else None
 
     def create(self, data, replace=False):
-        """Como «add_data», pero devuelve el archivo creado y lanza BuildError si no se puede. «replace» sustituye la que tenga ese nombre."""
+        """Crea una build con ese contenido. Devuelve el archivo creado o lanza BuildError si no se puede. «replace» sustituye la que tenga ese nombre."""
         if not self._library:
             raise BuildError("Choose the builds folder first.")
         return self._library.replace_data(data) if replace else self._library.add_data(data)

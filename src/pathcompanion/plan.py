@@ -105,6 +105,25 @@ class Plan:
 
 
 @dataclass
+class Focus:
+    """Por dónde va el personaje en el plan (progress.focus): lo que su .build enseña ahora."""
+    phase: int  # la fase por la que va, desde 1
+    done: set[str]  # claves de lo hecho: pasos enteros y partes
+    postponed: set[str]  # lo mismo de lo pospuesto, también lo arrastrado
+    spare: set[str]  # pasos que ya no hacen falta
+    finished: set[int]  # fases terminadas
+
+
+@dataclass
+class _Mark:
+    """El sitio en el plan de algo que se marca."""
+    phase: int
+    place: str
+    key: str
+    level: int
+
+
+@dataclass
 class _GearGoal:
     """Una pieza que pide la build, ya interpretada."""
     item: "_Wanted"
@@ -1770,11 +1789,12 @@ def _red(text):
     return f"<red>{{{text}}}"
 
 
-def _build_line(step):
-    """Un paso en la descripción del .build, con lo que el planificador no puede dibujar: qué se devuelve y qué se cambia."""
+def _build_line(step, done=frozenset()):
+    """Un paso en la descripción del .build, con lo que el planificador no puede dibujar: qué se devuelve, sin lo ya devuelto, y qué se cambia."""
     kind = step.key.partition(":")[0]
     if kind in ("out", "ascend-clear", "ascend-out") and step.lines:
-        names = [name for name, _ in step.lines]
+        keys = step.parts if len(step.parts) == len(step.lines) else [""] * len(step.lines)
+        names = [name for (name, _), key in zip(step.lines, keys) if key not in done]
         return f"{step.title}: {', '.join(n if names.count(n) == 1 else f'{n} ×{names.count(n)}' for n in dict.fromkeys(names))}"
     if kind == "swap":
         places = [place for _, place in step.lines if place]
@@ -1782,19 +1802,38 @@ def _build_line(step):
     return step.title
 
 
-def plan_build(plan, data, lineage=CAMPAIGN_END):
+def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None):
     """Contenido de un único .build con todas las fases, para seguirlas en el planificador del juego.
 
     El formato separa por nivel del personaje. Lo que se hace a un mismo nivel solo se distingue por su nota: fase, paso y qué hacer.
     Lo que hay que devolver ya no se puede dibujar: va en la descripción.
+    Con «focus» enseña a este nivel solo la fase por la que va: lo hecho ya no lleva nota, y lo pospuesto y lo de las fases siguientes
+    espera al menos al próximo nivel, para que siga estando si se sube sin poner al día el archivo.
     """
     tree = load_tree()
     now = plan.level
     passives, steps, summary, stand_ins, extra = [], {}, [], [], {}
-    marks = {}  # (id() del elemento de la build o None, clave de lo que se marca) -> su sitio en el plan
+    marks = {}  # (id() del elemento de la build o None, clave de lo que se marca) -> _Mark
+    done = focus.done if focus else frozenset()
 
-    def when(level):
-        return "now" if level <= now else f"at level {level}"
+    def waits(mark):
+        """Si no es de la fase por la que va, aunque ya tenga el nivel."""
+        return bool(focus) and mark.key not in done and (mark.key in focus.postponed or mark.phase > focus.phase)
+
+    def starts(mark):
+        """El nivel desde el que se enseña."""
+        return now if mark.key in done else max(mark.level, now + 1) if waits(mark) else mark.level
+
+    def when(mark):
+        if waits(mark):
+            if mark.key in focus.postponed:
+                return "later, you postponed it"
+            if mark.level <= now:
+                return f"after phase {mark.phase - 1}"
+        return "now" if mark.level <= now else f"at level {mark.level}"
+
+    def todo(mark, verb):
+        return "" if mark.key in done else f"{mark.place}: {verb} {when(mark)}"
 
     def add(node, weapon_set, start, end, note):
         info = tree.nodes[node]
@@ -1805,9 +1844,11 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
             entry["weapon_set"] = weapon_set
         if start > now or end < MAX_LEVEL:
             entry["level_interval"] = [start if start > now else 1, end]
-        chosen = f"Choose {plan.choices[node]}" if node in plan.choices else ""
+        chosen = f"Choose {plan.choices[node]}" if node in plan.choices and f"take:{node}:{weapon_set}" not in done else ""
         if node in plan.swaps:
-            chosen = _red(f"Change its attribute to {plan.swaps[node]} now")
+            swap = marks.get((None, f"swap:{node}:{plan.swaps[node]}"))
+            if not swap or swap.key not in done:
+                chosen = _red(f"Change its attribute to {plan.swaps[node]} {when(swap) if swap else 'now'}")
         if text := "\n".join(filter(None, (authored.get((node, weapon_set)), chosen, note))):
             entry["additional_text"] = text
         passives.append(entry)
@@ -1819,63 +1860,89 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
     held = "Not in the build: keep it while your gear needs it"
     taken = {node: (weapon_set, now, held if node in plan.held else "") for node, weapon_set in plan.passives.items()}
     ascended = [(node, now, "") for node in plan.ascended]
+    finals = {}  # hueco -> _Mark de la primera pieza de la build que va en él
     for number, phase in enumerate(plan.phases, 1):
-        label = f"Phase {number}: {phase.title}"
-        reached = {}  # pasiva -> qué hacer con ella
         for position, step in enumerate(phase.steps, 1):
-            place = f"Phase {number}, step {position}"
-            for key in step.parts or [step.key]:
-                key = key.partition("#")[0]
-                marks.setdefault((id(step.entry) if step.entry else None, key), (place, max(now, step.level)))
+            if step.slot and step.entry and not step.until:
+                finals.setdefault(step.slot, _Mark(number, f"Phase {number}, step {position}", step.key, step.level or now))
+    for number, phase in enumerate(plan.phases, 1):
+        reached, returned_at = {}, {}  # pasiva -> (su _Mark, hacia dónde va); pasiva -> su _Mark
+        for position, step in enumerate(phase.steps, 1):
+            for raw in step.parts or [step.key]:
+                key = raw.partition("#")[0]
+                mark = _Mark(number, f"Phase {number}, step {position}", raw, max(now, step.level))
+                marks.setdefault((id(step.entry) if step.entry else None, key), mark)
                 if key.startswith("take:"):
                     goal = step.title.removeprefix("Reach ") if step.key.startswith("in:") and step.title.startswith("Reach ") else ""
                     node = int(key.split(":")[1])
-                    reached[node] = place, goal and tree.nodes[node].name != goal and f"On the way to {goal}"
+                    reached[node] = mark, goal and tree.nodes[node].name != goal and f"On the way to {goal}"
+                elif key.startswith("give:"):
+                    returned_at[int(key.split(":")[1])] = mark
         for move in phase.moves:
+            loose = _Mark(number, f"Phase {number}", "", move.level)
             for node in (*move.removed, *(n for n in move.added if n in taken)):
                 if node in taken:
                     weapon_set, start, note = taken.pop(node)
+                    if node in move.removed:
+                        mark = returned_at.get(node, loose)
+                    else:
+                        mark = reached.get(node, (loose,))[0]
+                    mark = _Mark(number, mark.place, mark.key, move.level)
                     # Lo que se devuelve ahora no se muestra; lo que se devuelve después, hasta ese nivel.
-                    if move.level > now:
-                        leave = _red(f"Refund it at level {move.level} (phase {number})") if node in move.removed else ""
-                        add(node, weapon_set, start, move.level - 1, "\n".join(filter(None, (note, leave))))
+                    if starts(mark) > now:
+                        leave = f"{when(mark)} (phase {number})" if move.level > now else when(mark)
+                        leave = _red(f"Refund it {leave}") if node in move.removed else ""
+                        add(node, weapon_set, start, starts(mark) - 1, "\n".join(filter(None, (note, leave))))
             for node, weapon_set in move.added.items():
-                place, way = reached.get(node, (f"Phase {number}", ""))
-                taken[node] = weapon_set, move.level, "\n".join(filter(None, (f"{place}: take it {when(move.level)}", way, node in plan.held and held)))
-        returned = sum(len(m.removed) for m in phase.moves)
-        level = phase.level
+                mark, way = reached.get(node, (loose, ""))
+                mark = _Mark(number, mark.place, mark.key, move.level)
+                taken[node] = weapon_set, starts(mark), "\n".join(filter(None, (todo(mark, "take it"), mark.key not in done and way, node in plan.held and held)))
         for position, step in enumerate(phase.steps, 1):
             place = f"Phase {number}, step {position}"
-            ascended += [(node, step.level or now, f"{place}: take it {when(step.level or now)}") for node in step.ascending]
-            if step.options:
+            mark = _Mark(number, place, step.key, step.level or now)
+            for node in step.ascending:
+                point = _Mark(number, place, reached[node][0].key if node in reached else step.key, step.level or now)
+                ascended.append((node, starts(point), todo(point, "take it")))
+            if step.options and not (focus and step.key in focus.spare):
                 extra.setdefault(id(step.instead), []).append(f"Meanwhile, any of these: {', '.join(step.options)}")
-            if step.entry and step.source:
+            if step.entry and step.source and step.key not in done:
                 extra.setdefault(id(step.entry), []).append(f"Where to find it: {step.source}")
             if step.until and step.entry:
-                if step.until > now and step.until >= step.level:  # si la definitiva ya se puede llevar, solo cabe una de las dos
-                    stand_ins.append(step.entry | {"level_interval": [step.level or 1, step.until], "additional_text": "\n".join(
+                final, until = finals.get(step.slot), step.until
+                if focus and final:  # mientras la definitiva sea de otra fase, su hueco es de la provisional
+                    until = 0 if step.key in focus.spare else max(until, starts(final) - 1)
+                # Si la definitiva ya se puede llevar, solo cabe una de las dos.
+                if until >= max(starts(mark), step.level) and (until > now or focus and final and waits(final)):
+                    until_when = f"until phase {final.phase}" if until > step.until else f"until level {until}"
+                    stand_ins.append((step.slot, starts(mark), step.entry | {"level_interval": [starts(mark) if starts(mark) > now else step.level or 1, until], "additional_text": "\n".join(filter(None,
                         (step.title.partition(": ")[2][:1].upper() + step.title.partition(": ")[2][1:], *(text for text, _ in step.lines),
-                         f"{place}: until level {step.until}"))})
+                         step.key not in done and f"{place}: {until_when}")))}))
             elif step.entry:
                 verb = "" if step.slot else f"{step.title} "
-                steps[id(step.entry)] = step.level or now, f"{place}: {verb or 'get it '}{when(step.level or now)}"
-                if step.slot:
+                # Una habilidad que solo hay que ajustar, o con algo ya engarzado, ya la tiene.
+                here = not step.slot and (not step.title.startswith("Get ") or any(key in done for key in step.parts))
+                steps[id(step.entry)] = _Mark(number, place, step.key, step.level or now), todo(mark, verb.strip() or "get it"), waits(mark) and not here
+                if step.slot and step.key not in done:
                     extra.setdefault(id(step.entry), []).extend(_red(text) for text, _ in step.lines if text.startswith(_WARNINGS))
-                elif drop := [text.removeprefix("Remove ") for text, _ in step.lines if text.startswith("Remove ")]:
+                elif drop := [text.removeprefix("Remove ") for text, _ in step.lines if text.startswith("Remove ") and f"drop:{gem_name(step.entry.get('id', ''))}:{text.removeprefix('Remove ')}" not in done]:
                     extra.setdefault(id(step.entry), []).append(f"Take out {_listed_text(drop)}")
-        details = [not phase.title.startswith("Level") and f"level {level}", returned and f"refund {_count(returned, 'passive', 'passives')}", phase.gold and f"about {_gold(phase.gold)} gold"]
-        details = ", ".join(filter(None, details))
-        summary.append(f"{label} ({details})" if details else label)
-        if level <= now:  # lo de ahora, paso a paso; lo demás lo dice cada elemento
-            summary += [f"  {position}. {_build_line(step)}" for position, step in enumerate(phase.steps, 1)]
+        summary += _phase_lines(number, phase, now, focus)
     for node, (weapon_set, start, note) in taken.items():
         add(node, weapon_set, start, MAX_LEVEL, note)
     for node, start, note in ascended:
         add(node, 0, start, MAX_LEVEL, note)
 
-    def mark(entry, key, verb):
-        place, level = marks.get((id(entry), key)) or marks.get((None, key)) or ("", 0)
-        return f"{place}: {verb} {when(level)}" if place else ""
+    def find(entry, key):
+        return marks.get((id(entry), key)) or marks.get((None, key))
+
+    def mark_note(entry, key, verb):
+        mark = find(entry, key)
+        return todo(mark, verb) if mark else ""
+
+    def delayed(entry, key):
+        """El nivel desde el que se enseña algo que no es de la fase por la que va, o 0."""
+        mark = find(entry, key)
+        return starts(mark) if mark and waits(mark) else 0
 
     def fitted(item):
         """Las runas y la unción que el plan pone en esa pieza de la build."""
@@ -1886,15 +1953,28 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
                 if start and key.startswith(start):
                     rest = key.removeprefix(start)
                     name = tree.nodes[int(rest)].name if key.startswith("anoint:") else rest
-                    found.append(mark(None, key, f"{'anoint' if key.startswith('anoint:') else 'add'} {name}"))
+                    found.append(mark_note(None, key, f"{'anoint' if key.startswith('anoint:') else 'add'} {name}"))
         return found
 
+    replaced = {slot: entry for slot, start, entry in stand_ins if start <= now}  # huecos que ahora son de una provisional
+    offered = {id(step.instead): step for number, phase in enumerate(plan.phases, 1) for step in phase.steps
+               if focus and step.options and step.key not in focus.postponed | focus.spare and number <= focus.phase and step.level <= now}
+    for name, step in offered.items():
+        if step.slot in replaced:
+            replaced[step.slot]["additional_text"] += f"\nOr any of these: {', '.join(step.options)}"
+
     def noted(item):
+        """El elemento con su nota y su nivel, o None si el plan llega a él más tarde de lo que la build lo usa."""
         entry = dict(item.entry)
-        level, label = steps.get(id(item.entry), (0, ""))
-        if label:
-            entry["additional_text"] = "\n".join(filter(None, (field_text(entry, "additional_text"), *extra.get(id(item.entry), ()), label)))
-        if "inventory_id" in entry and (more := fitted(item)):
+        mark, label, late = steps.get(id(item.entry), (None, "", False))
+        # Si la fase por la que va propone algo parecido, se ve ya: sus opciones van en la nota de la definitiva.
+        late = late and (id(item.entry) not in offered or offered[id(item.entry)].slot in replaced)
+        level = starts(mark) if mark and (late or mark.key in done) else mark.level if mark else 0
+        if late and level > item.end:
+            return None
+        if notes := list(filter(None, (*extra.get(id(item.entry), ()), label))) if mark else []:
+            entry["additional_text"] = "\n".join(filter(None, (field_text(entry, "additional_text"), *notes)))
+        if "inventory_id" in entry and (more := list(filter(None, fitted(item)))):
             entry["additional_text"] = "\n".join(filter(None, (field_text(entry, "additional_text"), *more)))
         if max(level, item.start) > now:
             entry["level_interval"] = [min(max(level, item.start), item.end), item.end]
@@ -1908,34 +1988,73 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
         found, names = [], {gem_name(e["id"]) for e in entries}
         for support in wanted_entries(entries, now):
             gem, opens = find_gem(support.entry["id"]), plan.sockets.get(id(support.entry), 0)
+            title = gem_name(support.entry["id"])
+            plain = not gem or gem.kind != "l"
+            if plain:
+                opens = max(opens, delayed(owner, f"gem:{skill}:{title}"))
             if opens > support.end:  # la build deja de usarla antes de que haya hueco
                 continue
             start = max(support.start, opens)
-            found.append(dict(support.entry))
+            entry = dict(support.entry)
             if opens > max(now, support.start):
-                found[-1]["level_interval"] = [opens, support.end]
-            if not gem or gem.kind != "l":
-                title = gem_name(support.entry["id"])
-                if todo := mark(owner, f"gem:{skill}:{title}", "add it"):
-                    found[-1]["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), todo)))
+                entry["level_interval"] = [opens, support.end]
+            if plain:
+                if note := mark_note(owner, f"gem:{skill}:{title}", "add it"):
+                    entry["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note)))
+                found.append(entry)
+                continue
+            key = f"lineage:{skill}:{gem.name}"
+            wanted = find(owner, key)
+            if wanted and wanted.key in done:
+                found.append(entry)
                 continue
             easier = next((g for g in reversed(simpler_supports(gem)) if g.name not in names), None)
+            since = max(lineage, delayed(owner, key) if easier else 0)
             note = f"Lineage gem: get it last.{f' Meanwhile: {easier.name}.' if easier else ''} Where to find it: {where(gem.name)}"
-            found[-1]["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note, mark(owner, f"lineage:{skill}:{gem.name}", "get it"))))
-            if max(now, start) < lineage <= support.end:
-                found[-1]["level_interval"] = [lineage, support.end]
+            entry["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note, mark_note(owner, key, "get it"))))
+            split = max(now, start) < since and (since <= support.end or since > lineage)
+            if not split or since <= support.end:
+                found.append(entry)
+            if split:
+                entry["level_interval"] = [since, support.end]
                 if easier:
-                    todo = mark(owner, f"gem:{skill}:{easier.name}", "add it")
-                    found.append({"id": easier.id, "level_interval": [max(1, start), lineage - 1],
-                                  "additional_text": "\n".join(filter(None, (f"Until you get {gem.name}", todo)))})
+                    other = f"gem:{skill}:{easier.name}"
+                    first = max(1, start, delayed(owner, other))
+                    if first < since:
+                        found.append({"id": easier.id, "level_interval": [first, min(since - 1, support.end)],
+                                      "additional_text": "\n".join(filter(None, (f"Until you get {gem.name}", mark_note(owner, other, "add it"))))})
         return found
 
+    intro = ["Each passive, gem and item says its phase and step. If it does not, you already have it."]
+    if focus and plan.phases:
+        intro = [f"You are in phase {focus.phase} of {len(plan.phases)}: {plan.phases[focus.phase - 1].title}." if len(focus.finished) < len(plan.phases)
+                 else "You have done every phase.", *intro, "It shows the phase you are in: tick its steps in PathCompanion to see the next one."]
     result = {"name": f"{data['name']} · plan", "description": "\n".join((
-        f"Plan created by PathCompanion for level {now}.", "Each passive, gem and item says its phase and step. If it does not, you already have it.", *summary, *meta_lines(read_metas(data)))),
+        f"Plan created by PathCompanion for level {now}.", *intro, *summary, *meta_lines(read_metas(data)))),
               "passives": sorted(passives, key=lambda p: p["id"])}
     if plan.ascendancy:
         result["ascendancy"] = plan.ascendancy
     for key in ("skills", "inventory_slots"):
-        result[key] = [noted(item) for item in wanted_entries(data.get(key, []), now)]
-    result["inventory_slots"] += stand_ins
+        result[key] = [entry for item in wanted_entries(data.get(key, []), now) if (entry := noted(item))]
+    result["inventory_slots"] += [entry for _, _, entry in stand_ins]
     return result
+
+
+def _phase_lines(number, phase, now, focus):
+    """Una fase en la descripción del .build: resumida o, si es la de ahora o tiene algo sin hacer de antes, paso a paso."""
+    label, level = f"Phase {number}: {phase.title}", phase.level
+    if focus and number in focus.finished:
+        return [f"{label}: done"]
+    returned = sum(len(m.removed) for m in phase.moves)
+    details = [not phase.title.startswith("Level") and f"level {level}", returned and f"refund {_count(returned, 'passive', 'passives')}", phase.gold and f"about {_gold(phase.gold)} gold"]
+    details = ", ".join(filter(None, details))
+    lines = [f"{label} ({details})" if details else label]
+    if not focus:
+        if level <= now:  # lo de ahora, paso a paso; lo demás lo dice cada elemento
+            lines += [f"  {position}. {_build_line(step)}" for position, step in enumerate(phase.steps, 1)]
+    elif number <= focus.phase:
+        for position, step in enumerate(phase.steps, 1):
+            if step.key not in focus.done | focus.spare:
+                state = " (postponed)" if step.key in focus.postponed else f" (level {step.level})" if step.level > now else ""
+                lines.append(f"  {position}. {_build_line(step, focus.done)}{state}")
+    return lines
