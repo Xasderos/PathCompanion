@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from check_compliance import ALLOWED_PATHS, check_source
 
@@ -65,3 +66,13 @@ class ComplianceTest(unittest.TestCase):
         self.assertEqual(check_source('import subprocess\nsubprocess.run(["niri", "validate"])', "shortcuts.py"), [])
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["niri", "msg"])', "shortcuts.py"))
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["curl", "x"])', "clipboard.py"))
+
+    def test_only_the_approved_programs_run(self):
+        root = Path(__file__).resolve().parents[1] / "src" / "pathcompanion"
+        for name in ("clipboard.py", "copied.py"):
+            source = (root / name).read_text("utf-8")
+            self.assertEqual(check_source(source, name), [])
+            self.assertTrue(check_source(source, "window.py"))
+        watch = (root / "clipboard.py").read_text("utf-8")
+        self.assertTrue(check_source(watch.replace("sys.executable", '"cat"'), "clipboard.py"))
+        self.assertTrue(check_source('import subprocess\nsubprocess.run(["niri", "msg", "action", "quit"])', "copied.py"))

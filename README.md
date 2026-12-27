@@ -83,7 +83,7 @@ Cierra la app con «Quit» y ejecuta en su carpeta:
 ### 1. Inspecciona un objeto
 
 1. En el juego, pon el cursor sobre un objeto y pulsa Ctrl+C.
-2. Pulsa tu atajo de «Inspect item».
+2. Pulsa tu atajo de «Inspect item». En niri puedes ahorrártelo con «Inspect with Ctrl+C alone», en «Settings».
 
 El panel se oculta solo a los 15 segundos, o al repetir el atajo. También puedes pegar el objeto con Ctrl+V en la pestaña «Inspect».
 
@@ -111,7 +111,7 @@ Desde ese momento, puedes comparar cada objeto con lo que llevas: pulsa «Compar
 
 ## Privacidad y normas del juego
 
-El overlay lee el portapapeles una vez por cada pulsación del atajo. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), la build objetivo y los pasos del plan, hechos y pendientes, las piezas que marcas como equipadas, tus ajustes y la última lista de precios y las imágenes de repoe-fork y poe.ninja. De Path of Building solo lee el archivo de la build enlazada y los que elijas para importar, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja, para los precios y las imágenes, y a repoe-fork (GitHub Pages), para las imágenes del equipo y las gemas; no les envía el objeto. «Search on trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
+El overlay lee el portapapeles una vez por cada pulsación del atajo. Si activas «Inspect with Ctrl+C alone», desactivado de entrada, el compositor avisa a la app de cada copia y esta la lee una vez, solo con el juego en primer plano; lo que copias en otros programas no se lee. La ventana no lo lee: pegas tú con Ctrl+V. Solo guarda, en `data/`, el personaje que importas (nivel, equipo, pasivas y gemas), la build objetivo y los pasos del plan, hechos y pendientes, las piezas que marcas como equipadas, tus ajustes y la última lista de precios y las imágenes de repoe-fork y poe.ninja. De Path of Building solo lee el archivo de la build enlazada y los que elijas para importar, nunca su sesión. De las carpetas del juego solo lee y modifica los `.build` de `BuildPlanner`; para encontrarla, lee la lista de bibliotecas de Steam. Solo se conecta a poe.ninja, para los precios y las imágenes, y a repoe-fork (GitHub Pages), para las imágenes del equipo y las gemas; no les envía el objeto. «Search on trade» abre tu navegador, y la búsqueda va en la dirección. No pide tus credenciales del juego ni interactúa con él.
 
 La app está diseñada para respetar las normas de GGG, pero no hay garantía: GGG decide. Los criterios, las fuentes y las dudas conocidas están en [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
 

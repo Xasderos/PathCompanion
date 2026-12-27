@@ -21,7 +21,9 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
 ## Usar
 
 1. Con el juego en inglés, pon el cursor sobre un objeto y pulsa Ctrl+C.
-2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar. Volver a pulsar Mod+X también lo cierra, aunque hayas copiado otro objeto: púlsalo otra vez para verlo. En «Settings», «Repeat the shortcut to close» permite que en ese caso muestre directamente el nuevo, o que nunca cierre.
+2. Pulsa Mod+X. El panel se oculta solo a los 15 segundos, o antes con su botón de cerrar. Volver a pulsar Mod+X también lo cierra, aunque hayas copiado otro objeto: púlsalo otra vez para verlo. En «Settings», «Repeat the shortcut or copy to close» permite que en ese caso muestre directamente el nuevo, o que nunca cierre.
+
+**Sin el segundo atajo:** activa «Inspect with Ctrl+C alone» en «Settings» y el panel saldrá al copiar el objeto. Copiar otro lo cambia y repetir Ctrl+C sobre el mismo lo cierra. La app tiene que estar en marcha. Solo funciona en niri y con el juego de Steam: la app lee cada copia una vez y solo con la ventana del juego activa. Está desactivado de entrada porque GGG permite una lectura por pulsación, pero no menciona este método; los detalles están en [COMPLIANCE.md](COMPLIANCE.md#inspeccionar-con-ctrlc).
 
 De un vistazo, el panel muestra:
 

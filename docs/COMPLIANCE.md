@@ -39,15 +39,27 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 ## Overlay: condiciones que debe mantener
 
 - El usuario copia el objeto con el Ctrl+C del propio juego. La app **nunca** envía esa tecla ni ninguna otra.
-- Un segundo atajo manual, definido en el compositor, provoca una única lectura. Se descarta la autorrepetición de la tecla mantenida. Repetir el atajo con el panel abierto lo cierra, por defecto sin leer nada.
+- Un segundo atajo manual, definido en el compositor, provoca una única lectura, salvo con «Inspeccionar con Ctrl+C» (abajo). Se descarta la autorrepetición de la tecla mantenida. Repetir el atajo con el panel abierto lo cierra, por defecto sin leer nada.
 - Los atajos los gestiona niri. La app solo escribe su propio archivo de atajos, siempre con `repeat=false`, y no acepta los que taparían Ctrl+C o Ctrl+V. Para elegir uno, lee el teclado únicamente en su diálogo y con él enfocado.
 - La ventana principal nunca lee el portapapeles: GGG lo limita a pulsaciones de tecla, así que no hay botones de lectura y el usuario pega con Ctrl+V.
-- Sin vigilancia del portapapeles, temporizadores de lectura ni hooks globales de teclado. El único temporizador oculta nuestro panel.
+- Sin temporizadores de lectura ni hooks globales de teclado, y sin vigilancia del portapapeles, salvo con «Inspeccionar con Ctrl+C» (abajo). El único temporizador oculta nuestro panel.
 - `inspect` solo usa el texto para mostrar el panel y lo que el usuario pida desde él (verlo en la ventana o guardarlo como equipado), sin volver a leer el portapapeles. También consulta su precio (ver «Precios»). `equip` guarda en la base de datos local el objeto que el usuario marca como equipado (aprobado el 2026-12-25) y no envía nada. Lo que no es un objeto se descarta.
 - El panel es una superficie independiente del compositor (layer-shell). No se engancha al juego, no lee la pantalla y no recibe el teclado.
 - El panel de un objeto acepta clics para sus propios controles (pedido por el usuario el 2026-12-25). Solo afectan a esta aplicación y a sus datos locales: nunca se reenvían al juego ni provocan acciones en él. Los avisos dejan pasar los clics.
 - Al abrir un panel con su atajo, una superficie propia y casi transparente (opacidad de 1/255) cubre la pantalla unos segundos (configurable) para que el ratón pueda llegar a él aunque el juego lo confine (problema comunicado por el usuario el 2026-12-26). Solo recibe el ratón, como el panel: no mueve el cursor, no genera ni reenvía entradas, no guarda nada y no toca el juego. El clic que la cierra se descarta. Se quita al entrar en el panel, al hacer clic o al pasar el tiempo.
 - El panel del plan (pedido por el usuario el 2026-12-26) cumple lo mismo. Se muestra y se oculta con su propio atajo, no lee el portapapeles ni nada del juego, y los pasos solo los marca el usuario. Al mostrarlo, o al inspeccionar un objeto, se releen el `.build` objetivo y la build enlazada de PoB, siempre por esa pulsación.
+
+### Inspeccionar con Ctrl+C
+
+Aprobado por el usuario el 2026-12-27, **conociendo esta duda**. Los Developer Docs dicen: «Reading from the screen or clipboard may only be performed once per manual key press» (cita vista ese día en un buscador, no en la página: volver a comprobarla). Una lectura por cada Ctrl+C manual encaja con la frase, pero GGG no aclara si vale reaccionar al cambio del portapapeles en vez de a la tecla, que niri no puede compartir con el juego. Condiciones:
+
+- Ajuste «Inspect with Ctrl+C alone», **desactivado por defecto**, que explica lo que hace y esta duda. Al desactivarlo termina la escucha.
+- El compositor avisa de cada copia (`wl-paste --watch`): sin temporizadores ni consultas repetidas. Una copia, una lectura como máximo.
+- En cada aviso, `copied.py`, un programa aparte, pregunta primero a niri qué ventana está activa. Si no es la del juego, termina **sin leer** el contenido. No consulta nada al juego ni a su proceso.
+- `wl-paste` pide el contenido al programa de origen para ofrecérselo a `copied.py`; en las copias hechas fuera del juego se descarta sin que nadie lo lea. No se escuchan las imágenes.
+- Lo que ya estaba copiado al empezar la escucha no se lee: no viene de una pulsación.
+- Solo muestra u oculta nuestro panel. Lo que no es un objeto se descarta sin mostrarlo ni guardarlo. Nunca equipa ni provoca acciones en el juego.
+- Si GGG aclara que no vale, se retira.
 
 ## Importar el personaje desde Path of Building
 

@@ -17,7 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
 
 from pathcompanion import equipment, pictures
 from pathcompanion.builds import BuildError
-from pathcompanion.clipboard import KeyPressGate, read_once
+from pathcompanion.clipboard import CopyWatcher, KeyPressGate, read_once
 from pathcompanion.db import IS_WORKTREE, ROOT, open_database
 from pathcompanion.goal import Plans, price_recipe
 from pathcompanion.item import parse_item
@@ -48,6 +48,8 @@ class Companion(Adw.Application):
         pictures.use(self.pictures)
         self.plans = Plans(open_db)
         self._gates = {command: KeyPressGate() for command in ("inspect", "equip", "plan")}
+        self._watcher = CopyWatcher(self.copied)
+        self._last_copy = "", 0  # (texto, hora) del último objeto copiado en el juego
         self._window = None
         self._plan = None  # (ventana, panel) del plan, independiente del panel de un objeto
         self._main = None
@@ -69,6 +71,18 @@ class Companion(Adw.Application):
         self.set_accels_for_action("app.quit", ["<Control>q"])
         if connection := self.get_dbus_connection():
             show_tray_icon(connection, self.activate, self._tray_entries())
+        self.watch_copies()
+
+    def do_shutdown(self):
+        self._watcher.stop()
+        Adw.Application.do_shutdown(self)
+
+    def watch_copies(self):
+        """Escucha o no las copias hechas en el juego, según los ajustes. Devuelve si se ha podido."""
+        if self._settings()["copy_inspects"]:
+            return self._watcher.start()
+        self._watcher.stop()
+        return True
 
     def _tray_entries(self):
         tabs = [(text, lambda name=name: self._open_tab(name)) for name, (text, _icon) in TABS.items()]
@@ -117,6 +131,21 @@ class Companion(Adw.Application):
                 self.show(message_view(self.equip(item, raw, *rest)))
             self._shown = source
         return 0
+
+    def copied(self, raw):
+        """El usuario ha pulsado Ctrl+C en el juego, con el ajuste «copy_inspects»."""
+        item, now = parse_item(raw), time.monotonic()
+        if not item:
+            return  # el texto que no es un objeto se descarta
+        (before, when), self._last_copy = self._last_copy, (raw, now)
+        if raw == before and now - when < KeyPressGate.QUIET_SECONDS:
+            return  # la misma pulsación puede avisar dos veces
+        source = "inspect", [], raw
+        if self._shown == source and self._settings()["toggle"]:
+            self.hide()
+            return
+        self.inspect(item, raw)
+        self._shown = source
 
     def do_activate(self):
         if not self._main:

@@ -75,6 +75,22 @@ class ShortcutTest(unittest.TestCase):
         self.press("inspect")
         self.assertTrue(self.press("inspect"))
 
+    def test_copying_in_game_shows_changes_and_closes_the_panel(self):
+        def copy(text, seconds):
+            with unittest.mock.patch("pathcompanion.overlay.time.monotonic", return_value=seconds):
+                self.app.copied(text)
+            return self.app._window is not None
+
+        self.assertFalse(copy("not an item", 10))
+        self.assertTrue(copy(RING, 20))
+        self.assertTrue(copy(RING, 20.1))  # la misma pulsación
+        self.assertTrue(copy(BOW, 20.3))
+        self.assertFalse(copy(BOW, 30))
+        self.assertTrue(copy(BOW, 40))
+        save_setting(self.db, "toggle", 0)
+        self.assertTrue(copy(BOW, 50))
+        self.assertEqual(self.reads, 0)
+
     def test_messages_close_unless_something_was_copied(self):
         self.clipboard = "not an item"
         for command in ("inspect", "equip"):

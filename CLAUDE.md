@@ -28,6 +28,7 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (precios e imágenes) y 
 - Qué hace cada módulo: `./scripts/outline`. Al crear uno, su docstring empieza con una línea que lo explique.
 - Antes de cambiar un módulo, `./scripts/outline <módulo>`: enseña también sus reglas de `docs/DISENO.md`, tan obligatorias como estas. Una decisión nueva del usuario sobre un módulo se apunta allí, no aquí.
 - Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura).
+- Escuchar las copias del juego solo está permitido como lo hacen `clipboard.py` y `copied.py`, con el ajuste `copy_inspects` (`docs/COMPLIANCE.md`, «Inspeccionar con Ctrl+C»).
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
 - El verificador prohíbe la palabra «socket» suelta en el código: usa otro nombre.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».

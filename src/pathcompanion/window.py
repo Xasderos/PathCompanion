@@ -556,9 +556,20 @@ class MainWindow(Adw.ApplicationWindow):
         for row in (theme, animations):
             row.connect("notify::active", lambda *_: self.get_application().reload_theme())
         self._phase_row = number("phase_points", "Passives per plan phase", "Fewer passives means more, shorter phases.")
+        copies = switch("copy_inspects", "Inspect with Ctrl+C alone",
+                        "Shows the panel as soon as you copy an item in Path of Exile 2, without a second shortcut. While it is on, the app is told when "
+                        "the clipboard changes and reads it once per copy, only with the game window focused. What you copy elsewhere is not read. "
+                        "Needs niri and the game on Steam. GGG allows one clipboard read per key press, but does not mention this method.")
+
+        def watch(*_):
+            if not self.get_application().watch_copies():
+                self.toast("The clipboard cannot be watched: wl-clipboard or util-linux is missing.")
+
+        copies.connect("notify::active", watch)
         page = Adw.PreferencesPage()
         for title, description, rows in (
             ("Appearance", "", (theme, animations)),
+            ("Inspecting items", "", (copies,)),
             ("Panel position", "Changes apply the next time you inspect an item.", (
                 choice("horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("vertical", "Vertical", ["Top", "Centre", "Bottom"]),
@@ -572,7 +583,7 @@ class MainWindow(Adw.ApplicationWindow):
                        "When off, the panel stays until you close it. Messages always hide."),
                 number("hide_after", "Seconds until hidden",
                        "Also applies to messages. The countdown pauses while the mouse is over the panel."),
-                choice("toggle", "Repeat the shortcut to close", ["Off", "Always", "Unless you copied another item"]))),
+                choice("toggle", "Repeat the shortcut or copy to close", ["Off", "Always", "Unless you copied another item"]))),
             ("Comparing items", "What you see when you inspect an item. The buttons on it switch between them.", (
                 choice("compare_first", "Compare at once", ["Nothing", "With the plan", "With your gear"]),
                 switch("judge", "Compare with the plan", "Adds a button that says whether the item is worth wearing at some point of your plan, even for a while."),

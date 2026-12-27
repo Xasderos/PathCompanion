@@ -7,7 +7,7 @@ from pathlib import Path
 ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion", "pathlib", "re", "shutil", "sqlite3", "sys", "time"}
 ALLOWED_GI = {"Adw", "Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
-EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "shortcuts.py": {"subprocess"},"overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
+EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "copied.py": {"json", "subprocess"}, "shortcuts.py": {"subprocess"}, "overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
                  "market.py": {"json"}, "net.py": {"json"}, "affixes.py": {"functools", "json"}, "builds.py": {"json"},
                  "trade.py": {"base64", "functools", "json", "zlib"}}
 EXTRA_GI = {"net.py": {"Soup"}}
@@ -18,6 +18,13 @@ ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/", "https://asset
 ALLOWED_PATHS = {"builds.py": (
     "steamapps/libraryfolders.vdf",
     "steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/BuildPlanner")}
+# Órdenes completas que puede ejecutar cada archivo; None es un valor que no es un texto fijo.
+# La escucha de copias, aprobada por el usuario el 2026-12-27, solo puede estar en clipboard.py. Ver «Inspeccionar con Ctrl+C».
+ALLOWED_PROGRAMS = {
+    "shortcuts.py": [("run", ["niri", "validate"])],
+    "copied.py": [("run", ["niri", "msg", "--json", "focused-window"])],
+    "clipboard.py": [("run", ["wl-paste", "--no-newline", "--type", "text"]),
+                     ("Popen", ["setpriv", "--pdeathsig", "TERM", "wl-paste", "--type", "text", "--watch", None, "-I", None, None])]}
 OPENS_BROWSER = re.compile(r"uri_?launcher|show_uri|launch_default|open_uri", re.IGNORECASE)
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_OS = re.compile(r"system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*|kill\w*")
@@ -39,6 +46,8 @@ def check_source(source, filename):
     text = source
     for path in ALLOWED_PATHS.get(filename, ()):
         text = text.replace(f'"{path}"', '""')
+    if filename == "clipboard.py":
+        text = text.replace('"--watch"', '""', 1)
     problems = [why for pattern, why in FORBIDDEN_TEXT if re.search(pattern, text, re.IGNORECASE)]
     if filename != "trade.py" and OPENS_BROWSER.search(source):
         problems.append("abrir el navegador fuera de trade.py")
@@ -77,10 +86,9 @@ def _check_call(node, filename):
         return []
     argument = node.args[0] if node.args else None
     if owner.id == "subprocess":
-        words = [getattr(e, "value", None) for e in argument.elts] if isinstance(argument, ast.List) else []
-        allowed = words == ["niri", "validate"] if filename == "shortcuts.py" else words[:1] == ["wl-paste"]
-        if node.func.attr != "run" or not allowed:
-            return ["solo se permite ejecutar wl-paste (clipboard.py) o niri validate (shortcuts.py)"]
+        words = [e.value if isinstance(e, ast.Constant) else None for e in argument.elts] if isinstance(argument, ast.List) else []
+        if (node.func.attr, words) not in ALLOWED_PROGRAMS.get(filename, ()):
+            return ["ejecución de un programa no autorizado: ver ALLOWED_PROGRAMS"]
     if owner.id == "ctypes" and getattr(argument, "value", None) != "libgtk4-layer-shell.so.0":
         return ["ctypes solo puede cargar gtk4-layer-shell"]
     return []
