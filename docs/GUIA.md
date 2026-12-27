@@ -85,7 +85,7 @@ En Linux, Path of Building funciona de forma nativa con [rusty-path-of-building]
 3. Guarda la build con el nombre de tu personaje.
 4. En PathCompanion, pulsa «Link saved build» y elígela.
 
-Desde entonces, cada objeto se compara con lo que llevas. Cuando cambies de equipo, vuelve a importar y guarda en Path of Building: la app recoge el cambio al volver a la ventana o en la siguiente consulta.
+Desde entonces, cada objeto se compara con lo que llevas. Cuando cambies de equipo, pulsa «Update in Path of Building» en la página del personaje: abre el programa para que vuelvas a importar y guardes la build. La app recoge el cambio al volver a la ventana o en la siguiente consulta.
 
 También puedes pegar un código de exportación con «Import a code», sin sincronización.
 

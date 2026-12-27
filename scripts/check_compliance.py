@@ -7,7 +7,7 @@ from pathlib import Path
 ALLOWED_MODULES = {"cairo", "dataclasses", "gi", "hashlib", "os", "pathcompanion", "pathlib", "re", "shutil", "sqlite3", "sys", "time"}
 ALLOWED_GI = {"Adw", "Gdk", "Gio", "GLib", "Gtk", "Gtk4LayerShell", "Pango"}
 # Permisos extra, archivo por archivo.
-EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "copied.py": {"json", "subprocess"}, "shortcuts.py": {"subprocess"}, "overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
+EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "copied.py": {"json", "subprocess"}, "shortcuts.py": {"subprocess"}, "sync.py": {"subprocess"}, "overlay.py": {"ctypes"}, "pob.py": {"base64", "xml", "zlib"},
                  "market.py": {"json"}, "net.py": {"json"}, "affixes.py": {"functools", "json"}, "builds.py": {"json"},
                  "trade.py": {"base64", "functools", "json", "zlib"}}
 EXTRA_GI = {"net.py": {"Soup"}}
@@ -21,6 +21,8 @@ ALLOWED_PATHS = {"builds.py": (
 # Órdenes completas que puede ejecutar cada archivo; None es un valor que no es un texto fijo.
 # La escucha de copias, aprobada por el usuario el 2026-12-27, solo puede estar en clipboard.py. Ver «Inspeccionar con Ctrl+C».
 ALLOWED_PROGRAMS = {
+    # Abrir Path of Building, sin más argumentos: aprobado por el usuario el 2026-12-27. Ver «Importar el personaje desde Path of Building».
+    "sync.py": [("Popen", ["rusty-path-of-building", "poe2"])],
     "shortcuts.py": [("run", ["niri", "validate"])],
     "copied.py": [("run", ["niri", "msg", "--json", "focused-window"])],
     "clipboard.py": [("run", ["wl-paste", "--no-newline", "--type", "text"]),

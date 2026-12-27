@@ -69,6 +69,7 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - **Prohibido usar el `client_id` de PoB** o de cualquier otra app: sería suplantarla ante GGG.
 - El código se lee del portapapeles una vez por orden manual.
 - Con `link`, la app relee el archivo local de esa build si ha cambiado, solo cuando el usuario consulta o equipa un objeto, o abre la ventana principal o vuelve a ella. No provoca ninguna petición a GGG ni automatiza PoB: importar allí sigue siendo manual.
+- «Update in Path of Building» (aprobado por el usuario el 2026-12-27) solo abre el programa, como desde el menú de aplicaciones, y solo al pulsar el botón. Ejecuta siempre `rusty-path-of-building poe2`, sin más argumentos: no le pide que importe, no maneja su ventana ni ejecuta o modifica su código. Lo que PoB haga al abrirse (por ejemplo, comprobar su sesión) es cosa suya, igual que si lo abre el usuario. Las normas de GGG no tratan de abrir otro programa; automatizar la importación sigue descartado.
 - `Settings.xml` de PoB contiene su sesión y no se abre nunca.
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
 - La mochila y el alijo de PoE2 no están en la API oficial. No se buscarán por otras vías.

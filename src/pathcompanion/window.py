@@ -72,7 +72,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._add_tab(self._shortcuts_page, "shortcuts")
         self._add_tab(self._build_settings_page(), "settings")
 
-        for name, handler in (("link", self._choose_build), ("import", self._import_code),
+        for name, handler in (("link", self._choose_build), ("update", self._open_pob), ("import", self._import_code),
                               ("remove", self._confirm_remove), ("about", self._about)):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda *_, handler=handler: handler())
@@ -90,6 +90,8 @@ class MainWindow(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self._toasts)
         view.add_top_bar(header)
         self.set_content(view)
+        self._pob = None  # el Path of Building que ha abierto esta ventana
+        self._updating = None  # (personaje, versión de su build) al abrirlo, para avisar cuando cambie
         self._reload_all()
         # Al volver a la ventana se recogen los cambios hechos en Path of Building, en las builds o en niri.
         self.connect("notify::is-active", lambda *_: self.is_active() and self._reload_all())
@@ -128,8 +130,8 @@ class MainWindow(Adw.ApplicationWindow):
         finally:
             db.close()
 
-    def toast(self, text):
-        toast = Adw.Toast(use_markup=False, timeout=4)
+    def toast(self, text, seconds=4):
+        toast = Adw.Toast(use_markup=False, timeout=seconds)
         toast.set_title(text)
         self._toasts.dismiss_all()
         self._toasts.add_toast(toast)
@@ -147,12 +149,38 @@ class MainWindow(Adw.ApplicationWindow):
                     equipment.load_quest_points(db, active) if active else None)
 
         state = self._database(load)
+        self._confirm_update(state[1])
         if state == self._shown:
             return
         self._shown = state
         characters, *rest = state
         self.lookup_action("remove").set_enabled(any(c[4] for c in characters))
         self._character_page.set_child(self._character_view(characters, *rest) if characters else self._welcome())
+
+    def _open_pob(self):
+        if self._pob and self._pob.poll() is None:
+            self.toast("Path of Building is already open.")
+            return
+        try:
+            self._pob = sync.open_pob()
+        except PobError as error:
+            self.toast(str(error))
+            return
+
+        def version(db):
+            active = equipment.active_character(db)
+            return active, sync.linked_version(db, active)
+
+        self._updating = self._database(version)
+        self.toast("In Path of Building, import passives and items, save the build and come back here.", 15)
+
+    def _confirm_update(self, warning):
+        if not self._updating or warning:
+            return
+        character, before = self._updating
+        if self._database(lambda db: sync.linked_version(db, character)) != before:
+            self._updating = None
+            self.toast("Character updated from Path of Building.")
 
     def _welcome(self):
         buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)

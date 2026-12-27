@@ -1,8 +1,11 @@
 """Mantiene un personaje al día con su archivo de build de Path of Building.
 
 Solo se comprueba cuando el usuario consulta o equipa un objeto, o vuelve a la ventana;
-no hay vigilancia en segundo plano.
+no hay vigilancia en segundo plano. También abre Path of Building cuando el usuario
+lo pide, sin darle ninguna otra orden: ver docs/COMPLIANCE.md.
 """
+import shutil
+import subprocess
 from pathlib import Path
 
 from pathcompanion.equipment import import_build
@@ -53,6 +56,24 @@ def refresh(db, character):
         # PoB puede estar escribiendo el archivo: se reintenta en la próxima consulta.
         return "The Path of Building build could not be read. Using the last saved gear."
     return ""
+
+
+def linked_version(db, character):
+    """Qué versión del archivo enlazado se importó por última vez, o None si no hay enlace."""
+    return db.execute("SELECT path, mtime_ns, size FROM build_link WHERE character_id = ?", (character,)).fetchone()
+
+
+def pob_installed():
+    return shutil.which("rusty-path-of-building") is not None
+
+
+def open_pob():
+    """Abre Path of Building como desde el menú de aplicaciones. Importar y guardar allí lo hace el usuario."""
+    try:
+        return subprocess.Popen(["rusty-path-of-building", "poe2"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        raise PobError("Path of Building could not be opened.") from None
 
 
 def _stamp(path):

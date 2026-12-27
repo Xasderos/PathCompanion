@@ -10,6 +10,7 @@ from pathcompanion.inventory import Inventory, Tile
 from pathcompanion.itemview import column, item_view, label
 from pathcompanion.passives import load_tree
 from pathcompanion.pictures import art_name
+from pathcompanion.sync import pob_installed
 from pathcompanion.treeview import TreeCanvas
 from pathcompanion.upgrades import character_resistances
 
@@ -77,6 +78,9 @@ class CharacterView(Gtk.Box):
             texts.append(source)
         else:
             texts.append(Gtk.Button(label="Link the saved build to stay up to date", action_name="win.link", halign=Gtk.Align.START))
+        if path and pob_installed():
+            texts.append(Gtk.Button(label="Update in Path of Building", action_name="win.update", halign=Gtk.Align.START,
+                                    tooltip_text="Opens Path of Building. Import your character there and save the build."))
         box.append(texts)
         switcher = Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE, valign=Gtk.Align.END)
         narrow = Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.NARROW, valign=Gtk.Align.END, visible=False)

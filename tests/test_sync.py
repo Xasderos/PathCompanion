@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pathcompanion import equipment, sync
 from pathcompanion.db import open_database
@@ -19,6 +20,23 @@ class SyncTest(unittest.TestCase):
         self.file.write_text(XML)
         self.db = open_database(":memory:")
         self.addCleanup(self.db.close)
+
+    def test_open_pob_only_starts_the_program(self):
+        with mock.patch("pathcompanion.sync.subprocess.Popen") as popen:
+            sync.open_pob()
+        self.assertEqual(popen.call_args.args, (["rusty-path-of-building", "poe2"],))
+        with mock.patch("pathcompanion.sync.subprocess.Popen", side_effect=FileNotFoundError), self.assertRaises(PobError):
+            sync.open_pob()
+
+    def test_linked_version_changes_with_the_file(self):
+        sync.link(self.db, "Prueba", self.file)
+        character = equipment.active_character(self.db)
+        before = sync.linked_version(self.db, character)
+        sync.refresh(self.db, character)
+        self.assertEqual(sync.linked_version(self.db, character), before)
+        self.file.write_text(XML + "\n")
+        sync.refresh(self.db, character)
+        self.assertNotEqual(sync.linked_version(self.db, character), before)
 
     def weapon(self):
         return equipment.load_equipment(self.db, equipment.active_character(self.db))["Weapon 1"].name

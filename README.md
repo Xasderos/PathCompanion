@@ -93,7 +93,7 @@ El panel se oculta solo a los 15 segundos, o al repetir el atajo. También puede
 2. Guarda la build.
 3. En PathCompanion, pulsa «Link saved build» y elígela.
 
-Desde ese momento, puedes comparar cada objeto con lo que llevas: pulsa «Compare with equipped». Cuando cambies de equipo, vuelve a importar y guardar en Path of Building.
+Desde ese momento, puedes comparar cada objeto con lo que llevas: pulsa «Compare with equipped». Cuando cambies de equipo, pulsa «Update in Path of Building» para abrirlo, y vuelve a importar y guardar allí.
 
 ### 3. Sigue una build
 

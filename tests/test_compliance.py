@@ -65,6 +65,9 @@ class ComplianceTest(unittest.TestCase):
         self.assertTrue(check_source("import json", "buildsview.py"))
         self.assertEqual(check_source('import subprocess\nsubprocess.run(["niri", "validate"])', "shortcuts.py"), [])
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["niri", "msg"])', "shortcuts.py"))
+        self.assertEqual(check_source('import subprocess\nsubprocess.Popen(["rusty-path-of-building", "poe2"])', "sync.py"), [])
+        self.assertTrue(check_source('import subprocess\nsubprocess.Popen(["rusty-path-of-building", "poe2", url])', "sync.py"))
+        self.assertTrue(check_source('import subprocess\nsubprocess.Popen(["rusty-path-of-building", "poe2"])', "window.py"))
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["curl", "x"])', "clipboard.py"))
 
     def test_only_the_approved_programs_run(self):
