@@ -12,6 +12,7 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 ## Plan y consejos
 
 - Prioridad máxima del plan (`plan.py`, `upgrades.py`, `attributes.py`, `equipment.py`, `verdict.py`, `moment.py`): en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura), también con las piezas por venir (`Outfit.coming`) y al inspeccionar o equipar un objeto. Todo cambio que propongan `plan.py` o `upgrades.py` se comprueba con `Outfit.harm`.
+- El plan cuenta con lo que exigen las gemas de la build y sus asistencias a cada nivel (`plan.py`, `attributes.py`), pedido por el usuario: elige las pasivas de atributo libres y avisa de lo que falte (`_gem_attribute_steps`), sin cambiar el árbol por ellas.
 - `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
 - «Compare with plan» (`moment.py`, `verdict.py`) responde a si el objeto se puede llevar en algún momento del plan y si compensa, aunque sea por un tiempo: lo quiere así el usuario.
 - El plan (`plan.py`, `upgrades.py`, `sources.py`, `runes.py`, `anoints.py`) deja lo más difícil para el final (únicos de tier 0 y 1, gemas de linaje, runas «Perfect», unciones de tier 0), propone mientras tanto varias opciones más fáciles y dice dónde se consigue cada cosa: lo quiere así el usuario.

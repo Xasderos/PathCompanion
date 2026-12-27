@@ -140,6 +140,17 @@ def gem_needs(gem, level):
     return tuple(map(need, gem.weights))
 
 
+def support_needs(gems):
+    """Lo que exigen entre todas las gemas de asistencia: 5 de su atributo cada una."""
+    gems = list(gems)
+    return tuple(5 * sum(bool(g.weights[i]) for g in gems) for i in range(3))
+
+
+def usable_level(gem, level, cap=20):
+    """El nivel más alto de una gema de habilidad que admite el nivel del personaje, sin pasar de «cap»; 0 si aún no puede usarla."""
+    return max((n for n, needed in enumerate(gem.levels[:cap], 1) if needed <= level), default=0) if gem else 0
+
+
 @dataclass
 class State:
     level: int
@@ -160,8 +171,7 @@ class Outfit:
         self.worn = dict(worn)
         self._first = dict(worn)
         self._gems = [gem_needs(find_gem(s.gem), s.level) for s in skills]
-        supports = [find_gem(g).weights for s in skills for g in s.supports if find_gem(g)]
-        self._supports = tuple(5 * sum(bool(w[i]) for w in supports) for i in range(3))
+        self._supports = support_needs(gem for s in skills for g in s.supports if (gem := find_gem(g)))
         self.coming = []  # [Coming]
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
         self._cache, self._effects, self._nodes, self._gem_needs = {}, {}, {}, {}
@@ -308,6 +318,36 @@ class Outfit:
             have = [h + self._slack.get((number, i), 0) for i, h in enumerate(self.has(index, number, worn))]
             found |= {name: None for name, needs in self.needs(index, number, worn) if any(n > h for n, h in zip(needs, have))}
         return list(found)
+
+    def gem_lack(self, index, worn, skills, supports):
+        """{atributo: lo que falta para esas gemas} en un estado, sin repetir lo que ya falta para las piezas.
+
+        «skills» son los atributos que exige cada gema de habilidad; «supports», los que suman todas las de asistencia.
+        """
+        worst = {}
+        for number in self._numbers(index):
+            total = self._total(index, number, worn)
+            general, have = 1 + total.needs.get("all", 0) / 100, self._having(total)
+            gear = [max(column) for column in zip(*(n for _, n in self._needing(total, number, worn)))]
+            for i, attribute in enumerate(ATTRIBUTES):
+                needed = max([supports[i], *(int(n[i] * general) for n in skills)])
+                amount = needed - max(have[i] + self._slack.get((number, i), 0), gear[i])
+                if amount > worst.get(attribute, 0):
+                    worst[attribute] = amount
+        return worst
+
+    def choose_for_gems(self, index, worn, skills, supports):
+        """Como «choose», para esas gemas. Devuelve las pasivas elegidas."""
+        chosen = []
+        for number in self._numbers(index):
+            for attribute in ATTRIBUTES:
+                while attribute in self.gem_lack(index, worn, skills, supports):
+                    free = next((n for n in self._passives(index, number)[1] if n not in self.choices), None)
+                    if free is None:
+                        break
+                    self.choices[free] = attribute
+                    chosen.append(free)
+        return chosen
 
     def queue(self, held):
         """Las piezas por venir, en el orden en que se cuenta con ellas.

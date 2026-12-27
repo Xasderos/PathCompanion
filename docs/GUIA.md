@@ -199,6 +199,7 @@ La prioridad máxima es que **puedas llevar siempre tu equipo**. En cada fase el
 - No propone runas, piezas intermedias ni cambios de resistencias que te impidan llevar el resto o una pieza que viene después.
 - Si un cambio te quita atributos que pedirá una pieza posterior, su paso avisa: «Later you will need +N Strength».
 - Si aun así falta algo, el paso empieza por «First get +N Strength»: consíguelo antes de hacer el cambio.
+- Cuenta también las gemas de la build, las que tienes y las que faltan: lo que exige cada habilidad al subir de nivel contigo y los 5 puntos que suma cada gema de asistencia, desde que toca engarzarla. Con eso elige las pasivas de atributo libres («Choose Intelligence: your gems need it»). Si aun así falta algo, un paso «Get +N Intelligence for your gems» dice qué gema lo exige, cuánto hará falta más adelante y si el propio plan lo cubre después. Las pasivas del árbol no se cambian solo por las gemas. «Skill gem level to plan for», en «Settings», es el nivel de gema hasta el que cuenta (20).
 - Si ya te faltan atributos para algo que llevas, la primera fase es «Wear all your gear»: qué pieza o gema es y cuánto falta. Si el juego no la marca en rojo, es un efecto que la app no cuenta: marca el paso como hecho.
 
 Las fases son:
@@ -392,7 +393,7 @@ Límites:
 - Los pasos para cambiar de ascendencia, los actos de las recompensas de resistencia y que una runa se pueda sustituir proceden de guías de la comunidad, no de GGG.
 - Las resistencias son aproximadas: suman equipo, joyas, pasivas y misiones con el primer conjunto de armas, y restan la penalización de la campaña según tu nivel. No cuentan auras ni efectos condicionales. Hasta el nivel 65 el objetivo es menor, con una escala propia de la app.
 - La dificultad se mide por el nivel de objeto y el tier, no por el precio: un único de nivel bajo puede ser caro.
-- Los requisitos de atributos siguen las reglas de Path of Building. No cuentan efectos condicionales ni joyas con radio. Lo que según ese cálculo ya no cumples al empezar se avisa en la primera fase, pero no condiciona los demás pasos, y el nivel que tendrán las gemas nuevas de la build tampoco se comprueba.
+- Los requisitos de atributos siguen las reglas de Path of Building. No cuentan efectos condicionales ni joyas con radio. Lo que según ese cálculo ya no cumples al empezar se avisa en la primera fase, pero no condiciona los demás pasos. Al inspeccionar o equipar un objeto solo cuentan las gemas que llevas, a su nivel actual, no las que pide la build.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni otras defensas, ni sabe qué piezas son mejores.
 - El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. Las metagemas añadidas con «Customise» cuentan en el plan y «Save .build» las deja apuntadas en la descripción. El plan sí cuenta el tercer conjunto si aparece en la build, y «Customise» permite editarlo, pero «Save .build» lo omite y el planificador del juego puede ignorarlo. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 

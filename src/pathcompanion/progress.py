@@ -93,7 +93,8 @@ def _why(step, piece):
     if kind == "in":
         name = step.title.removeprefix("Reach ")
         return next((detail for title, detail in step.lines if title == name), "")
-    return {"out": "Frees the points for the next steps.", "shortage": "You cannot use them until then.", "resist-quests": "Permanent, whatever you wear.",
+    return {"out": "Frees the points for the next steps.", "shortage": "You cannot use them until then.",
+            "gem-attributes": "You cannot use those gems at that level until then.", "resist-quests": "Permanent, whatever you wear.",
             "unused": "They take up room for the ones in the build."}.get(kind, "")
 
 

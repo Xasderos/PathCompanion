@@ -3,14 +3,14 @@ from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import template
 from pathcompanion.anoints import FIXED, PLACE, Anoint, all_anoints, asked as asked_anoints, cheap, named as find_anoint
-from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, put, wear
+from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, gem_needs, put, support_needs, usable_level, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
 from pathcompanion.granted import grants, needing
 from pathcompanion.gems import meta_lines, read_metas
 from pathcompanion.item import Item
 from pathcompanion.kept import Fit, View, place, worn_at
-from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
+from pathcompanion.passives import MAX_LEVEL, Budget, Gem, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.runes import Wanted, asked as asked_runes, cheaper, fitting, usual
 from pathcompanion.links import FREE, ORBS, Rules, assign, file_level, main_gems, rank
 from pathcompanion.sources import build_words, has_place, rarity, similar, tier, where
@@ -135,6 +135,16 @@ class _Wanted:
         return f"Until level {self.end}" if self.end < MAX_LEVEL else ""
 
 
+@dataclass
+class _GemUse:
+    """Una gema de la build, entre los niveles en que se usa, para mirar los atributos que exige."""
+    gem: Gem
+    start: int
+    end: int
+    support: bool
+    level: int | None = None  # el que tiene ahora la habilidad; None si aún no se tiene
+
+
 def wanted_entries(entries, level=0):
     """Elementos con sus niveles, sin los que ya no hacen falta a este nivel. Un nivel suelto significa «desde ese nivel»."""
     found = []
@@ -180,7 +190,7 @@ def gem_name(gem_id):
 
 
 def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, match=90, direct=False, kept=None,
-              hard_uniques=2, options=0, runes=False, anoints=False, sockets=None):
+              hard_uniques=2, options=0, runes=False, anoints=False, sockets=None, gem_level=20):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
     quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
     arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
@@ -188,14 +198,17 @@ def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_EN
     pieza rara; direct, si va al árbol final sin pasar por los de las etapas de la build; kept, los objetos guardados, {texto: Item};
     hard_uniques, cuántos tiers de únicos, desde el 0, se dejan para el final; options, cuántos únicos más fáciles se recomiendan
     mientras no se consigue el de la build; runes, si se incluyen las runas; anoints, si se incluye la unción del amuleto;
-    sockets, los niveles desde los que se cuenta con cada hueco de gema de asistencia (links.Rules)."""
-    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct, kept, hard_uniques, options, runes, anoints, sockets).plan()
+    sockets, los niveles desde los que se cuenta con cada hueco de gema de asistencia (links.Rules); gem_level, hasta qué nivel se
+    cuenta con subir las gemas de habilidad."""
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct, kept, hard_uniques, options, runes, anoints, sockets,
+                    gem_level).plan()
 
 
 class _Planner:
     def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, match=90, direct=False, kept=None,
-                 hard_uniques=2, options=0, runes=False, anoints=False, sockets=None):
+                 hard_uniques=2, options=0, runes=False, anoints=False, sockets=None, gem_level=20):
         self.rules, self.sockets = sockets or Rules(), {}
+        self.gem_level, self.gem_uses, self.for_gems = gem_level, [], set()  # for_gems: pasivas cuyo atributo se elige por las gemas
         self.anoints, self.words = anoints, {}
         self.amulet_anoints = {a.node for e in data.get("inventory_slots", []) if e.get("inventory_id") == "Amulet1"
                                for a in asked_anoints(map(unnumbered, plain_text(e).splitlines()))}
@@ -248,6 +261,7 @@ class _Planner:
         gear = self._gear_steps()
         runes_now, runes_later, runes_late = self._rune_steps()
         anoints, anoints_late = self._anoint_steps(current)
+        skills = self._gem_attribute_steps() + skills
         weapons = [(level, step) for level, step, weapon in gear if weapon]
         others = kept_later + [(level, step) for level, step, weapon in gear if not weapon and not step.late] + runes_later + anoints
         now = self.me.level
@@ -376,7 +390,7 @@ class _Planner:
         where = f"Weapon set {weapon_set}" if weapon_set else ""
         if "a" in self.tree.nodes[node].flags and node not in self.me.passives:
             chosen = self.outfit.choices.get(node)
-            stats = f"Choose {chosen}: your gear needs it" if chosen else f"{stats}: choose the one you like"
+            stats = f"Choose {chosen}: your {'gems need' if node in self.for_gems else 'gear needs'} it" if chosen else f"{stats}: choose the one you like"
         return name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
 
     def _cost(self, nodes):
@@ -996,6 +1010,7 @@ class _Planner:
             gems = [*max(same)[1], *(n for n, _ in mine if n in inside)] if same else []
             places = assign(item, asked, gems, max(now, level), self.rules, mains, worth(item) > 0, grant)
             self.sockets |= {id(s.entry): file_level(p, self.rules, now) for s, p in zip(asked, places)}
+            self._use_gems(item, asked, level, grant)
             waiting = {}  # hueco que aún no es viable -> gemas que van en él
             for support, title, place in zip(asked, names, places):
                 if place.level != 0:
@@ -1074,6 +1089,113 @@ class _Planner:
                                   parts=[f"unused:{n}" for n in extra])]
 
     # Equipo
+
+    def _use_gems(self, item, asked, level, grant):
+        """Apunta desde cuándo se usan una habilidad y lo que lleva engarzado, para mirar después los atributos."""
+        owned = {}
+        for skill in self.me.skills:
+            owned[gem_name(skill.gem)] = max(skill.level, owned.get(gem_name(skill.gem), 0))
+        gem = find_gem(item.entry["id"])
+        if gem and not (grant and grant.item):  # la que da un objeto no exige los de su gema
+            self.gem_uses.append(_GemUse(gem, level, item.end, False, owned.get(gem.name)))
+        names = [gem_name(s.entry["id"]) for s in asked]
+        for support in asked:
+            gem = find_gem(support.entry["id"])
+            if not gem:
+                continue
+            start, end = max(level, support.start, self.sockets.get(id(support.entry), 0)), min(item.end, support.end)
+            if gem.kind not in ("s", "l"):  # una habilidad dentro de una metagema
+                self.gem_uses.append(_GemUse(gem, max(start, gem.level), end, False, owned.get(gem.name)))
+                continue
+            if gem.kind == "l" and start < self.lineage:
+                if easier := self._meanwhile(support.entry["id"], names):
+                    self.gem_uses.append(_GemUse(easier[-1], start, min(end, self.lineage - 1), True))
+                start = self.lineage
+            self.gem_uses.append(_GemUse(gem, start, end, True))
+
+    def _gem_needs(self, level):
+        """([(gema, su nivel, lo que exige)], [gemas de asistencia], lo que suman estas) de la build a un nivel del personaje.
+
+        Se cuenta con subir cada habilidad en cuanto se pueda; las que ya se tienen, de momento, al nivel que tienen.
+        """
+        uses = [u for u in self.gem_uses if u.start <= level <= u.end]
+        skills = {}
+        for use in uses:
+            if not use.support:
+                grown = usable_level(use.gem, level, self.gem_level)
+                number = grown if use.level is None else use.level if level <= self.me.level else max(use.level, grown)
+                skills[use.gem.name] = use.gem, number, gem_needs(use.gem, number)
+        supports = [u.gem for u in uses if u.support]
+        return list(skills.values()), supports, support_needs(supports)
+
+    def _gem_attribute_steps(self):
+        """[(nivel, paso)] con los atributos que faltarán para las gemas de la build, contando con las pasivas y las piezas del plan.
+
+        El árbol no se cambia por ellas, porque se puede esperar para subir una gema: solo se eligen las pasivas de atributo libres.
+        """
+        if not self.me.passives or not self.gem_uses:
+            return []
+        states, now = self.outfit.states, self.me.level
+        starts = {self._gear_key(g): MAX_LEVEL if g.late else g.level for g in self.wanted_gear}
+        pieces = [(c.first, starts.get(c.key, c.level), c) for c in self.placed]
+        pieces += [(f.index, f.level, f.coming) for f in self.fits if self._before_final(f)]
+        pieces.sort(key=lambda p: (p[1], p[0]))
+        wearing = {slot: self._worn(slot, item) for slot, item in self.me.equipment.items()}
+
+        def dressed(index, level):
+            worn = wearing
+            for first, start, coming in pieces:
+                if first <= index and start <= level:
+                    worn = put(worn, coming.slot, coming.piece)
+            return worn
+
+        # Las gemas van antes de tocar el árbol: a su nivel se mira al empezar y al acabar lo que se puede hacer ya.
+        moments = [(0, now)] + [(max(i for i, s in enumerate(states) if s.level <= level), level) for level in range(now, MAX_LEVEL + 1)]
+        found = []  # [(nivel, lo que falta)]
+        for index, level in moments:
+            skills, _, total = self._gem_needs(level)
+            needs, worn = [n for _, _, n in skills], dressed(index, level)
+            self.for_gems |= set(self.outfit.choose_for_gems(index, worn, needs, total))
+            found.append((level, self.outfit.gem_lack(index, worn, needs, total)))
+        gaps = {}  # posición en la que empieza a faltar -> {atributo: última en la que falta}
+        for attribute in ATTRIBUTES:
+            first = None
+            for position, (_, lacking) in enumerate([*found, (0, {})]):
+                if attribute in lacking and first is None:
+                    first = position
+                elif attribute not in lacking and first is not None:
+                    gaps.setdefault(first, {})[attribute] = position - 1
+                    first = None
+        return [(found[first][0], self._gem_attribute_step(first, ends, found)) for first, ends in sorted(gaps.items())]
+
+    def _gem_attribute_step(self, first, ends, found):
+        """El paso para lo que empieza a faltar en «first»; «ends» es {atributo: última posición de «found» en la que falta}."""
+        level, lacking = found[first]
+        lacking = {a: lacking[a] for a in ends}
+        skills, supports, total = self._gem_needs(level)
+        lines, most_lacking = [], {}
+        for attribute, last in ends.items():
+            i = ATTRIBUTES.index(attribute)
+            most = max((n[i] for _, _, n in skills), default=0)
+            if total[i] >= most:
+                count = sum(bool(g.weights[i]) for g in supports)
+                lines.append((f"Your support gems need {total[i]} {attribute}", f"5 for each of the {count} that use it, in all your skills together"))
+            else:
+                gem, number, _ = next(s for s in skills if s[2][i] == most)
+                lines.append((f"{gem.name} needs {most} {attribute} at level {number}", "Until you have it, use the gem at a lower level"))
+            worst = max(range(first, last + 1), key=lambda p: found[p][1][attribute])
+            most_lacking[attribute] = found[worst][1][attribute]
+            if found[worst][1][attribute] > lacking[attribute]:
+                lines.append((f"+{found[worst][1][attribute]} {attribute} by level {found[worst][0]}", "As your gems level up and you add support gems"))
+            if last + 1 < len(found):
+                after = found[last + 1][0]
+                when = f"at level {after}" if after > self.me.level else "once you finish the changes for your current level"
+                lines.append((f"Your plan covers the {attribute} {when}", "With its passives and gear. You can also wait until then"))
+        step = self._attribute_step(most_lacking)  # que lo que se busque sirva hasta el final
+        step.key, step.title = f"gem-attributes:{level}:{_listed(lacking)}", f"Get {_listed(lacking)} for your gems"
+        step.detail = "Try rings, an amulet, runes or attribute passives"
+        step.lines = lines + step.lines
+        return step
 
     def _read_gear(self):
         """[_GearGoal] de lo que pide la build desde el nivel actual."""

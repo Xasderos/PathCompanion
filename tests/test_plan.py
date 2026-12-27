@@ -205,7 +205,7 @@ class PlanTest(unittest.TestCase):
         self.me.skills.pop()
         data = build(self.passives, skills=[{"id": "Metadata/Items/Gem/SkillGemEarthquake", "support_skills": [GEMS + "SupportGemTwofold"]}],
                      inventory_slots=[{"inventory_id": "Helm1", "additional_text": "<rgb(1,2,3)>{<b>{Old Crown\nIron Hat}}\n+31 to maximum Life"}])
-        plan = make_plan(self.me, data)
+        plan = make_plan(self.me, data, gem_level=1)
         self.assertEqual(plan.phases, [])
         self.assertEqual(plan.progress, [("Passives", 40, 40), ("Skills", 1, 1), ("Gear", 1, 1)])
 
@@ -213,7 +213,7 @@ class PlanTest(unittest.TestCase):
         plan = make_plan(self.me, build({}, skills=[
             {"id": GEMS + "SkillGemEarthquake", "support_skills": [GEMS + "SupportGemImpalingBlade"]},
             {"id": GEMS + "SkillGemSlicingWinds", "level_interval": [50, 100]},
-            {"id": GEMS + "SkillGemRendingDash", "level_interval": [1, 20]}]))
+            {"id": GEMS + "SkillGemRendingDash", "level_interval": [1, 20]}]), gem_level=1)
         self.assertEqual([(p.title, [s.title for s in p.steps]) for p in plan.phases], [
             ("Skills and weapons", ["Adjust Earthquake"]), ("Level 50", ["Get Slicing Winds"]),
             ("Finishing touches", ["Remove the skills the build does not use"])])
@@ -385,7 +385,7 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual([goal_at(75, n) for n in (1, 40, 65, 90)], [25, 55, 75, 75])
 
     def test_resistances_come_first_and_lineage_gems_last(self):
-        plan = make_plan(self.me, build(self.passives, skills=self.lineage), goal=75)
+        plan = make_plan(self.me, build(self.passives, skills=self.lineage), goal=75, gem_level=1)
         self.assertEqual([p.title for p in plan.phases], ["Elemental resistances", "Skills and weapons", "Long-term goals"])
         first = plan.phases[0].steps
         self.assertEqual([s.title for s in first[:2]], ["Collect the permanent resistance rewards", "Add 2 resistance runes"])
@@ -397,7 +397,7 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual(plan.phases[2].steps[0].title, "Earthquake: get Oisin's Oath")
         # Con la sustituta puesta no queda nada que hacer hasta el final, y no se propone quitarla.
         self.me.skills[0].supports.append(GEMS + "SkillGemManaLeechSupport")
-        self.assertEqual([p.title for p in make_plan(self.me, build(self.passives, skills=self.lineage)).phases], ["Long-term goals"])
+        self.assertEqual([p.title for p in make_plan(self.me, build(self.passives, skills=self.lineage), gem_level=1).phases], ["Long-term goals"])
 
     def test_no_resistance_steps_when_covered_or_disabled(self):
         self.me.equipment["Ring 1"].modifiers[0].lines = ["+140% to all Elemental Resistances"]
@@ -640,6 +640,61 @@ class StagesTest(unittest.TestCase):
         data = staged((25, self.FIRST), (100, self.FINAL), inventory_slots=[belt])
         found = [s for s in steps(make_plan(Build("Ranger", "", 10, {}, {}, []), data)) if s.key.startswith("gear:")]
         self.assertEqual(len(found), 1)
+
+
+class GemAttributesTest(unittest.TestCase):
+    """Los atributos que exigen las gemas de la build al subir de nivel, y los de las de asistencia."""
+    WINDS = GEMS + "SkillGemSlicingWinds"
+
+    def setUp(self):
+        # Sin pasivas de atributo ni nada que los dé, salvo el amuleto.
+        self.tree = {n: 0 for n in grow(TREE.starts["Ranger"], 12) if "a" not in TREE.nodes[n].flags and "Attribute" not in TREE.nodes[n].stats}
+        self.tree = {n: 0 for n in connected(TREE, TREE.starts["Ranger"], self.tree)}
+
+    def plan(self, skills, level=58, tree=None, slots=(), worn=("+0 to Strength",), **options):
+        amulet = Item("", "Rare", "Old Charm", "Jade Amulet", modifiers=[Modifier("", lines=list(worn))])
+        me = Build("Ranger", "", level, {"Amulet": amulet}, tree or self.tree, [])
+        return make_plan(me, build(tree or self.tree, skills=skills, inventory_slots=list(slots)), **options)
+
+    def found(self, plan):
+        return [s for s in steps(plan) if s.key.startswith("gem-attributes:")]
+
+    def test_a_new_skill_needs_its_attributes_at_its_level(self):
+        plan = self.plan([{"id": self.WINDS}], gem_level=14)
+        have = plan.outfit.has(0, 1)
+        step, = self.found(plan)
+        self.assertIn(f"+{57 - have[0]} Strength", step.title)
+        self.assertIn(("Slicing Winds needs 57 Strength at level 14", "Until you have it, use the gem at a lower level"), step.lines)
+        self.assertLess(steps(plan).index(step), [s.title for s in steps(plan)].index("Get Slicing Winds"))
+        self.assertEqual(self.found(self.plan([{"id": self.WINDS}], worn=["+90 to all Attributes"], gem_level=14)), [])
+        self.assertEqual(self.found(self.plan([{"id": self.WINDS}], gem_level=1)), [])
+
+    def test_gems_are_checked_as_they_level_up(self):
+        plan = self.plan([{"id": self.WINDS}], worn=["+60 to all Attributes"])
+        step = self.found(plan)[0]
+        self.assertGreater(step.level, 58)
+        self.assertTrue(any(" by level 90" in text for text, _ in step.lines))
+
+    def test_support_gems_add_up(self):
+        supports = [g for g in ("SupportGemImpalingBlade", "SupportGemTwofold") if any(find_gem(GEMS + g).weights)]
+        skills = [{"id": self.WINDS, "support_skills": [{"id": GEMS + g} for g in supports]}]
+        needs = [5 * sum(bool(find_gem(GEMS + g).weights[i]) for g in supports) for i in range(3)]
+        planner = _Planner(Build("Ranger", "", 58, {}, self.tree, []), build(self.tree, skills=skills), 10, None, 0, 65, False)
+        planner.plan()
+        self.assertEqual(planner._gem_needs(58)[2], tuple(needs))
+        self.assertGreater(sum(needs), 0)
+
+    def test_free_attribute_passives_are_chosen_for_the_gems(self):
+        tree = grow(TREE.starts["Ranger"], 40)
+        me = Build("Ranger", "", 58, {}, self.tree, [])
+        plan = make_plan(me, build(tree, skills=[{"id": self.WINDS}]), gem_level=14)
+        self.assertIn("Strength", plan.choices.values())
+        self.assertIn("Choose Strength: your gems need it", str(plan.phases))
+
+    def test_the_gear_of_the_build_counts_from_its_level(self):
+        ring = {"inventory_id": "Ring1", "additional_text": "Iron Ring\n+90 to all Attributes", "level_interval": [70, 100]}
+        step = self.found(self.plan([{"id": self.WINDS}], slots=[ring], gem_level=14))[0]
+        self.assertIn("Your plan covers the Strength at level 70", [text for text, _ in step.lines])
 
 
 class WearableTest(unittest.TestCase):

@@ -16,7 +16,7 @@ from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import outfit_now, same_piece, wear_checks
 
 OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes", "plan_anoints",
-           "third_socket", "fourth_socket", "fifth_socket", "main_gems")
+           "third_socket", "fourth_socket", "fifth_socket", "main_gems", "gem_level")
 
 
 def price_recipe(market, recipe, done):
@@ -111,12 +111,12 @@ class Plans:
         data = library.load(path).data
         kept = kept if settings["kept_items"] else {}
         points, *others = (settings[key] for key in OPTIONS)
-        *basic, hard, options, runes, anoints, third, fourth, fifth, main = others
+        *basic, hard, options, runes, anoints, third, fourth, fifth, main, gem_level = others
         source = me, points, others, quests, data, direct, kept
         made = self._made.get((active, name))
         if not made or made[0] != source:
             plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
-                             anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main))
+                             anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main), gem_level=gem_level)
             made = self._made[active, name] = source, plan, self._database(lambda db: self._settle(db, active, name, plan, me, checks, stamps))
         doubts = {key for key, stamp in checks.items() if stamp and progress.stamp(key, stamps) != stamp}
         return Found(title, made[1], set(checks), data, name, me, settings, quests, kept, doubts, list(made[2]))

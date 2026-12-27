@@ -619,7 +619,9 @@ class MainWindow(Adw.ApplicationWindow):
                 number("third_socket", "Level for three support sockets", "From this level the plan counts on three support gems in every skill."),
                 number("fourth_socket", "Level for four support sockets", "Only in your main damage gems. The rest get theirs at the end."),
                 number("fifth_socket", "Level for five support sockets", "Also for your main damage gems first."),
-                number("main_gems", "Main damage gems", "How many get their fourth and fifth sockets before the rest."))),
+                number("main_gems", "Main damage gems", "How many get their fourth and fifth sockets before the rest."),
+                number("gem_level", "Skill gem level to plan for",
+                       "The plan checks the attributes your gems need as they level up with you, up to this gem level."))),
             ("Prices", "Currency, similar items and crafting materials are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),
             ("Trade search", "“Search on trade” opens the official site in your browser. The app does not connect to it.", (
                 number("mark_best", "Modifiers ticked by default", "Starts with the best ones. Too many at once gives few results."),
