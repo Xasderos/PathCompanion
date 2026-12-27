@@ -25,6 +25,7 @@ from pathcompanion.itemview import comparison_view, item_view, message_view, pri
 from pathcompanion.market import Market
 from pathcompanion.net import Client
 from pathcompanion.planpanel import PlanPanel
+from pathcompanion.release import release
 from pathcompanion.settings import load_settings
 from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
@@ -149,14 +150,17 @@ class Companion(Adw.Application):
 
     def do_activate(self):
         if not self._main:
+            # Al cerrarla se oculta y se reutiliza: GTK no libera una ventana destruida cuyos controles la mencionan.
+            # La aplicación sigue residente para el overlay; se cierra del todo desde el menú.
             self._main = MainWindow(self, self._open_db)
-            self._main.connect("close-request", self._forget_main)
+            self._main.set_hide_on_close(True)
+        elif not self._main.get_visible():
+            self._main.reopen()
         self._main.present()
 
-    def _forget_main(self, _window):
-        # La aplicación sigue residente para el overlay; se cierra del todo desde el menú.
-        self._main = None
-        return False
+    def _shown_main(self):
+        """La ventana, si está abierta. Oculta no se pone al día: ya lo hace al volver a abrirse."""
+        return self._main if self._main and self._main.get_visible() else None
 
     def _read_item(self):
         raw = self._read()
@@ -210,8 +214,8 @@ class Companion(Adw.Application):
 
     def _keep(self, item, raw, kept):
         self.plans.keep(item, raw, kept)
-        if self._main:
-            self._main.reload_plan()
+        if main := self._shown_main():
+            main.reload_plan()
         GLib.timeout_add(60, self._update_plan)
 
     def toggle_plan(self):
@@ -237,8 +241,8 @@ class Companion(Adw.Application):
 
     def follow_plan(self, build="", character=None):
         """Pone al día el .build del plan tras algo que ha hecho el usuario."""
-        if (problem := self.plans.follow(build, character)) and self._main:
-            self._main.toast(problem)
+        if (problem := self.plans.follow(build, character)) and (main := self._shown_main()):
+            main.toast(problem)
         return GLib.SOURCE_REMOVE
 
     def _update_plan(self):
@@ -249,7 +253,7 @@ class Companion(Adw.Application):
         self._release_mouse()
         if self._plan:
             (window, _), self._plan = self._plan, None
-            window.destroy()
+            release(window)
 
     def _fit_plan(self):
         if self._plan:
@@ -257,20 +261,20 @@ class Companion(Adw.Application):
 
     def _dismiss_news(self, build):
         self.plans.dismiss(build)
-        if self._main:
-            self._main.reload_plan()
+        if main := self._shown_main():
+            main.reload_plan()
 
     def _check_step(self, build, keys, done):
         self.plans.check(build, keys, done)
         self.follow_plan(build)
-        if self._main:
-            self._main.reload_plan()
+        if main := self._shown_main():
+            main.reload_plan()
 
     def _postpone_step(self, build, keys, postponed):
         self.plans.postpone(build, keys, postponed)
         self.follow_plan(build)
-        if self._main:
-            self._main.reload_plan()
+        if main := self._shown_main():
+            main.reload_plan()
 
     def _open_plan(self):
         self.hide_plan()
@@ -306,9 +310,9 @@ class Companion(Adw.Application):
         finally:
             db.close()
         self.plans.keep(item, raw, False)  # ya no está por poner
-        if self._main:
-            self._main.reload()
-            self._main.reload_plan()
+        if main := self._shown_main():
+            main.reload()
+            main.reload_plan()
         GLib.idle_add(self._update_plan)
         warnings = [f"{text}. {detail}." for text, detail, kind in lines if kind == "worse"]
         return "\n".join([f"{item.name} saved as equipped in {slot}.", *self.plans.advances(before, slot), *warnings])
@@ -451,4 +455,4 @@ class Companion(Adw.Application):
         self._shown, self._is_panel = None, False
         if self._window:
             window, self._window = self._window, None
-            window.destroy()
+            release(window)

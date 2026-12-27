@@ -9,6 +9,7 @@ MIGRATIONS = ROOT / "db" / "migrations"
 DEFAULT_PATH = ROOT / "data" / "pathcompanion.db"
 # En un worktree de git, «.git» es un archivo: es una copia de desarrollo, no la app instalada del usuario.
 IS_WORKTREE = (ROOT / ".git").is_file()
+_checked = {}  # base de datos -> (el archivo, las migraciones) que ya se han comprobado: se abre varias veces en cada consulta
 
 
 def open_database(path=DEFAULT_PATH, migrations=MIGRATIONS):
@@ -20,11 +21,23 @@ def open_database(path=DEFAULT_PATH, migrations=MIGRATIONS):
         if on_disk:
             os.chmod(path, 0o600)
         db.execute("PRAGMA foreign_keys = ON")
-        _migrate(db, Path(migrations))
+        state = _state(path, Path(migrations)) if on_disk else None
+        if not on_disk or _checked.get(str(path)) != state:
+            _migrate(db, Path(migrations))
+            if on_disk:
+                _checked[str(path)] = state
         return db
     except BaseException:
         db.close()
         raise
+
+
+def _state(path, directory):
+    """Cambia si se sustituye la base de datos o si se toca alguna migración."""
+    file = os.stat(path)
+    with os.scandir(directory) as entries:
+        found = sorted((e.name, e.stat().st_mtime_ns, e.stat().st_size) for e in entries if e.name.endswith(".sql"))
+    return file.st_dev, file.st_ino, str(directory), found
 
 
 def _migrate(db, directory):

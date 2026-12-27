@@ -5,6 +5,7 @@ from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
 from pathcompanion.itemview import material_icons
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, WAITING, doubtful, keys
+from pathcompanion.release import release, released, swap
 
 
 def step_tag(state):
@@ -118,7 +119,7 @@ class PlanDialog(Adw.Dialog):
             self._stages.set_visible(found.plan.staged)
             self._banner.set_title(found.plan.warning)
             self._banner.set_revealed(bool(found.plan.warning))
-            self._scroll.set_child(self._page())
+            swap(self._scroll, self._page())
         self._sync()
 
     def _options(self, quests, size, limits, direct, save):
@@ -206,6 +207,7 @@ class PlanDialog(Adw.Dialog):
     def _fill(self, group, rows):
         for old in self._filled.get(group, ()):
             group.remove(old)
+            release(old)
         for row in rows:
             group.add(row)
         self._filled[group] = rows
@@ -466,6 +468,8 @@ class PlanDialog(Adw.Dialog):
         box, rows, shown = Adw.ExpanderRow(subtitle_lines=0), [], [craft]
 
         def fill(recipe, note=""):
+            if released(box):
+                return
             shown[:] = [recipe]
             for old in rows:
                 box.remove(old)

@@ -5,6 +5,7 @@ from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
 from pathcompanion.planview import before_text, finished_phases, finished_text, phase_tag, postpone_button, postponed_text, step_tag
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, doubtful, keys
+from pathcompanion.release import release, released
 
 WIDTH = 44
 MAX_NEWS = 5
@@ -26,6 +27,7 @@ class PlanPanel(Gtk.Box):
     def _show(self, view):
         while child := self.get_first_child():
             self.remove(child)
+            release(child)
         self.append(view)
         self._resized()
 
@@ -248,6 +250,8 @@ class PlanPanel(Gtk.Box):
                 steps.append(label(note, "dim", width=WIDTH - 6))
 
         def arrived(recipe, note):
+            if released(steps):
+                return
             fill(recipe, note)
             self._resized()
 

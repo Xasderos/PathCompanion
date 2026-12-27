@@ -31,8 +31,11 @@ class Effect:
     gloves: bool = False  # los guantes no exigen nada
 
     def add(self, other):
-        self.flat = [a + b for a, b in zip(self.flat, other.flat)]
-        self.increased = [a + b for a, b in zip(self.increased, other.increased)]
+        # Sin bucles: se llama decenas de miles de veces por plan.
+        (a, b, c), (d, e, f) = self.flat, other.flat
+        self.flat = [a + d, b + e, c + f]
+        (a, b, c), (d, e, f) = self.increased, other.increased
+        self.increased = [a + d, b + e, c + f]
         self.more *= other.more
         for key, value in other.needs.items():
             self.needs[key] = self.needs.get(key, 0) + value
@@ -351,14 +354,14 @@ class Outfit:
         «skills» son los atributos que exige cada gema de habilidad; «supports», los que suman todas las de asistencia.
         «spare»: como en «lack».
         """
-        worst = {}
+        worst, most = {}, [max(column) for column in zip((0, 0, 0), *skills)]
         for number in self._numbers(index):
             total = self._total(index, number, worn)
             general, have = 1 + total.needs.get("all", 0) / 100, self._having(total)
             gear = [max(column) for column in zip(*(n for _, n in self._needing(total, number, worn)))]
             free = self._tree_effect(index, number)[2] if spare else 0
             for i, attribute in enumerate(ATTRIBUTES):
-                needed = max([supports[i], *(int(n[i] * general) for n in skills)])
+                needed = max(supports[i], int(most[i] * general))
                 amount = needed - max(have[i] + self._slack.get((number, i), 0), gear[i])
                 if amount > 0 and free:
                     used = min(free, -(-amount // 5))

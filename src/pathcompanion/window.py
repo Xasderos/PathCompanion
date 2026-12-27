@@ -14,6 +14,7 @@ from pathcompanion.item import parse_item
 from pathcompanion.itemview import comparison_view, item_view, price_view, sample_search, trade_button
 from pathcompanion.planview import PlanDialog
 from pathcompanion.pob import PobError, parse_build
+from pathcompanion.release import release_dialogs, swap
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
 from pathcompanion.shortcuts import ACTIONS, MODIFIERS, ShortcutError, Shortcuts
 from pathcompanion.trade import Search, can_search, prepare
@@ -90,6 +91,7 @@ class MainWindow(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self._toasts)
         view.add_top_bar(header)
         self.set_content(view)
+        self._dialogs = release_dialogs(self)
         self._pob = None  # el Path of Building que ha abierto esta ventana
         self._updating = None  # (personaje, versión de su build) al abrirlo, para avisar cuando cambie
         self._reload_all()
@@ -101,6 +103,11 @@ class MainWindow(Adw.ApplicationWindow):
 
     def show_tab(self, name):
         self._stack.set_visible_child_name(name)
+
+    def reopen(self):
+        """La deja como recién creada antes de volver a enseñarla. Lo demás se pone al día al activarse."""
+        self._stack.set_visible_child_name("character")
+        self._load_leagues()
 
     def _reload_all(self):
         self.reload()
@@ -155,7 +162,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._shown = state
         characters, *rest = state
         self.lookup_action("remove").set_enabled(any(c[4] for c in characters))
-        self._character_page.set_child(self._character_view(characters, *rest) if characters else self._welcome())
+        swap(self._character_page, self._character_view(characters, *rest) if characters else self._welcome())
 
     def _open_pob(self):
         if self._pob and self._pob.poll() is None:
@@ -364,7 +371,7 @@ class MainWindow(Adw.ApplicationWindow):
             return
         item = parse_item(text)
         if not item:
-            self._result.set_child(Gtk.Label(
+            swap(self._result, Gtk.Label(
                 label="That text is not an item copied from the English game client.", wrap=True, css_classes=["dimmed"]))
             return
 
@@ -382,7 +389,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._inspect(text, search)  # ya se compara con el equipo nuevo
 
         trade = trade_button(app.market, search, settings) if can_search(item, search.entries) else None
-        self._result.set_child(item_view(item, warning, search, price_view(app.market, item), trade, comparison_view(
+        swap(self._result, item_view(item, warning, search, price_view(app.market, item), trade, comparison_view(
             item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, settings["compare_first"],
             keep=app.keeper(item, text) if settings["kept_items"] else None)))
         # Deja el cuadro listo para pegar el siguiente objeto.
@@ -707,9 +714,14 @@ class MainWindow(Adw.ApplicationWindow):
                                text=self._database(lambda db: load_text(db, "contact")))
         contact.connect("apply", lambda row: self._database(lambda db: save_text(db, "contact", row.get_text())))
         online = switch("online", "Look up prices when inspecting", "When off, the app does not connect to the internet, not even for pictures.")
-        online.connect("notify::active", lambda row, _: row.get_active() and market.leagues(loaded))
-        if online.get_active():
-            market.leagues(loaded)
+
+        def load():
+            if online.get_active():
+                market.leagues(loaded)
+
+        self._load_leagues = load
+        online.connect("notify::active", lambda *_: load())
+        load()
         pictures = switch("pictures", "Show game pictures",
                           "Gear, gems, currency and crafting materials. Downloaded from repoe-fork and poe.ninja when first shown, and kept on this computer.")
         return online, pictures, league, contact
@@ -734,7 +746,7 @@ class MainWindow(Adw.ApplicationWindow):
                              "Of its folders, it only manages the .build files in BuildPlanner."))
         privacy.add(text_row("Your data stays here", "It only connects to poe.ninja, for prices and pictures, and to repoe-fork, for pictures. It never asks for your password."))
         page.add(privacy)
-        self._shortcuts_page.set_child(page)
+        swap(self._shortcuts_page, page)
 
     def _shortcut_row(self, shortcuts, action, title):
         binds = shortcuts.for_action(action)

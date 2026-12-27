@@ -18,7 +18,7 @@ class FakeCompanion(Companion):
 
     def show(self, content, open_window=None):
         self.hide()
-        self._window = SimpleNamespace(destroy=lambda: None)
+        self._window = SimpleNamespace(__gtype__=SimpleNamespace(name=""))
         self._is_panel = open_window is not None
 
     def inspect(self, item, raw):
@@ -104,10 +104,14 @@ class ShortcutTest(unittest.TestCase):
     def test_equipping_says_what_it_does_to_the_plan_and_refreshes_it(self):
         steps, done = {"Ring 1: Doom Loop": SimpleNamespace(slot="Ring 1", met=0)}, []
         import_build(self.db, "Prueba", parse_build(XML))
-        self.app._main = SimpleNamespace(reload=lambda: done.append("character"), reload_plan=lambda: done.append("plan"))
+        self.app._main = SimpleNamespace(get_visible=lambda: visible, reload=lambda: done.append("character"), reload_plan=lambda: done.append("plan"))
+        visible = True
         with unittest.mock.patch.object(self.app.plans, "gear_steps", side_effect=[steps, {}]):
             text = self.app.equip(parse_item(RING), RING, "Ring 1")
         self.assertIn("saved as equipped in Ring 1.\nPlan step completed: Ring 1: Doom Loop.", text)
+        self.assertEqual(done, ["character", "plan"])
+        visible = False  # oculta no gasta nada: se pone al día al abrirla
+        self.app.equip(parse_item(RING), RING, "Ring 2")
         self.assertEqual(done, ["character", "plan"])
 
     def test_choosing_the_slot_does_not_close(self):

@@ -14,6 +14,7 @@ from pathcompanion.itemview import column, label
 from pathcompanion.passives import all_gems, find_gear, gear_level
 from pathcompanion.pictures import art_name, paint
 from pathcompanion.plan import gem_name
+from pathcompanion.release import release, swap
 from pathcompanion.treeview import TreeCanvas, ascendancy_name
 from pathcompanion.upgrades import without_mark
 
@@ -449,6 +450,7 @@ class GoalEditor(Adw.Dialog):
     def _forget(self, view):
         if view.get_parent() == self._piece:
             self._piece.remove(view)
+            release(view)
         return GLib.SOURCE_REMOVE
 
     def _empty_view(self):
@@ -761,7 +763,7 @@ class GoalEditor(Adw.Dialog):
         old = self._gems_page.get_child()
         place = old.get_vadjustment().get_value() if old else 0
         scroll = Gtk.ScrolledWindow(child=page, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self._gems_page.set_child(scroll)
+        swap(self._gems_page, scroll)
         if place:
             GLib.idle_add(lambda: scroll.get_vadjustment().set_value(place) and False)
 

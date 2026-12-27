@@ -2,8 +2,9 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from pathcompanion.db import MIGRATIONS, open_database
+from pathcompanion.db import MIGRATIONS, _migrate, open_database
 
 
 class DatabaseTest(unittest.TestCase):
@@ -21,6 +22,17 @@ class DatabaseTest(unittest.TestCase):
         self.assertEqual(db.execute("SELECT count(*) FROM character").fetchone()[0], 1)
         db.close()
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_checks_the_migrations_again_only_if_something_changes(self):
+        open_database(self.path).close()
+        with patch("pathcompanion.db._migrate", wraps=_migrate) as migrate:
+            open_database(self.path).close()
+            migrate.assert_not_called()
+            self.path.rename(self.dir / "old.db")
+            db = open_database(self.path)  # otra base de datos en el mismo sitio
+            self.addCleanup(db.close)
+            migrate.assert_called_once()
+        self.assertEqual(db.execute("SELECT count(*) FROM character").fetchone()[0], 0)
 
     def test_migration_numbers_are_unique_and_consecutive(self):
         # Dos sesiones pueden crear a la vez la misma migración: la segunda en integrarse renumera la suya.

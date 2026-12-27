@@ -4,6 +4,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from pathcompanion.art import portrait
 from pathcompanion.builds import FIELDS, GENERAL, BuildError, Library, entry_summary, entry_title, field_text, set_field, snapshot
 from pathcompanion.passives import load_tree
+from pathcompanion.release import swap
 from pathcompanion.treeview import ascendancy_name
 
 LABELS = {
@@ -106,7 +107,7 @@ class BuildsPage(Adw.Bin):
         if state == self._shown:
             return
         self._shown = state
-        self.set_child(self._list(builds) if self._library else self._setup(problem))
+        swap(self, self._list(builds) if self._library else self._setup(problem))
 
     def _setup(self, problem):
         button = Gtk.Button(label="Choose folder", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])

@@ -9,6 +9,7 @@ from pathcompanion.item import plain_line
 from pathcompanion.market import Quote
 from pathcompanion.pictures import paint
 from pathcompanion.rangebar import RangeBar
+from pathcompanion.release import released, swap
 from pathcompanion.trade import STATUSES, Filter, build_link, build_query, open_link, sample
 
 KINDS = {"implicit": "Implicit", "rune": "Rune", "enchant": "Enchantment"}
@@ -282,6 +283,8 @@ def price_view(market, item, resized=lambda: None):
     box.append(row(label("Price"), label("Searching…", "dim")))
 
     def arrived(result):
+        if released(box):
+            return
         while child := box.get_first_child():
             box.remove(child)
         if isinstance(result, Quote):
@@ -329,7 +332,7 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
                 content.append(verdict_view(judge, resized, keep))
             if table := stats_box(item, {}):
                 content.append(table)
-        area.set_child(content)
+        swap(area, content)
         area.set_visible(content.get_first_child() is not None)
         resized()
 
@@ -383,6 +386,8 @@ def _checks_view(load, resized):
     box.append(label("Checking your attributes…", "dim"))
 
     def fill():
+        if released(box):  # ya se ha cerrado: no hay que calcular nada
+            return GLib.SOURCE_REMOVE
         found = load()
         box.remove(box.get_first_child())
         for slot, lines in found.items():
@@ -494,6 +499,8 @@ def verdict_view(load, resized=lambda: None, keep=None):
     box.append(label("Checking your plan…", "dim"))
 
     def fill():
+        if released(box):
+            return GLib.SOURCE_REMOVE
         found = load()
         while child := box.get_first_child():
             box.remove(child)
