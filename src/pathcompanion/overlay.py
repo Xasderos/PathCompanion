@@ -30,7 +30,7 @@ from pathcompanion.sync import refresh
 from pathcompanion.theme import Theme
 from pathcompanion.trade import Search, can_search, prepare
 from pathcompanion.tray import show_tray_icon
-from pathcompanion.window import MainWindow
+from pathcompanion.window import TABS, MainWindow
 
 APPLICATION_ID = "io.github.pathcompanion"
 if IS_WORKTREE:  # con el mismo nombre, las órdenes llegarían a la app abierta por el usuario
@@ -68,7 +68,15 @@ class Companion(Adw.Application):
         self.add_action(quit_action)
         self.set_accels_for_action("app.quit", ["<Control>q"])
         if connection := self.get_dbus_connection():
-            show_tray_icon(connection, self.activate)
+            show_tray_icon(connection, self.activate, self._tray_entries())
+
+    def _tray_entries(self):
+        tabs = [(text, lambda name=name: self._open_tab(name)) for name, (text, _icon) in TABS.items()]
+        return [*tabs, None, ("Quit", self.quit)]
+
+    def _open_tab(self, name):
+        self.activate()
+        self._main.show_tab(name)
 
     def reload_theme(self):
         db = self._open_db()
