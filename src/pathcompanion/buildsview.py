@@ -38,6 +38,19 @@ def _ascendancy(identifier):
     return ascendancy_name(tree, identifier) if identifier in tree.ascendancies else identifier
 
 
+def _listed(names):
+    names = [f"“{name}”" for name in names]
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def _saved_plans(plans):
+    """Lo que se dice en la fila de una build de sus planes guardados: con qué nombre buscarlos en el juego."""
+    kinds = [(True, "follows your phase", "follow your phase"), (False, "does not change", "do not change")]
+    found = ((_listed([b.path.stem for b, follows in plans if follows == kind]), one if sum(f == kind for _, f in plans) == 1 else many)
+             for kind, one, many in kinds if any(f == kind for _, f in plans))
+    return " · ".join(f"In the game: {names} {what}" if n == 0 else f"{names} {what}" for n, (names, what) in enumerate(found))
+
+
 def _more_button(actions):
     """Menú con las acciones menos usadas, para que el nombre de la build tenga sitio."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -65,7 +78,7 @@ def folder_dialog(window, on_path):
 
 
 class BuildsPage(Adw.Bin):
-    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed, import_goal):
+    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed, import_goal, group):
         super().__init__()
         self._window = window
         self._folder = folder
@@ -76,6 +89,7 @@ class BuildsPage(Adw.Bin):
         self._set_goal = set_goal
         self._renamed = renamed
         self._import_goal = import_goal
+        self._group = group  # goal.Plans.group
         self._library = None
         self._shown = None
 
@@ -85,7 +99,7 @@ class BuildsPage(Adw.Bin):
         if folder:
             try:
                 self._library = Library(folder)
-                builds = self._library.builds()
+                builds = self._group(self._library.builds())
             except BuildError as error:
                 self._library, problem = None, str(error)
         state = (folder, problem, builds, self._goal())
@@ -115,16 +129,18 @@ class BuildsPage(Adw.Bin):
         page.add(head)
         if builds:
             group = Adw.PreferencesGroup()
-            for build in builds:
-                group.add(self._build_row(build))
+            for build, plans in builds:
+                group.add(self._build_row(build, plans))
             page.add(group)
         return page
 
-    def _build_row(self, build):
+    def _build_row(self, build, plans):
         data = build.data
         if data:
             counts = [f"{len(data[kind])} {LISTS[kind][0].lower()}" for kind in ("passives", "skills") if data.get(kind)]
-            row = _row(data["name"], " · ".join(filter(None, (field_text(data, "author"), _ascendancy(field_text(data, "ascendancy")), *counts))))
+            about = " · ".join(filter(None, (field_text(data, "author"), _ascendancy(field_text(data, "ascendancy")), *counts)))
+            row = _row(data["name"], "\n".join(filter(None, (about, _saved_plans(plans)))))
+            row.set_subtitle_lines(5 if plans else 2)  # los nombres de los archivos se tienen que leer enteros
             row.connect("activated", lambda _: self._open(build.path, self._customise))
             if picture := portrait("", field_text(data, "ascendancy")):
                 row.add_prefix(Adw.Clamp(maximum_size=52, width_request=52, height_request=52, overflow=Gtk.Overflow.HIDDEN, valign=Gtk.Align.CENTER, css_classes=["portrait", "small"],
@@ -143,7 +159,8 @@ class BuildsPage(Adw.Bin):
                 ("document-properties-symbolic", "Edit names, notes and levels", lambda: self._open(build.path, self._edit)),
                 ("document-edit-symbolic", "Rename", lambda: self._rename(build)),
                 ("edit-copy-symbolic", "Duplicate", lambda: self._duplicate(build.path)),
-                ("user-trash-symbolic", "Delete", lambda: self._delete(build)))))
+                ("user-trash-symbolic", "Delete", lambda: self._delete(build, plans)),
+                *(("user-trash-symbolic", f"Delete “{saved.path.stem}”", lambda saved=saved: self._delete(saved)) for saved, _ in plans))))
         else:
             row = _row(build.path.name, build.problem)
             row.set_activatable(False)
@@ -234,15 +251,21 @@ class BuildsPage(Adw.Bin):
         dialog.present(self._window)
         entry.grab_focus()
 
-    def _delete(self, build):
-        name = build.data["name"] if build.data else build.path.name
+    def _delete(self, build, plans=()):
+        """La mueve a la papelera, con sus planes guardados."""
+        name, files = build.data["name"] if build.data else build.path.name, [*(saved for saved, _ in plans), build]
+
+        def work(library):
+            for file in files:
+                library.delete(file.path)
+
         dialog = Adw.AlertDialog(heading=f"Delete {name}?", close_response="cancel",
-                                 body=f"“{build.path.name}” will be moved to the bin and will no longer appear in the game.")
+                                 body=f"{_listed([b.path.name for b in files])} will be moved to the bin and will no longer appear in the game.")
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("delete", "Delete")
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.connect("response", lambda _, response: response == "delete" and self._run(
-            lambda library: library.delete(build.path), f"{name} moved to the bin"))
+            work, f"{name} moved to the bin"))
         dialog.present(self._window)
 
     def _open(self, path, editor):

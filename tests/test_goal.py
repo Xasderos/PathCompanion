@@ -5,10 +5,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pathcompanion import equipment
-from pathcompanion.builds import BuildError, Library, parse
+from pathcompanion.builds import Build as File, BuildError, Library, parse
 from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.db import open_database
-from pathcompanion.goal import Plans
+from pathcompanion.goal import Plans, grouped
 from pathcompanion.item import Item, Modifier, parse_item
 from pathcompanion.moment import advise
 from pathcompanion.plan import make_plan
@@ -403,3 +403,25 @@ class PlansTest(unittest.TestCase):
         other = equipment.import_build(self.db, "Otro", parse_build(XML))
         self.assertEqual(self.plans.unlinked("one.build", other), "")
         self.assertEqual(self.plans.save_file("one.build", other)[0].name, "one · plan (2).build")
+
+    def test_saved_plans_are_part_of_their_build(self):
+        def file(name, title, plan=False):
+            return File(Path(f"{name}.build"), (), {"name": title, "description": "Plan created by PathCompanion for level 20." if plan else ""})
+
+        one, plan, old, orphan, manual, broken = files = [
+            file("one", "One"), file("saved", "Before · plan", True), file("One · plan (2)", "One · plan", True), file("Gone · plan", "Gone · plan", True),
+            file("mine", "One · plan"), File(Path("broken.build"), (), None, "Damaged")]
+        links = {"saved.build": ("one.build", True), "Gone · plan.build": ("gone.build", True)}
+        self.assertEqual(grouped(files, links), [(one, [(plan, True), (old, False)]), (orphan, []), (manual, []), (broken, [])])
+        # Nada se esconde: ni el que es el objetivo ni el plan de otro plan.
+        self.assertIn((plan, []), grouped(files, links, "saved.build"))
+        chained = links | {"One · plan (2).build": ("saved.build", True)}
+        for goal in ("", "saved.build"):
+            rows = grouped(files, chained, goal)
+            self.assertEqual(sorted(f.path.name for b, plans in rows for f in (b, *(p for p, _ in plans))), sorted(f.path.name for f in files))
+
+        character = equipment.import_build(self.db, "Prueba", parse_build(XML))
+        equipment.save_goal(self.db, character, "one.build")
+        self.plans.save_file("one.build")
+        rows = self.plans.group(Library(self.folder).builds())
+        self.assertEqual([(b.path.name, [(p.path.name, follows) for p, follows in plans]) for b, plans in rows], [("one.build", [("one · plan.build", True)])])

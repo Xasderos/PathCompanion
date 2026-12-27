@@ -30,6 +30,35 @@ def price_recipe(market, recipe, done):
     return market.materials(arrived)
 
 
+def grouped(builds, links, goal=""):
+    """[(build, [(su plan guardado, si se pone al día)])], para no enseñar un plan como si fuera otra build.
+
+    «links» es equipment.load_plan_files. Los planes de versiones anteriores se reconocen por su nombre y su descripción.
+    El plan que no se sabe de qué build es, o que se ha elegido como objetivo, sigue por su cuenta.
+    """
+    files = {b.path.name for b in builds}
+    named = {}
+    for build in builds:
+        if build.data:
+            named.setdefault(build.data["name"], build.path.name)
+    owners = {}
+    for build in builds:
+        file = build.path.name
+        owner, follows = links.get(file, ("", False))
+        if owner not in files and build.data and field_text(build.data, "description").startswith(PLAN_MARK) and build.data["name"].endswith(PLAN_SUFFIX):
+            owner = named.get(build.data["name"].removesuffix(PLAN_SUFFIX), "")
+        if owner in files and owner != file and file != goal:
+            owners[file] = owner, follows
+    # El plan de un plan se queda por su cuenta: su build no tiene fila en la que salir.
+    owners = {file: found for file, found in owners.items() if found[0] not in owners}
+    plans = {}
+    for build in builds:
+        if build.path.name in owners:
+            owner, follows = owners[build.path.name]
+            plans.setdefault(owner, []).append((build, follows))
+    return [(b, plans.get(b.path.name, [])) for b in builds if b.path.name not in owners]
+
+
 def find_kept(kept, item, raw):
     """El texto con el que ya se guardó ese objeto, aunque se copiara de otra forma, o ""."""
     return raw if raw in kept else next((text for text, other in kept.items() if same_piece(item, other)), "")
@@ -246,6 +275,11 @@ class Plans:
         except BuildError as error:
             return f"The plan's .build was not updated: {error}"
         return ""
+
+    def group(self, builds):
+        """Las builds, cada una con sus planes guardados: ver «grouped»."""
+        links, follow = self._database(lambda db: (equipment.load_plan_files(db), load_settings(db)["plan_follow"]))
+        return grouped(builds, {file: (owner, follows and bool(follow)) for file, (owner, follows) in links.items()}, self.goal())
 
     def unlinked(self, build, character=None):
         """El .build de ese plan que guardó una versión anterior y que no se pone al día, o ""."""

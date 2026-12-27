@@ -112,6 +112,7 @@ La pestaña «Builds» gestiona los archivos `.build` que lee el planificador de
 - **Import from PoB** crea la build a partir de un código o archivo de Path of Building, y [su plan](#importar-una-build-de-path-of-building).
 - **Add file** copia a esa carpeta un `.build` descargado; **New** crea una build vacía.
 - Al pulsar una build, o su botón «Customise», se abre el [editor visual](#personalizar-una-build).
+- El plan guardado de una build no sale como otra build: su fila dice con qué nombre está en el juego («In the game: “X · plan” follows your phase») y, si es una copia antigua, que no cambia. Se borra desde el menú de tres puntos. Al borrar la build se borran también sus planes. Solo sale aparte un plan que no se sabe de qué build es, o el que has elegido como objetivo.
 - El menú de tres puntos la duplica, la renombra (también el archivo) o la mueve a la papelera. Con «Edit names, notes and levels» cambias los datos del archivo uno a uno, incluidos los niveles y las notas de cada elemento.
 
 En ese último editor, las pasivas y gemas se identifican como en el archivo (por ejemplo, `Metadata/Items/Gems/SkillGemShroud`), y la app no comprueba que existan en el juego. El planificador del juego no admite metagemas.
@@ -132,7 +133,7 @@ Se crea el `.build` de la build y se abre su plan, calculado desde tu personaje 
 
 - **Include the author's notes** pone las notas generales en la descripción. Solo aparece si las hay. Las de cada pasiva y gema van siempre en su elemento, y las de cada hueco, en la descripción.
 - **Set as your goal** la pone como objetivo, en lugar del que tuvieras.
-- **Save the plan as .build too** (desactivado) guarda también el plan en otro `.build`, como el botón [«Save .build»](#planificar-el-camino). Sale en la lista como una build más, con «· plan» en el nombre, y solo sirve para verlo en el planificador del juego: la app no lo necesita.
+- **Save the plan as .build too** (desactivado) guarda también el plan en otro `.build`, como el botón [«Save .build»](#planificar-el-camino). Sale dentro de la fila de su build, con «· plan» en el nombre, y solo sirve para verlo en el planificador del juego: la app no lo necesita.
 - **Replace the version you already have** aparece si ya hay una build con ese nombre. La sustituye y conserva su estrella y los pasos del plan que marcaste y siguen pendientes; la anterior, con los cambios que le hicieras, va a la papelera. Sale marcado si parecen la misma build (misma ascendencia y casi las mismas pasivas). Sin marcar, se crea otra, con su plan sin marcas.
 
 El plan se calcula con el equipo que la app conoce de tu personaje. Marcar un paso no cambia ese equipo: para que el paso desaparezca, [equipa la pieza en la app o vuelve a importar el personaje](#planificar-el-camino).
@@ -245,7 +246,7 @@ Lo que no lleva fase ya lo tienes.
 
 La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él o equipas una pieza; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
 
-Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Un plan guardado con una versión anterior no cambia solo: al abrir el plan, la app lo avisa, y «Save .build» lo sustituye en el mismo archivo (el viejo va a la papelera). Si tienes otras copias, como «… · plan (2)», siguen siendo fotos fijas: bórralas en «Builds» y elige en el juego la que no lleva número.
+Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Un plan guardado con una versión anterior no cambia solo: al abrir el plan, la app lo avisa, y «Save .build» lo sustituye en el mismo archivo (el viejo va a la papelera). Si tienes otras copias, como «… · plan (2)», siguen siendo fotos fijas: bórralas en «Builds», en el menú de su build, y elige en el juego la que no lleva número.
 
 Con «Saved plan follows your phase» desactivado en «Settings», el archivo enseña todas las fases a la vez, no cambia después y cada vez que guardas se crea otro.
 
@@ -317,7 +318,7 @@ Al equipar una pieza:
 
 Si el texto de la build tiene líneas que no son modificadores, como un consejo del autor, el paso no se completa solo: márcalo tú.
 
-«Save .build» guarda el plan como una build más, para seguirlo en el planificador del juego. Enseña la fase por la que vas y se pone al día solo: ver [«El plan como `.build`»](#el-plan-como-build).
+«Save .build» guarda el plan en un archivo aparte, para seguirlo en el planificador del juego. Enseña la fase por la que vas y se pone al día solo: ver [«El plan como `.build`»](#el-plan-como-build).
 En «Options», dentro del plan:
 
 - **Quests done** (activado): cuenta con todos los puntos de pasivas que dan las misiones hasta cada nivel. Si te falta alguna, desactívalo e indica cuántos tienes; el plan no contará con más. Se guarda por personaje.

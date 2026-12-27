@@ -66,7 +66,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._add_tab(self._character_page, "character")
         self._add_tab(self._build_inspect_page(), "inspect")
         self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan, self._customise,
-                                       app.plans.goal, self._set_goal, self._build_renamed, self._import_goal)
+                                       app.plans.goal, self._set_goal, self._build_renamed, self._import_goal, app.plans.group)
         self._add_tab(self._builds_page, "builds")
         self._shortcuts_page = Adw.Bin()
         self._add_tab(self._shortcuts_page, "shortcuts")
@@ -611,7 +611,7 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("import_stages", "Add the levelling stages", "Joins the earlier versions of the build in the same file, each with its levels."),
                 switch("import_notes", "Include the author's notes", "They go in the description of the build."),
                 switch("import_replace", "Replace the version you already have", "When you import the same build again. Keeps its star and the steps you ticked."),
-                switch("import_plan", "Save the plan as .build too", "Adds a second build to the list, for the game's Build Planner. The app does not need it."))),
+                switch("import_plan", "Save the plan as .build too", "Adds a file for the game's Build Planner, shown as part of the build. The app does not need it."))),
             ("Plan panel", "Shows the steps towards your goal build over the game. Set its shortcut under “Shortcuts”.", (
                 choice("plan_horizontal", "Horizontal", ["Left", "Centre", "Right"]),
                 choice("plan_vertical", "Vertical", ["Top", "Centre", "Bottom"]),

@@ -217,6 +217,11 @@ def load_plan_file(db, character, build):
     return db.execute("SELECT file, digest FROM plan_file WHERE character_id = ? AND build = ?", (character, build)).fetchone()
 
 
+def load_plan_files(db):
+    """{archivo de un plan: (archivo de su build, si se pone al día)}, de todos los personajes."""
+    return {file: (build, bool(digest)) for build, file, digest in db.execute("SELECT build, file, digest FROM plan_file")}
+
+
 def is_plan_file(db, file):
     """Si algún plan, de cualquier personaje, tiene ya ese archivo."""
     return bool(db.execute("SELECT 1 FROM plan_file WHERE file = ?", (file,)).fetchone())

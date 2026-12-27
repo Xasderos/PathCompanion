@@ -45,7 +45,7 @@ DEFAULTS = {
     "import_stages": 1,  # juntar sus etapas para subir de nivel en el mismo archivo
     "import_notes": 1,   # e incluir las notas del autor
     "import_replace": 1, # si ya estaba importada, sustituirla para conservar su estrella y los pasos marcados
-    "import_plan": 0,    # y guardar también el plan hacia ella como .build, que sale en la lista como una build más
+    "import_plan": 0,    # y guardar también el plan hacia ella como .build
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
 LIMITS = {"toggle": (0, 2), "compare_first": (0, 2), "horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
