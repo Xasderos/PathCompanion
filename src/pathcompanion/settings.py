@@ -10,7 +10,7 @@ DEFAULTS = {
     "free_mouse": 3,     # segundos en los que el ratón puede ir al panel aunque el juego lo retenga; 0 para no hacerlo
     "toggle": 1,         # repetir el atajo cierra el panel: 0 no, 1 siempre, 2 solo si no se ha copiado otro objeto
     "online": 1,         # consultar precios al inspeccionar
-    "pictures": 1,       # imágenes reales de divisas, materiales y gemas de linaje, de poe.ninja
+    "pictures": 1,       # imágenes reales del juego, de repoe-fork y poe.ninja
     "min_from_value": 0, # buscar desde el valor del objeto en vez de desde el mínimo de su tier
     "unique_from_value": 1, # lo mismo para los únicos: el mínimo de su rango lo cumplen todas las copias
     "min_percent": 100,  # con lo anterior, o sin rangos en el texto: parte del valor que se pide

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from gi.repository import Gtk, Pango
 
 from pathcompanion.art import slot_icon
+from pathcompanion.pictures import paint
 
 UNIT = 54
 # (x, y, ancho, alto) en casillas. Las armas de los otros conjuntos comparten el hueco con las del primero.
@@ -23,6 +24,19 @@ class Tile:
     icon: str
     note: str = ""  # aviso breve
     bad: bool = False
+    art: str = ""  # nombre de su imagen real, de art_name()
+
+
+class _Art(Gtk.Picture):
+    """Imagen real que llena el hueco y, cuando llega, tapa el icono."""
+
+    def __init__(self, icon):
+        super().__init__(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, can_target=False, margin_top=3, margin_bottom=3, margin_start=3, margin_end=3)
+        self._icon = icon
+
+    def set_from_paintable(self, texture):
+        self.set_paintable(texture)
+        self._icon.set_opacity(0)
 
 
 class Inventory(Gtk.Box):
@@ -78,6 +92,8 @@ class Inventory(Gtk.Box):
         icon = Gtk.Image(icon_name=tile.icon if tile else slot_icon(slot), pixel_size=int(min(width, height) * (0.92 if min(wide, high) == 1 or high > 2 else 0.8)),
                          halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         view = Gtk.Overlay(child=icon)
+        if tile and tile.art:
+            view.add_overlay(paint(_Art(icon), tile.art))
         if wide > 1 and high > 1:
             text = Gtk.Label(label=tile.name if tile else self._empty, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, max_width_chars=12, width_chars=10,
                              justify=Gtk.Justification.CENTER, valign=Gtk.Align.END, css_classes=["slot-name", *([f"rarity-{tile.rarity}"] if tile else ["dim"])])

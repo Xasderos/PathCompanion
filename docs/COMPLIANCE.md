@@ -65,13 +65,15 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 
 Los términos de uso no permiten copiar los materiales de GGG sin permiso, y no se ha encontrado ninguna norma que autorice los iconos del juego en herramientas de terceros. Revisado el 2026-12-26:
 
-- **Objetos, gemas, orbes, marcos y texturas: dibujos propios**, hechos por `scripts/build_look.py` y `scripts/build_icons.py`. No se copian de la web, de wikis ni de los archivos del juego. Única excepción, la siguiente.
-- **Divisas, materiales y gemas de linaje: imágenes reales de poe.ninja**, aprobadas por el usuario el 2026-12-26 **conociendo esta duda**: no hay permiso explícito de GGG para usarlas, y no hemos podido leer las condiciones de poe.ninja sobre sus imágenes (su web rechaza la consulta). Condiciones:
-  - Solo las de `https://assets.poe.ninja/poe2/items/` que indican sus listas de economía. Nunca las de `web.poecdn.com`, que es de GGG: por eso los únicos conservan el dibujo propio.
+- **Marcos, texturas e iconos de reserva: dibujos propios**, hechos por `scripts/build_look.py` y `scripts/build_icons.py`. Se ven mientras no hay imagen real o si se desactivan.
+- **Equipo, únicos y gemas: imágenes reales de [repoe-fork](https://repoe-fork.github.io/poe2/)**, pedidas por el usuario el 2026-12-27, con el compromiso de retirarlas si hay una reclamación. **Dudas**: no hay fuente oficial que lo permita, son arte de GGG que un tercero ha extraído del juego, y la licencia MIT de ese repositorio no aclara los derechos sobre ellas. Solo las de `https://repoe-fork.github.io/poe2/Art/` que indica `assets/pictures.tsv`, un índice de texto sin imágenes. No se contacta con GGG.
+- **Divisas, materiales y gemas de linaje: imágenes reales de poe.ninja**, aprobadas por el usuario el 2026-12-26 **conociendo esta duda**: no hay permiso explícito de GGG para usarlas, y no hemos podido leer las condiciones de poe.ninja sobre sus imágenes (su web rechaza la consulta). Solo las de `https://assets.poe.ninja/poe2/items/` que indican sus listas de economía.
+- Condiciones de ambas:
+  - Nunca las de `web.poecdn.com`, que es de GGG.
   - Se guardan en `data/pictures/`, en el equipo del usuario. **Nunca van en el repositorio** ni se redistribuyen.
   - Cada una se descarga una sola vez, cuando se muestra, y de una en una. Tras un error se espera, como mínimo, lo que pida `Retry-After`.
   - Se desactivan en «Settings», y con las consultas desactivadas no se descarga nada.
-  - Si GGG, poe.ninja u otro titular lo reclama, se retiran, como el resto de las imágenes.
+  - Si GGG, repoe-fork, poe.ninja u otro titular lo reclama, se retiran, como el resto de las imágenes.
 - **Árbol de pasivas** (iconos, marcos y retratos de clase): solo de la exportación oficial que enlazan los Developer Docs, [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export). No indica licencia; está en `assets/art/` para poder retirarla entera si GGG lo pide.
 
 ## Archivos .build del planificador
@@ -96,7 +98,7 @@ Condiciones:
 
 ## Precios: conexión a poe.ninja
 
-El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones. La dirección está en `net.py` y en el verificador.
+El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones, y con repoe-fork para las imágenes (ver «Imágenes del juego»). Las direcciones están en `net.py` y en el verificador.
 
 - Solo para divisas y similares, para los materiales de las recetas (aprobado el 2026-12-26) y para la lista de ligas. Solo los endpoints de economía. Una descarga por lista y hora como máximo; se respeta `Retry-After`.
 - No se envía el objeto. La app se identifica; el usuario puede añadir un contacto.

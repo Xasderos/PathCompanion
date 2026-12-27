@@ -11,8 +11,8 @@ from pathcompanion.goalmodel import (
     GoalGear, GoalTree, add_skill, add_support, ladder_text, remove_entry, replace_gem, slot_bases, slot_uniques)
 from pathcompanion.inventory import Inventory, Tile
 from pathcompanion.itemview import column, label
-from pathcompanion.passives import all_gems, find_gear, find_gem, gear_level
-from pathcompanion.pictures import paint
+from pathcompanion.passives import all_gems, find_gear, gear_level
+from pathcompanion.pictures import art_name, paint
 from pathcompanion.plan import gem_name
 from pathcompanion.treeview import TreeCanvas, ascendancy_name
 from pathcompanion.upgrades import without_mark
@@ -158,7 +158,7 @@ class Picker(Adw.Dialog):
         value, icon, title, detail, _ = self._options[int(item.get_item().get_string())]
         image = item.get_child().get_first_child()
         image.set_from_icon_name(icon)
-        paint(image, lineage(value))
+        paint(image, art_name(*value if isinstance(value, tuple) else (str(value),)))
         name = image.get_next_sibling().get_first_child()
         name.set_label(title)
         name.get_next_sibling().set_label(detail)
@@ -168,12 +168,6 @@ class Picker(Adw.Dialog):
         value = self._options[int(self._model.get_string(position))][0]
         self.close()
         self._chosen(value)
-
-
-def lineage(gem_id):
-    """Su nombre si es una gema de linaje, las únicas de las que hay imagen, o ""."""
-    gem = find_gem(gem_id) if isinstance(gem_id, str) else None
-    return gem.name if gem and gem.kind == "l" else ""
 
 
 def gem_options(kinds, by_kind=False):
@@ -198,7 +192,7 @@ def gem_card(skill, change=None, choose=None, remove=None):
     """
     card = column(8, "gem-card")
     top = Gtk.Box(spacing=12)
-    icon = paint(Gtk.Image(icon_name=gem_icon(skill["id"]), pixel_size=52, css_classes=["gem"]), lineage(skill["id"]))
+    icon = paint(Gtk.Image(icon_name=gem_icon(skill["id"]), pixel_size=52, css_classes=["gem"]), art_name(skill["id"]))
     if change:
         button = Gtk.Button(child=icon, css_classes=["gem-button", "flat"])
         button.update_property([Gtk.AccessibleProperty.LABEL], [f"Change {gem_name(skill['id'])}"])
@@ -224,7 +218,7 @@ def gem_card(skill, change=None, choose=None, remove=None):
         name = gem_name(entry["id"])
         bad = f"{name} does not seem to work with {gem_name(skill['id'])}." if entry["id"] in useless else ""
         box = column(3)
-        box.append(paint(Gtk.Image(icon_name=gem_icon(entry["id"]), pixel_size=34, css_classes=["gem"]), lineage(entry["id"])))
+        box.append(paint(Gtk.Image(icon_name=gem_icon(entry["id"]), pixel_size=34, css_classes=["gem"]), art_name(entry["id"])))
         box.append(Gtk.Label(label=name, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, justify=Gtk.Justification.CENTER, max_width_chars=9,
                              width_chars=8, css_classes=["slot-name", *(["worse"] if bad else [])]))
         if choose:
@@ -389,7 +383,7 @@ class GoalEditor(Adw.Dialog):
         for slot, piece in self._gear.pieces.items():
             rarity = "unique" if piece.unique else "rare"
             tiles[slot] = Tile(piece.name, rarity, class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb",
-                               f"+{self._gear.earlier[slot]}" if self._gear.earlier.get(slot) else "", bool(self._stray(piece)))
+                               f"+{self._gear.earlier[slot]}" if self._gear.earlier.get(slot) else "", bool(self._stray(piece)), art_name(piece.unique, piece.base))
         self._inventory.show_tiles(tiles, self._slot)
 
     @staticmethod
@@ -450,7 +444,8 @@ class GoalEditor(Adw.Dialog):
     def _piece_view(self, piece):
         box = column(12, "piece")
         head = Gtk.Box(spacing=14, css_classes=["piece-head", f"tile-{'unique' if piece.unique else 'rare'}"])
-        head.append(Gtk.Image(icon_name=class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb", pixel_size=64))
+        head.append(paint(Gtk.Image(icon_name=class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb", pixel_size=64),
+                          art_name(piece.unique, piece.base)))
         texts = column(1)
         texts.set_hexpand(True)
         texts.set_valign(Gtk.Align.CENTER)

@@ -9,8 +9,10 @@ from gi.repository import Gio, GLib, Soup
 
 NINJA = "https://poe.ninja/poe2/api/economy/"
 PICTURES = "https://assets.poe.ninja/poe2/items/"
+ART = "https://repoe-fork.github.io/poe2/"
 MAX_BYTES, MAX_PICTURE = 8_000_000, 500_000
 _PICTURE = re.compile(r"[a-z0-9_-]+(/[a-z0-9_-]+)*\.webp")
+_ART = re.compile(r"Art(/([A-Za-z0-9_-]|%20)+)+\.webp")
 
 
 def picture_path(url):
@@ -38,10 +40,14 @@ class Client:
         self._send(url, received, contact)
 
     def picture(self, path, done, contact=""):
-        """Llama a done(estado HTTP, contenido, segundos de Retry-After)."""
-        if not _PICTURE.fullmatch(path):
+        """Llama a done(estado HTTP, contenido, segundos de Retry-After). Las rutas que empiezan por «Art/» son de repoe-fork; las demás, de poe.ninja."""
+        if _ART.fullmatch(path):
+            url, contact = ART + path, ""  # el contacto es solo para poe.ninja
+        elif _PICTURE.fullmatch(path):
+            url = PICTURES + path
+        else:
             raise ValueError("Address not allowed")
-        self._send(PICTURES + path, lambda status, data, wait: done(status, data if len(data) <= MAX_PICTURE else b"", wait), contact)
+        self._send(url, lambda status, data, wait: done(status, data if len(data) <= MAX_PICTURE else b"", wait), contact)
 
     def _send(self, url, done, contact):
         message = Soup.Message.new("GET", url)

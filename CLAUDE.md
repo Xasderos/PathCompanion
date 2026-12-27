@@ -19,7 +19,7 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 ## Estado: fase 1
 
 App de escritorio independiente (no web) con un overlay para inspeccionar objetos copiados con Ctrl+C y compararlos con el equipo del personaje.
-Solo `net.py` se conecta a internet, y solo a poe.ninja, precios e imágenes (aprobado por el usuario); nunca a GGG. `trade.py` abre el navegador en la web oficial de trade cuando el usuario pulsa el botón, sin hacer peticiones. Sin lectura de logs. El verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
+Solo `net.py` se conecta a internet, y solo a poe.ninja (precios e imágenes) y a repoe-fork (imágenes), aprobado por el usuario; nunca a GGG. `trade.py` abre el navegador en la web oficial de trade cuando el usuario pulsa el botón, sin hacer peticiones. Sin lectura de logs. El verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
 
 ## Técnica
 
@@ -33,7 +33,7 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja, precios e imágenes (ap
 - PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».
 - Los datos de `assets/` (`.json` y `.tsv`) los generan los `scripts/build_*.py` a partir de archivos descargados a mano: no se editan. Cada script explica sus fuentes y qué genera; `build_craft.py` va después de `build_mods.py`. Tienen sus propias licencias.
-- Imágenes: `assets/look/*.png` son dibujos propios de `scripts/build_look.py`, y `assets/icons/`, de `scripts/build_icons.py` (aspecto pintado y gastado, como lo quiere el usuario: nada de vectores limpios; `art.py` elige la familia por el nombre de la base y el acabado por su nivel, y el símbolo de una gema por sus etiquetas); `assets/art/` y `assets/treemap.tsv`, de `scripts/build_art.py` con la exportación oficial del árbol. Las de divisas, materiales y gemas de linaje las descarga `pictures.py` de poe.ninja a `data/pictures/`, nunca al repositorio. No uses iconos del juego de otra procedencia, tampoco de `web.poecdn.com` (`docs/COMPLIANCE.md`).
+- Imágenes: `assets/look/*.png` son dibujos propios de `scripts/build_look.py`, y `assets/icons/`, de `scripts/build_icons.py` (aspecto pintado y gastado, como lo quiere el usuario: nada de vectores limpios; `art.py` elige la familia por el nombre de la base y el acabado por su nivel, y el símbolo de una gema por sus etiquetas); `assets/art/` y `assets/treemap.tsv`, de `scripts/build_art.py` con la exportación oficial del árbol. Las reales las descarga `pictures.py` a `data/pictures/`, nunca al repositorio: equipo y gemas, de repoe-fork con el índice `assets/pictures.tsv` (`scripts/build_pictures.py`, después de `build_tree.py`); divisas y materiales, de poe.ninja. Los dibujos propios son la reserva. No uses iconos del juego de otra procedencia, tampoco de `web.poecdn.com` (`docs/COMPLIANCE.md`).
 - CSS de GTK: el centro de un `border-image` no se pinta (va en los `-fill.png`), un fondo `repeat` más alto que su caja se desborda (`repeat-x`) y la clase `floating` es de libadwaita.
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.

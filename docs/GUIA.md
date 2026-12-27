@@ -57,7 +57,7 @@ GGG no publica los pesos. Son estimaciones de Krakenbul publicadas por [PoE2DB](
 ## Precios
 
 - **Divisas y similares:** el precio de [poe.ninja](https://poe.ninja/poe2/economy) aparece en el panel.
-- **Imágenes reales:** las divisas, los materiales de las recetas y las gemas de linaje se ven con su imagen del juego, que se descarga de poe.ninja la primera vez. El resto usa dibujos propios. Se desactiva en «Settings», con «Show game pictures».
+- **Imágenes reales:** el equipo, los únicos, las gemas, las divisas y los materiales de las recetas se ven con su imagen del juego. Se descarga la primera vez que se muestra, de repoe-fork (equipo y gemas) o de poe.ninja (divisas y materiales), y se guarda en tu equipo. Hasta entonces, y si no la hay, se ve un dibujo propio. Se desactiva en «Settings», con «Show game pictures».
 - **Equipo, también el único:** «Search on trade» abre la web oficial en tu navegador con la búsqueda puesta, para que veas a cuánto se venden los parecidos.
 
 ### Buscar en trade

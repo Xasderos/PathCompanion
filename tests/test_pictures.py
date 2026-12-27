@@ -11,8 +11,9 @@ from gi.repository import Gdk, GLib
 from pathcompanion.craft import craft
 from pathcompanion.db import open_database
 from pathcompanion.market import Market, exchange_kind
-from pathcompanion.net import PICTURES, Client, picture_path
-from pathcompanion.pictures import Pictures
+from pathcompanion.net import _ART, PICTURES, Client, picture_path
+from pathcompanion.passives import all_gems, load_rows
+from pathcompanion.pictures import Pictures, _art, art_name
 from pathcompanion.settings import save_setting
 
 LISTS = {"core": {"rates": {"exalted": 300.0}, "primary": "divine"}, "lines": [], "items": [
@@ -115,6 +116,28 @@ class PicturesTest(unittest.TestCase):
             self.assertEqual(picture_path(url), "")
         with self.assertRaises(ValueError):
             Client().picture("../x.webp", print)
+
+    def test_gear_and_gems_come_from_repoe_without_price_lists(self):
+        self.paint(art_name("", "Ruby Ring"))
+        self.paint(art_name("Metadata/Items/Gem/SkillGemAlchemistsBoon"))
+        self.assertEqual(self.client.lists, [])
+        self.assertEqual([path.rsplit("/", 1)[0] for path in self.client.pictures], ["Art/2DItems/Rings/Basetypes", "Art/2DItems/Gems/New"])
+        self.assertEqual((art_name("Abyssus", "Ruby Ring"), art_name("Nothing", ""), art_name("Divine Orb")), ("Abyssus", "", ""))
+
+    def test_the_index_covers_the_catalogue(self):
+        self.assertEqual([path for path in _art().values() if not _ART.fullmatch(path)], [])
+        self.assertEqual([row[0] for row in load_rows("gear.tsv") if not art_name(row[0])], ["The Master's Reach"])
+        self.assertEqual([gem.id for gem in all_gems() if gem.id and not art_name(gem.id)], [])
+        for path in ("Art/../x.webp", "Art/a%2e%2e/b.webp", "Art/a.png", "Art//a.webp", "Art/a b.webp"):
+            with self.assertRaises(ValueError):
+                Client().picture(path, print)
+
+    def test_skips_what_scrolled_away(self):
+        image = FakeImage()
+        self.pictures.paint(image, "Ruby Ring")
+        self.pictures.paint(image, "Abyssus")
+        self.run_pending()
+        self.assertEqual(self.client.pictures, [_art()["Abyssus"]])
 
     def test_errors_pause_and_bad_files_are_not_kept(self):
         self.client.status = 503

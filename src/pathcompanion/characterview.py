@@ -9,6 +9,7 @@ from pathcompanion.goalview import adaptive, gem_card, gem_grid
 from pathcompanion.inventory import Inventory, Tile
 from pathcompanion.itemview import column, item_view, label
 from pathcompanion.passives import load_tree
+from pathcompanion.pictures import art_name
 from pathcompanion.treeview import TreeCanvas
 from pathcompanion.upgrades import character_resistances, slot_base
 
@@ -90,7 +91,8 @@ class CharacterView(Gtk.Box):
         for slot, item in self._me.equipment.items():
             base = slot_base(slot, item)
             note = "DPS?" if slot.startswith("Weapon 1") and slot not in self._exact and not item.dps else ""
-            tiles[slot] = Tile(item.name, item.rarity.lower(), class_icon("Jewels", item.base or item.name) if slot.startswith("Jewel") else class_icon(*base, item.rarity == "Unique") if base else slot_icon(slot), note)
+            tiles[slot] = Tile(item.name, item.rarity.lower(), class_icon("Jewels", item.base or item.name) if slot.startswith("Jewel") else class_icon(*base, item.rarity == "Unique") if base else slot_icon(slot), note,
+                               art=art_name(item.name if item.rarity == "Unique" else "", item.base, base[1] if base and base[1] in item.name else ""))
         inventory = Inventory(self._pressed, self._tip)
         inventory.show_tiles(tiles)
         left = column(0, "stash")

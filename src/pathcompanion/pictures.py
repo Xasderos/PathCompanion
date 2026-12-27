@@ -1,4 +1,4 @@
-"""Imágenes reales de divisas, materiales y gemas de linaje, de poe.ninja. Condiciones en docs/COMPLIANCE.md, «Imágenes del juego».
+"""Imágenes reales del juego: equipo y gemas, de repoe-fork; divisas y materiales, de poe.ninja. Condiciones en docs/COMPLIANCE.md, «Imágenes del juego».
 
 Se guardan en data/pictures, nunca en el repositorio. Mientras no hay imagen, o si se desactivan, se ve el dibujo propio.
 """
@@ -8,10 +8,25 @@ from gi.repository import Gdk, GLib
 
 from pathcompanion.db import DEFAULT_PATH
 from pathcompanion.market import PAUSE_SECONDS, exchange_kind, plain_name
+from pathcompanion.passives import load_rows
 from pathcompanion.settings import load_settings, load_text
 
 FOLDER = DEFAULT_PATH.parent / "pictures"
 _LIST_PAUSE = 1000  # milisegundos entre dos listas recién pedidas
+_KEPT = 200  # imágenes en memoria; las demás se vuelven a leer del disco
+_loaded = {}
+
+
+def art_name(*names):
+    """El primero de esos nombres (único, base o identificador de gema) del que hay imagen en assets/pictures.tsv, o ""."""
+    names = [name.rsplit("/", 1)[-1] for name in names if name]
+    return next((name for name in names if name in _art()), "")
+
+
+def _art():
+    if "art" not in _loaded:
+        _loaded["art"] = {name: f"{path}.webp" for name, path in load_rows("pictures.tsv")}
+    return _loaded["art"]
 
 
 class Pictures:
@@ -42,7 +57,7 @@ class Pictures:
         if name in self._textures:
             self._put(image, name)
             return
-        if path:
+        if path := path or _art().get(name):
             self._paths[name] = path
         if image.get_mapped():
             self._ask(image, name)
@@ -70,6 +85,9 @@ class Pictures:
             self._busy = False
             return GLib.SOURCE_REMOVE
         name = next(iter(self._waiting))
+        if all(image.wanted != name for image in self._waiting[name]):  # al desplazar una lista, ya no se ve
+            self._forget(name)
+            return GLib.SOURCE_REMOVE
         if name in self._paths:
             self._load(name, self._paths[name])
         else:
@@ -120,8 +138,11 @@ class Pictures:
 
     def _done(self, name, texture, wait=1):
         self._textures[name] = texture
+        if len(self._textures) > _KEPT:
+            del self._textures[next(iter(self._textures))]
         for image in self._waiting.pop(name, ()):
-            self._put(image, name)
+            if image.wanted == name and texture:
+                image.set_from_paintable(texture)
         self._later(wait, self._next)
 
     def _forget(self, name):

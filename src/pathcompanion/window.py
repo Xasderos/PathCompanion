@@ -636,7 +636,7 @@ class MainWindow(Adw.ApplicationWindow):
         if online.get_active():
             market.leagues(loaded)
         pictures = switch("pictures", "Show game pictures",
-                          "Currency, crafting materials and lineage gems. Downloaded from poe.ninja when first shown, and kept on this computer.")
+                          "Gear, gems, currency and crafting materials. Downloaded from repoe-fork and poe.ninja when first shown, and kept on this computer.")
         return online, pictures, league, contact
 
     # Atajos
@@ -657,7 +657,7 @@ class MainWindow(Adw.ApplicationWindow):
         privacy = Adw.PreferencesGroup(title="Your account")
         privacy.add(text_row("No contact with the game", "It never presses keys or accesses the game's process, memory, installation or screen. "
                              "Of its folders, it only manages the .build files in BuildPlanner."))
-        privacy.add(text_row("Your data stays here", "It only connects to poe.ninja, for prices. It never asks for your password."))
+        privacy.add(text_row("Your data stays here", "It only connects to poe.ninja, for prices and pictures, and to repoe-fork, for pictures. It never asks for your password."))
         page.add(privacy)
         self._shortcuts_page.set_child(page)
 

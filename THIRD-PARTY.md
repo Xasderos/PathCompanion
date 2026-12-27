@@ -8,10 +8,10 @@ El código de PathCompanion y sus gráficos propios se publican bajo GPL-3.0-or-
 | Árbol de pasivas | `assets/tree.tsv`, `assets/treemap.tsv` | [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export), exportación oficial de GGG | El repositorio no indica licencia |
 | Arte del árbol: iconos, marcos y retratos | `assets/art/` | La misma exportación oficial | Propiedad de GGG; el repositorio no indica licencia |
 | Pesos de los modificadores | Dentro de `assets/mods.json` | Krakenbul, publicados por [PoE2DB](https://poe2db.tw/us/weightings) | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): atribución, sin uso comercial y compartir igual |
-| Modificadores, niveles y rangos | `assets/mods.json`, `assets/craft.json` | [repoe-fork](https://github.com/repoe-fork/poe2) | Repositorio MIT; no aclara los derechos sobre los datos |
+| Modificadores, niveles, rangos y rutas de imágenes | `assets/mods.json`, `assets/craft.json`, `assets/pictures.tsv` | [repoe-fork](https://github.com/repoe-fork/poe2) | Repositorio MIT; no aclara los derechos sobre los datos |
 | Gemas, equipo, runas, daño, recetas y filtros de trade | `assets/gems.tsv`, `supports.tsv`, `gemtext.tsv`, `gear.tsv`, `runes.tsv`, `damage.tsv` y parte de `tree.tsv`, `mods.json` y `craft.json` | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | MIT (texto abajo) |
 
-Las imágenes de divisas, materiales y gemas de linaje no están en el repositorio: la app las descarga de [poe.ninja](https://poe.ninja) al mostrarlas y las guarda en el equipo del usuario. Son propiedad de GGG, sin licencia explícita, y se retirarán si un titular lo pide.
+Las imágenes del equipo, las gemas, las divisas y los materiales no están en el repositorio: la app las descarga de [repoe-fork](https://repoe-fork.github.io/poe2/) (equipo y gemas, con las rutas de `assets/pictures.tsv`) y de [poe.ninja](https://poe.ninja) (divisas y materiales) al mostrarlas y las guarda en el equipo del usuario. Son propiedad de GGG, sin licencia explícita, y se retirarán si un titular lo pide.
 
 Los archivos se han adaptado: se han seleccionado, combinado y convertido de formato con los programas `scripts/build_*.py`. Más detalles en [assets/mods-LICENSE.md](assets/mods-LICENSE.md) y [assets/tree-LICENSE.md](assets/tree-LICENSE.md).
 
