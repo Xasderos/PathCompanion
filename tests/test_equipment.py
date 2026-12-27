@@ -1,11 +1,14 @@
 import base64
 import unittest
 import zlib
+from dataclasses import replace
 
 from pathcompanion import equipment
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
 from pathcompanion.pob import PobError, parse_build, parse_pob_item
+from pathcompanion.upgrades import character_resistances
+from pathcompanion.verdict import outfit_now
 from test_item import BOW, RING
 
 XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -64,6 +67,25 @@ class PobTest(unittest.TestCase):
         self.assertEqual((ring.name, ring.base, ring.level, ring.flags), ("Old Grasp", "Ruby Ring", 80, ["Corrupted"]))
         self.assertEqual(ring.totals, {"Life": 60, "Elemental Res.": 25, "Chaos Res.": 5})
         self.assertTrue(ring.approximate)
+
+    def test_catalysts_boost_only_their_modifiers(self):
+        text = ("Rarity: RARE\nOld Loop\nTopaz Ring\nCatalyst: Esh's\nCatalystQuality: 10\nImplicits: 1\n{tags:lightning,resistance}{range:0}+(20-30)% to Lightning Resistance\n"
+                "{tags:fire,lightning}{range:1}+(9-11)% to all Elemental Resistances\n{tags:lightning}+17% to Lightning Resistance\n{tags:fire}+30% to Fire Resistance\n"
+                "{tags:lightning}Adds 1 to 29 Lightning damage to Attacks\n+9 to Dexterity")
+        lines = ["+22% to Lightning Resistance", "+12% to all Elemental Resistances", "+18% to Lightning Resistance", "+30% to Fire Resistance",
+                 "Adds 1 to 31 Lightning damage to Attacks", "+9 to Dexterity"]
+        self.assertEqual([line for m in parse_pob_item(text).modifiers for line in m.lines], lines)
+
+    def test_chosen_options_are_kept_and_counted(self):
+        spec = """<Tree activeSpec="1"><Spec nodes="7855,61559"><Overrides><VariantOverride nodeId="7855" effectId="47471"/>
+                  <VariantOverride nodeId="61559" effectId="29191"/></Overrides></Spec></Tree>"""
+        with open_database(":memory:") as db:
+            equipment.import_build(db, "Prueba", parse_build(XML.replace("<Items ", spec + "<Items ")))
+            me = equipment.load_character(db, equipment.active_character(db))[1]
+        self.assertEqual(me.choices, {7855: 47471, 61559: 29191})
+        chosen, plain = character_resistances(me).values, character_resistances(replace(me, choices={})).values
+        self.assertEqual({e: chosen[e] - plain[e] for e in plain}, {"Fire": 5, "Cold": 0, "Lightning": 0, "Chaos": 0})
+        self.assertEqual(outfit_now(me).has(0, 1)[2] - outfit_now(replace(me, choices={})).has(0, 1)[2], 5)
 
 
 class EquipmentTest(unittest.TestCase):

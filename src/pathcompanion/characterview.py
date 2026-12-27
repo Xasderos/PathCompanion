@@ -20,7 +20,7 @@ def character_tree(me):
     """El árbol del personaje con la forma de una build, para dibujarlo."""
     tree = load_tree()
     entries = [{"id": tree.nodes[n].id, "weapon_set": s} for n, s in me.passives.items() if n in tree.nodes and tree.nodes[n].id]
-    return GoalTree({"ascendancy": me.ascendancy, "passives": entries}, me.class_name)
+    return GoalTree({"ascendancy": me.ascendancy, "passives": entries}, me.class_name, me.choices)
 
 
 class CharacterView(Gtk.Box):

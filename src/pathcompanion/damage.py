@@ -227,7 +227,7 @@ def _setup(me, equipment, number):
             found.lines += item_lines(item)
     for node, weapon_set in me.passives.items():
         if node in tree.nodes and weapon_set in (0, number):
-            found.lines += tree.text(node, *owners)[1].split("; ")
+            found.lines += tree.text(node, me.choices.get(node), *owners)[1].split("; ")
     return found
 
 

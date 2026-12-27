@@ -95,7 +95,7 @@ Las mismas acciones están disponibles en la terminal: `./pathcompanion help`.
 
 Muestra tu personaje activo. Si has importado varios, cámbialo pulsando su nombre.
 
-- **Equipment:** tu equipo colocado como en el inventario del juego, con los conjuntos de armas en «I» y «II». Pasa el ratón por una pieza para ver sus modificadores o púlsala para abrir sus detalles. «DPS?» indica que falta el daño de esa arma. Al lado están tus resistencias, estimadas, y la vida y las defensas que suman las piezas.
+- **Equipment:** tu equipo colocado como en el inventario del juego, con los conjuntos de armas en «I» y «II». Pasa el ratón por una pieza para ver sus modificadores o púlsala para abrir sus detalles. «DPS?» indica que falta el daño de esa arma. Al lado están tus resistencias, estimadas y sin recortar al máximo del 75 %, y la vida y las defensas que suman las piezas.
 - **Passives:** tu árbol. Arrastra para moverlo y usa la rueda para acercarlo.
 - **Gems:** tus habilidades con sus gemas de asistencia. Pasa el ratón por una gema para ver [lo que hace](#qué-hace-cada-gema).
 

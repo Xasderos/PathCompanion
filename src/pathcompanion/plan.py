@@ -372,7 +372,7 @@ class _Planner:
         return main, ascendancy
 
     def _line(self, node, weapon_set=0):
-        name, stats = self.tree.text(node, self.ascendancy, self.me.class_name)
+        name, stats = self.tree.text(node, self.me.choices.get(node), self.ascendancy, self.me.class_name)
         where = f"Weapon set {weapon_set}" if weapon_set else ""
         if "a" in self.tree.nodes[node].flags and node not in self.me.passives:
             chosen = self.outfit.choices.get(node)
@@ -601,7 +601,7 @@ class _Planner:
         wanted = {gem_name(e["id"]) for e in self.data.get("skills", [])}
         wanted |= {gem_name(e["id"]) for meta in self.metas for e in (meta, *meta.get("support_skills", []))} if wanted else set()
         skills = [s for s, own in zip(needing(self.me), self.me.skills) if not wanted or gem_name(own.gem) in wanted]
-        return Outfit(self.me.class_name, self.ascendancy, states, self.me.attributes, worn, skills)
+        return Outfit(self.me.class_name, self.ascendancy, states, self.me.attributes, worn, skills, self.me.choices)
 
     def _wearable_route(self, make, states, current, targets):
         """(ruta, pasivas añadidas para no dejar de poder llevar nada). Lo que el árbol no puede resolver queda en outfit.bonus.

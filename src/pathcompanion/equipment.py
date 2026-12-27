@@ -93,8 +93,8 @@ def import_build(db, name, build):
                 db.execute("""INSERT INTO equipped_item (character_id, slot, format, raw_text, pob_text)
                               VALUES (?, ?, 'pob', ?, ?)""", (character, slot, raw, raw))
         db.execute("DELETE FROM character_passive WHERE character_id = ?", (character,))
-        db.executemany("INSERT INTO character_passive VALUES (?, ?, ?, ?)", [
-            (character, node, weapon_set, build.attributes.get(node, "")) for node, weapon_set in build.passives.items()])
+        db.executemany("INSERT INTO character_passive VALUES (?, ?, ?, ?, ?)", [
+            (character, node, weapon_set, build.attributes.get(node, ""), build.choices.get(node, 0)) for node, weapon_set in build.passives.items()])
         db.execute("DELETE FROM character_gem WHERE character_id = ?", (character,))
         db.executemany("INSERT INTO character_gem VALUES (?, ?, ?, ?, ?)", [
             (character, number, position, gem, 0 if position else skill.level) for number, skill in enumerate(build.skills)
@@ -116,18 +116,20 @@ def load_character(db, character):
     """(nombre, Build) con lo que se sabe del personaje. El equipo ya está interpretado."""
     name, class_name, ascendancy, level = db.execute(
         "SELECT name, coalesce(class, ''), coalesce(ascendancy, ''), level FROM character WHERE id = ?", (character,)).fetchone()
-    passives, attributes = {}, {}
-    for node, weapon_set, attribute in db.execute("SELECT node, weapon_set, attribute FROM character_passive WHERE character_id = ?", (character,)):
+    passives, attributes, choices = {}, {}, {}
+    for node, weapon_set, attribute, choice in db.execute("SELECT node, weapon_set, attribute, choice FROM character_passive WHERE character_id = ?", (character,)):
         passives[node] = weapon_set
         if attribute:
             attributes[node] = attribute
+        if choice:
+            choices[node] = choice
     skills = {}
     for number, gem, gem_level in db.execute("SELECT skill, gem, level FROM character_gem WHERE character_id = ? ORDER BY skill, position", (character,)):
         if number in skills:
             skills[number].supports.append(gem)
         else:
             skills[number] = Skill(gem, level=gem_level)
-    return name, Build(class_name, ascendancy, level, load_equipment(db, character), passives, list(skills.values()), attributes)
+    return name, Build(class_name, ascendancy, level, load_equipment(db, character), passives, list(skills.values()), attributes, choices=choices)
 
 
 def load_checks(db, character, build):

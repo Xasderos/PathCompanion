@@ -339,8 +339,9 @@ def _can_pass(info):
 class GoalTree:
     """El árbol con el que acaba la build. «taken» es {pasiva: conjunto de armas}, 0 si es común."""
 
-    def __init__(self, data, class_name=""):
+    def __init__(self, data, class_name="", choices=None):
         self._data = data
+        self._choices = choices or {}  # las opciones del personaje: un .build no las dice
         self._class = class_name  # solo si no hay ascendencia que la diga
         self.tree = load_tree()
         wanted = wanted_entries(data.get("passives", []))
@@ -359,6 +360,10 @@ class GoalTree:
     @property
     def class_name(self):
         return self.tree.ascendancies[self.ascendancy][1] if self.ascendancy else self._class
+
+    def text(self, node):
+        """(nombre, efectos) de una pasiva para esta clase, con la opción elegida si se conoce."""
+        return self.tree.text(node, self._choices.get(node), self.ascendancy, self.class_name)
 
     def roots(self):
         starts = self.tree.starts

@@ -150,10 +150,11 @@ class State:
 class Outfit:
     """El personaje a lo largo del plan. Lo que ya no cumple al empezar no se le exige: puede faltar algo por interpretar."""
 
-    def __init__(self, class_name, ascendancy, states, choices, worn, skills):
+    def __init__(self, class_name, ascendancy, states, choices, worn, skills, options=None):
         self._tree = load_tree()
         self._owners = ascendancy, class_name
         self._base = self._tree.attributes.get(class_name, (0, 0, 0))
+        self._options = options or {}  # pasiva que ofrece varias opciones -> la elegida
         self.states = states
         self.choices = dict(choices)  # pasiva -> atributo
         self.worn = dict(worn)
@@ -185,7 +186,7 @@ class Outfit:
     def _node(self, node):
         """Effect de una pasiva, solo para leerlo; _NOTHING si no toca los atributos, como casi todas."""
         if node not in self._nodes:
-            lines = self._tree.text(node, *self._owners)[1].split("; ")
+            lines = self._tree.text(node, self._options.get(node), *self._owners)[1].split("; ")
             self._nodes[node] = effect_of(lines) if any(map(_line, lines)) else _NOTHING
         return self._nodes[node]
 

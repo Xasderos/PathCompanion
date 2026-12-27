@@ -41,10 +41,10 @@ class Tree:
     attributes: dict[str, tuple[int, ...]] = field(default_factory=dict)  # clase -> Strength, Dexterity e Intelligence iniciales
     respec: tuple[int, ...] = ()  # oro por devolver una pasiva a cada nivel, desde el 1
     ascendancy_factor: int = 1  # veces más que cuesta una de ascendencia
-    variants: dict[tuple[int, str], tuple[str, str]] = field(default_factory=dict)  # (pasiva, clase) -> (nombre, efectos)
+    variants: dict[tuple[int, str | int], tuple[str, str]] = field(default_factory=dict)  # (pasiva, clase u opción elegida) -> (nombre, efectos)
 
     def text(self, node, *owners):
-        """(nombre, efectos) de una pasiva, que en algunas cambian según la clase o la ascendencia."""
+        """(nombre, efectos) de una pasiva, que en algunas cambian según la opción elegida, la clase o la ascendencia."""
         found = next((self.variants[node, o] for o in owners if (node, o) in self.variants), None)
         return found or (self.nodes[node].name, self.nodes[node].stats)
 
@@ -108,6 +108,8 @@ def load_tree():
         for base, owner, name_id, name, stats in variants:
             tree.variants[int(base), owner] = (name, stats)
             tree.by_id.setdefault(name_id, int(base))
+        for node, choice, name, stats in load_rows("choices.tsv"):
+            tree.variants[int(node), int(choice)] = (name, stats)
         for key, node in tree.nodes.items():
             for other in node.near:
                 tree.nodes[other].near.add(key)

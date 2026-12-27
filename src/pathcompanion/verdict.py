@@ -2,7 +2,7 @@
 que pide la build. Solo calcula. El daño y la vida son estimaciones de damage.py. Cuándo se puede llevar lo dice moment.py.
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import base_name, template, values
 from pathcompanion.attributes import BIG, Outfit, State, put, wear
@@ -197,7 +197,7 @@ def outfit_now(me):
     ascendancy = frozenset(n for n in nodes if tree.nodes[n].ascendancy)
     worn = {slot: wear(i.name, *(slot_base(slot, i) or ("", "")), item_lines(i)) for slot, i in me.equipment.items()}
     state = State(me.level, {n: s for n, s in nodes.items() if n not in ascendancy}, ascendancy)
-    return Outfit(me.class_name, tree.find_ascendancy(me.ascendancy), [state], me.attributes, worn, needing(me))
+    return Outfit(me.class_name, tree.find_ascendancy(me.ascendancy), [state], me.attributes, worn, needing(me), me.choices)
 
 
 def wear_checks(item, me, outfit):
@@ -275,7 +275,7 @@ def _resistances(changed, me, goal, quests):
         return 0, []
     goal = goal_at(goal, me.level)
     before = character_resistances(me, quests).values
-    after = character_resistances(type(me)(me.class_name, me.ascendancy, me.level, changed, me.passives, me.skills, me.attributes), quests).values
+    after = character_resistances(replace(me, equipment=changed), quests).values
     lines, gained = [], 0
     for element in ELEMENTS:
         useful = max(0, goal - before[element]) - max(0, goal - after[element])

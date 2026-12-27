@@ -74,7 +74,7 @@ class TreeCanvas(Gtk.DrawingArea):
         found = set()
         if words:
             for node in self._nodes:
-                name, stats = self.goal.tree.text(node, self.goal.ascendancy, self.goal.class_name)
+                name, stats = self.goal.text(node)
                 if all(w in f"{name} {stats}".casefold() for w in words):
                     found.add(node)
         self._matches = found
@@ -210,7 +210,7 @@ class TreeCanvas(Gtk.DrawingArea):
         if node is None:
             return False
         goal, info = self.goal, self.goal.tree.nodes[node]
-        name, stats = goal.tree.text(node, goal.ascendancy, goal.class_name)
+        name, stats = goal.text(node)
         box = column(3, "node-tip")
         box.append(label(name, "name", "rarity-unique" if "k" in info.flags else "rarity-rare" if info.is_goal else "rarity-normal", width=38))
         for line in stats.split("; ") if stats else []:

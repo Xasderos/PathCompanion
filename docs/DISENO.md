@@ -18,7 +18,8 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 - Lo que se marca del plan son claves de `progress.keys` (`progress.py`, `plan.py`, `planview.py`; cada pasiva, gema o runa por separado), para que valgan aunque el plan se reparta de otra forma: no cambies su formato sin convertir las guardadas.
 - Huecos de asistencia (`links.py`, `plan.py`), con los niveles que dio el usuario: tres por gema desde el 30; cuatro desde el 70 y cinco desde el 85, solo en las 3 que más daño hacen; el resto, al final.
 - Las habilidades que da un objeto o la ascendencia (`granted.py`, `links.py`) abren los huecos de asistencia con su nivel, y los vacíos de una exportación de PoB (`pob.py`) se dan por no tenidos.
-- PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` (`equipment.py`, `pob.py`, `damage.py`) sustituye una pieza por el texto exacto del juego.
+- PoB no exporta el DPS de las armas, y sus objetos vienen sin aplicar el catalizador: lo aplica `parse_pob_item`. `equip` (`equipment.py`, `pob.py`, `damage.py`) sustituye una pieza por el texto exacto del juego.
+- Las pasivas que ofrecen varias opciones, como los tatuajes del cuarto acto, no dicen nada en `tree.tsv`: lo que dan sale de `Build.choices` y `assets/choices.tsv` (`pob.py`, `passives.py`, `equipment.py`). Para leer lo que da una pasiva del personaje, `Tree.text` con su opción, no `Node.stats`.
 
 ## Datos e imágenes
 

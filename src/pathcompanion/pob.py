@@ -18,6 +18,10 @@ _RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 _PROPERTIES = {"Armour", "Evasion", "Energy Shield", "Quality"}
 _COLOUR = re.compile(r"\^(?:x[0-9A-Fa-f]{6}|\d)")
 _LINK = re.compile(r"\{([\w,]+)\}")  # «{1}» en el nombre de un conjunto lo une con los que llevan lo mismo
+# Los modificadores a los que ayuda cada catalizador, por sus etiquetas en Path of Building.
+_CATALYSTS = {"Flesh": {"life"}, "Neural": {"mana"}, "Carapace": {"defences", "armour", "evasion", "energy_shield"}, "Uul-Netol's": {"physical"},
+              "Xoph's": {"fire"}, "Tul's": {"cold"}, "Esh's": {"lightning"}, "Chayula's": {"chaos"}, "Reaver": {"attack"}, "Sibilant": {"caster"},
+              "Skittering": {"speed"}, "Adaptive": {"attribute"}, "Necrotic": {"minion"}}
 _FLAGS = {"Corrupted": "Corrupted", "Twice Corrupted": "Corrupted", "Mirrored": "Mirrored", "Sanctified": "Sanctified"}
 
 
@@ -43,6 +47,7 @@ class Build:
     attributes: dict[int, str] = field(default_factory=dict)  # pasiva que da un atributo a elegir -> el elegido
     groups: list[list[str]] = field(default_factory=list)  # gemas engarzadas juntas; vacío en un personaje guardado
     comments: dict[int | str, str] = field(default_factory=dict)  # pasiva, gema o hueco -> lo que anotó el autor
+    choices: dict[int, int] = field(default_factory=dict)  # pasiva que ofrece varias opciones -> la elegida
 
 
 def parse_build(text):
@@ -104,7 +109,7 @@ class Export:
             ascendancy, class_name = load_tree().ascendancies.get(spec.get("ascendancyInternalId"), ("", class_name))
         groups = _groups(skills)
         return Build(class_name, "" if ascendancy == "None" else ascendancy, self.level, equipment,
-                     _passives(spec), _skills(groups), _attributes(spec), [[gem for gem, _ in group] for group in groups], _comments(spec, skills, items))
+                     _passives(spec), _skills(groups), _attributes(spec), [[gem for gem, _ in group] for group in groups], _comments(spec, skills, items), _choices(spec))
 
 
 def _open(text):
@@ -153,6 +158,15 @@ def _attributes(spec):
     for node in spec.iterfind("Overrides/AttributeOverride") if spec is not None else ():
         for key, name in (("strNodes", "Strength"), ("dexNodes", "Dexterity"), ("intNodes", "Intelligence")):
             found.update(dict.fromkeys(_numbers(node, key), name))
+    return found
+
+
+def _choices(spec):
+    found = {}
+    for node in spec.iterfind("Overrides/VariantOverride") if spec is not None else ():
+        passive, option = _numbers(node, "nodeId"), _numbers(node, "effectId")
+        if len(passive) == len(option) == 1:
+            found[passive[0]] = option[0]
     return found
 
 
@@ -243,7 +257,7 @@ def parse_pob_item(raw):
     item = Item("", rarity, lines[1], lines[2] if titled else "")
 
     start = next((i for i, line in enumerate(lines) if line.startswith("Implicits: ")), len(lines))
-    variant = None
+    variant, boosted, quality = None, set(), 0
     for line in lines[3 if titled else 2:start]:
         key, _, value = line.partition(": ")
         if key in _PROPERTIES:
@@ -257,8 +271,11 @@ def parse_pob_item(raw):
             item.runes = (item.runes or 0) + (value != "None")
         elif key == "Selected Variant":
             variant = value
-        elif key == "CatalystQuality":
-            item.approximate = True  # PoB guarda los valores sin el catalizador
+        elif key == "Catalyst":
+            boosted = _CATALYSTS.get(value, set())
+        elif key == "CatalystQuality" and re.fullmatch(r"[0-9]{1,3}", value):
+            quality = int(value)
+            item.approximate = True  # PoB guarda los valores sin el catalizador, que se aplica abajo
 
     count = lines[start].removeprefix("Implicits: ") if start < len(lines) else ""
     implicits = int(count) if re.fullmatch(r"[0-9]{1,3}", count) else 0  # con runas y encantamientos
@@ -273,6 +290,8 @@ def parse_pob_item(raw):
         if _RANGE.search(text) or tags.keys() & {"version", "group", "base", "corruptedRange"}:
             item.approximate = True
             text = _apply_range(text, tags.get("range"))
+        if quality and boosted & set((tags.get("tags") or "").split(",")):
+            text = _boost(text, quality)
         item.modifiers.append(Modifier("rune" if "rune" in tags else "implicit" if number < implicits else "", lines=[text]))
     return item
 
@@ -289,3 +308,13 @@ def _apply_range(text, fraction):
         return f"{float(low) + fraction * (float(high) - float(low)):.{decimals}f}"
 
     return _RANGE.sub(value, text).replace("+-", "-")
+
+
+def _boost(text, quality):
+    """La línea con lo que añade el catalizador, sin redondear hacia arriba. Solo cambia la cantidad del principio, no las condiciones."""
+    def value(match):
+        decimals = len(match[0].partition(".")[2])
+        return f"{round(float(match[0]) * 10 ** decimals) * (100 + quality) // 100 / 10 ** decimals:.{decimals}f}"
+
+    amount = re.match(r"(?:Adds \d+ to \d+|[+-]?\d+(?:\.\d+)?)(?=[% ])", text)
+    return re.sub(r"\d+(?:\.\d+)?", value, amount[0]) + text[amount.end():] if amount else text

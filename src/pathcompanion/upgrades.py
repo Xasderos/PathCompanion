@@ -110,7 +110,7 @@ def character_resistances(character, quests=None):
     for node, weapon_set in character.passives.items():
         info = tree.nodes.get(node)
         if info and weapon_set in (0, 1):
-            lines += info.stats.split("; ")
+            lines += tree.text(node, character.choices.get(node))[1].split("; ")
             known |= "f" in info.flags and not info.ascendancy
     for node, info in tree.nodes.items():
         found = resistances(info.stats) if "f" in info.flags and not info.ascendancy else {}

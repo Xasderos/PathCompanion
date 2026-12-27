@@ -1,0 +1,60 @@
+635	19007	Redblade	Grants Skill: Forge of the Molten One
+635	19993	Mutewind	Grants Skill: Tempest of the Snowy Peaks
+635	20051	Brinerot	Grants Skill: Conduit of the Stormy Seas
+3781	42427	Unravelling	Grants Unravelling
+3781	48096	Weaving Cold	Chaos Damage from Hits also Contributes to Freeze Buildup
+3781	53592	Weaving Lightning	Chaos Damage from Hits also Contributes to Shock Chance
+3781	63530	Weaving Fire	Chaos Damage from Hits also Contributes to Flammability and Ignite Magnitudes
+7855	28411	Strength Tattoo of Ngamahu	+5 to Strength
+7855	47471	Fire Tattoo of Ngamahu	+5% to Fire Resistance
+11312	176	Veil of Night	Deflected Hits do not break Stealth; Grants Skill: Into The Shadows
+11312	7897	Elusive Shade	Deflect all Hits while in Stealth; Grants Skill: Into The Shadows
+15622	9043	Target: Cadigan's Forge	+1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour; +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour; Chosen Skill has 100% increased Runic Ward Cost Efficiency and no base Reservation; Grants Skill: Conductive Runes
+15622	51605	Target: Cadigan's Forge	+1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour; +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour; Chosen Skill has 100% increased Runic Ward Cost Efficiency and no base Reservation; Grants Skill: Remnants of Kalguur
+15622	53147	Target: Cadigan's Forge	+1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour; +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour; Chosen Skill has 100% increased Runic Ward Cost Efficiency and no base Reservation; Grants Skill: Leylines
+15622	53928	Target: Cadigan's Forge	+1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour; +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour; Chosen Skill has 100% increased Runic Ward Cost Efficiency and no base Reservation; Grants Skill: Fragments Of The Past
+18158	10155	Surrender to K'Tash	Grants Skill: Covenant of K'Tash
+18158	14424	Surrender to Ghorr	Grants Skill: Covenant of Ghorr
+18158	60556	Surrender to Beidat	Grants Skill: Covenant of Beidat
+22820	53229	Sun Clan Relic	30% increased Charm Effect Duration; +1 Charm Slot
+22820	59392	Kabala Clan Relic	+1 Charm Slot; 30% increased Charm Charges gained
+30726	19496	Blackguard Training	Grants Skill: Blades of the Blackguard
+30726	49529	Pit Fighter	Grants Skill: Blood of the Arena
+30726	52303	Slumborn Cunning	Grants Skill: Sand of the Dunes
+30762	24890	Lightning Tattoo of Tawhoa	+5% to Lightning Resistance
+30762	27836	Dexterity Tattoo of Tawhoa	+5 to Dexterity
+36189	4106	Bannerlord of the Kalguur	Grants Skill: Kalguuran Standard
+36189	20710	Bannerlord of the Maraketh	Grants Skill: Maraketh Standard
+36189	21650	Bannerlord of the Karui	Grants Skill: Karui Standard
+36189	44073	Bannerlord of the Vaal	Grants Skill: Vaal Standard
+36189	55212	Bannerlord of the Ezomyte	Grants Skill: Ezomyte Standard
+42151	15108	Maligaro's Perfection	
+42151	42117	Izaro's Prototype	Grants Skill: Izaro's Prototype
+42151	54955	Cadigan's Masterwork	Grants Skill: Cadigan's Masterwork
+42416	41875	Point Blank	Projectiles deal 20% more Hit damage to targets in the first 3.5 metres of their movement, scaling down with distance travelled to reach 0% after 7 metres
+42416	59542	Far Shot	Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach 20% after 7 metres
+52121	996	Crusade of Faith	Skills which require Glory generate 3 Glory every 2 seconds; 15% more Damage while Surrounded; 15% less Damage taken while a single Rare or Unique enemy is in your Presence
+52121	48839	Crusade of Justice	Skills which require Glory generate 3 Glory every 2 seconds; 15% more Damage while a single Rare or Unique enemy is in your Presence; 15% less Damage taken while Surrounded
+52395	664	Choice of Power	Remnants you create have 50% increased effect; Remnants can be collected from 50% further away; All Flames of Chayula that you manifest are Purple
+52395	26283	Choice of Mana	Remnants you create have 50% increased effect; Remnants can be collected from 50% further away; All Flames of Chayula that you manifest are Blue
+52395	56331	Choice of Life	Remnants you create have 50% increased effect; Remnants can be collected from 50% further away; All Flames of Chayula that you manifest are Red
+52660	1322	Venom Draught of the Veil	30% increased Elemental Ailment Threshold
+52660	23584	Venom Draught of Clarity	25% increased Mana Regeneration Rate
+52660	51539	Venom Draught of Stone	25% increased Stun Threshold
+57008	14514	Abundance	Life Leech can Overflow maximum Life; 80% less amount of Life Leeched while on Full Life
+57008	25284	Bait and Switch	Deflect Hits you take if you haven't Deflected Recently; Deflecting grants a Frenzy Charge if you haven't Deflected Recently
+57008	60964	Restraint	Prevent 0.5% of Life Loss from Hits per Rage, up to a maximum of 50%, then lose; that much Life over 4 seconds; 30% less effects of Rage
+57141	9710	Bleeding Concoction	Grants Skill: Bleeding Concoction
+57141	18940	Shattering Concoction	Grants Skill: Shattering Concoction
+57141	38004	Explosive Concoction	Grants Skill: Explosive Concoction
+57141	56618	Fulminating Concoction	Grants Skill: Fulminating Concoction
+57141	58379	Acidic Concoction	Grants Skill: Acidic Concoction
+60287	32952	Bolstering Implants	+2 to Level of all Skills with a Strength requirement
+60287	37397	Neurological Implants	+2 to Level of all Skills with an Intelligence requirement
+60287	63259	Motoric Implants	+2 to Level of all Skills with a Dexterity requirement
+61559	29191	Intelligence Tattoo of Tasalio	+5 to Intelligence
+61559	37405	Cold Tattoo of Tasalio	+5% to Cold Resistance
+61963	28333	Rakiata's Lesson	+15% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 12% of Evasion Rating; 12% faster start of Energy Shield Recharge
+61963	53541	Kaom's Lesson	30% increased Armour, Evasion and Energy Shield
+64768	37114	Goddess of Justice	30% increased Life Recovery from Flasks
+64768	57480	Goddess of Justice	30% increased Mana Recovery from Flasks
