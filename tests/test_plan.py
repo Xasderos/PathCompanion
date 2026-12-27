@@ -10,7 +10,7 @@ from pathcompanion.item import Item, Modifier
 from pathcompanion.passives import Budget, ascendancy_order, Node, Tree, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
 from pathcompanion.plan import _Planner, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
-from pathcompanion.progress import achieved
+from pathcompanion.progress import achieved, keys, read
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.sources import tier
 from pathcompanion.trade import can_search, prepare
@@ -784,6 +784,18 @@ class EarlyTreeTest(unittest.TestCase):
         self.assertEqual(changed.without(set(), set())[0], set())
         gem = next(s.key for s in steps(plan) if s.title == "Get Slicing Winds")  # el cambio se propone por ella
         self.assertEqual(changed.without(set(), set(), nodes)[0], {"gear:Helmet", gem})
+
+    def test_a_change_waits_when_nothing_else_asks_for_it(self):
+        plan = self.plan("Dexterity", 1)
+        swap = next(s for s in steps(plan) if s.key.startswith("swap:"))
+        gem = next(s for s in steps(plan) if s.title == "Get Slicing Winds")
+        helmet = next(s for s in steps(plan) if s.key.startswith("gear:Helmet:"))  # más adelante, también exige esa fuerza
+        for some in ([gem], [helmet]):
+            self.assertEqual(read(plan, set(), {k for s in some for k in keys(s)}).steps[swap.key].status, "ready")
+        view = read(plan, set(), {k for s in (gem, helmet) for k in keys(s)})
+        self.assertEqual((view.steps[swap.key].status, view.steps[swap.key].after), ("postponed", helmet.title))
+        self.assertEqual([s for _, s in view.postponed], [gem, helmet])
+        self.assertIn(swap.title, view.along[helmet.key])
 
     def test_the_build_says_what_to_do_with_each_thing(self):
         plan = self.plan("Intelligence", 2)

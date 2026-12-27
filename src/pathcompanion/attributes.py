@@ -187,6 +187,9 @@ class Outfit:
         self.passing = []  # [Coming] provisionales: nada cuenta con ellas. Las de una misma clave son alternativas
         self.gem_steps = []  # [GemStep] en el orden del plan
         self.gem_help = []  # [(clave del paso, primer momento, último, atributo, cantidad)] que se busca fuera para las gemas
+        self.pieces = []  # [(estado, nivel, Coming)] con las que cuenta el plan, en el orden en que se ponen
+        self.moments = []  # [(estado, nivel, [(habilidad, lo que exige, claves)], [(lo que suma una de asistencia, claves)])]; el primero, sin gemas nuevas
+        self._asked = {}  # lo ya calculado por «margins_without»
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
         self._cache, self._effects, self._nodes, self._gem_needs = {}, {}, {}, {}
         self._slack, self._baseline = {}, {}
@@ -431,13 +434,8 @@ class Outfit:
                     better.append((coming, less))
         return worse, better
 
-    def without(self, nodes, keys, unchanged=()):
-        """Lo que no se puede hacer aún si se dejan para más adelante esas pasivas y las piezas y gemas del plan con esas claves,
-        y si en las de «unchanged» no se cambia el atributo.
-
-        ({clave de cada paso cuya pieza o gemas no se podrían usar}, primer estado del árbol en el que faltaría algo para el equipo o None,
-        [{pasivas que quedan sin conexión} en cada estado])
-        """
+    def _less(self, nodes, unchanged):
+        """(el mismo personaje sin esas pasivas ni las que quedan sin conexión, y sin cambiar el atributo de «unchanged»; [las que quedan sin conexión] por estado)"""
         other, start = Outfit.__new__(Outfit), self._tree.starts.get(self._owners[1])
         vars(other).update(vars(self))  # comparte lo que no depende del árbol
         other.choices = self.choices | {n: self._swapped[n] for n in unchanged if n in self._swapped}
@@ -450,6 +448,32 @@ class Outfit:
                 gone = set(connected(self._tree, start, state.passives)) - nodes - set(connected(self._tree, start, left))
             lost.append(gone)
             other.states.append(State(state.level, {n: s for n, s in left.items() if n not in gone}, state.ascendancy - nodes))
+        return other, lost
+
+    def margins_without(self, nodes, keys, unchanged):
+        """[(nivel, [lo que sobra de cada atributo o, en negativo, lo que falta])] en cada momento del plan sin esas pasivas, piezas, gemas ni cambios."""
+        case = frozenset(nodes), frozenset(keys), frozenset(unchanged)
+        if case not in self._asked:
+            other, found = self._less(set(nodes), unchanged)[0], []
+            for index, level, skills, supports in self.moments:
+                worn = self.worn
+                for first, start, coming in self.pieces:
+                    if first <= index and start <= level and coming.key not in keys:
+                        worn = put(worn, coming.slot, coming.piece)
+                asked = [(name, needs) for name, needs, where in skills if not keys & where]
+                total = tuple(map(sum, zip((0, 0, 0), *(n for n, where in supports if not keys & where))))
+                found.append((level, [left for left, _ in other.margin(index, worn, asked, total)]))
+            self._asked[case] = found
+        return self._asked[case]
+
+    def without(self, nodes, keys, unchanged=()):
+        """Lo que no se puede hacer aún si se dejan para más adelante esas pasivas y las piezas y gemas del plan con esas claves,
+        y si en las de «unchanged» no se cambia el atributo.
+
+        ({clave de cada paso cuya pieza o gemas no se podrían usar}, primer estado del árbol en el que faltaría algo para el equipo o None,
+        [{pasivas que quedan sin conexión} en cada estado])
+        """
+        other, lost = self._less(nodes, unchanged)
 
         def more(after, before):
             return any(n > before.get(a, 0) for a, n in after.items())

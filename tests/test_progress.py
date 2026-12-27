@@ -206,6 +206,32 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual((state.status, state.after), (POSTPONED, need.title))
         self.assertEqual(read(made, {need.key}, set()).steps[gem.key].status, READY)
 
+    def needy(self, *gems, slots=(), level=58, **options):
+        tree = grow(START, 20)
+        return make_plan(Build("Ranger", "", level, {}, tree, []), build(tree, skills=[{"id": GEMS + g} for g in gems], inventory_slots=list(slots)), **options)
+
+    def test_what_only_served_a_postponed_gem_goes_with_it(self):
+        made = self.needy("SkillGemSlicingWinds")
+        needs = [s for s in steps(made) if s.key.startswith("gem-attributes:")]
+        gem = next(s for s in steps(made) if s.title == "Get Slicing Winds")
+        self.assertTrue(needs)
+        view = read(made, set(), {gem.key})
+        self.assertEqual({(view.steps[s.key].status, view.steps[s.key].after) for s in needs}, {(POSTPONED, gem.title)})
+        self.assertEqual(([s for _, s in view.postponed], view.along[gem.key]), ([gem], [s.title for s in needs]))
+        # Si la gema ya se tiene, lo que pide sigue haciendo falta.
+        self.assertNotIn(POSTPONED, {s.status for s in read(made, {gem.key}).steps.values()})
+
+    def test_a_shared_need_stays_until_nothing_asks_for_it(self):
+        made = self.needy("SkillGemSlicingWinds", "SkillGemEarthquake")
+        gems = [next(s for s in steps(made) if s.title == f"Get {n}") for n in ("Slicing Winds", "Earthquake")]
+        needs = [s for s in steps(made) if s.key.startswith("gem-attributes:") and "Strength" in s.title]
+        self.assertTrue(needs)
+        for gem in gems:
+            view = read(made, set(), {gem.key})
+            self.assertIn(False, {view.steps[s.key].status == POSTPONED for s in needs}, gem.title)
+        view = read(made, set(), {g.key for g in gems})
+        self.assertEqual({view.steps[s.key].status for s in needs}, {POSTPONED})
+
     def test_the_rest_of_a_skill_follows_it(self):
         skill = Step("skill:X:A", "Get X", lines=[("A", "")], parts=["gem:X:A"])
         extra, rare = Step("sockets:X:3:B", "X: 3 support sockets", lines=[("Add B", "")], parts=["gem:X:B"]), Step("lineage:X:C", "X: get C", late=True)

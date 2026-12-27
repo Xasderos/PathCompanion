@@ -352,7 +352,11 @@ En cada paso puede poner:
 
 **Posponer.** El botón del reloj deja para más adelante un paso o una sola de sus partes (una pasiva, una gema…), en la ventana y en el panel sobre el juego. Lo pospuesto sale de «Do next», no te retiene en su fase y queda en la lista «Postponed» de la ventana, pero sigue contando como pendiente. «Resume» o la flecha lo recuperan; marcarlo como hecho, también.
 
-Al posponer algo se pospone también lo que lo necesita, que lo dice con «Postponed with: X» y vuelve solo al recuperarlo: las pasivas a las que se llega por ella, las runas de esa pieza, las pasivas que gastan los puntos de esa devolución, lo que sigue a esa prueba de ascendencia, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. También las piezas provisionales y las que solo dan resistencias, y los pasos de gemas que se quedarían sin los atributos que exigen al nivel al que el plan las cuenta; de varias opciones para un hueco, basta con que puedas llevar una. Las gemas nunca detienen el árbol, porque siempre puedes usarlas a un nivel menor. El plan sigue contando con que harás lo pospuesto.
+Al posponer algo se pospone también lo que lo necesita, que lo dice con «Postponed with: X» y vuelve solo al recuperarlo: las pasivas a las que se llega por ella, las runas de esa pieza, las pasivas que gastan los puntos de esa devolución, lo que sigue a esa prueba de ascendencia, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. También las piezas provisionales y las que solo dan resistencias, y los pasos de gemas que se quedarían sin los atributos que exigen al nivel al que el plan las cuenta; de varias opciones para un hueco, basta con que puedas llevar una. 
+
+También se pospone lo que solo hacía falta para ello: si dejas para más adelante una pieza o una gema, los pasos que consiguen atributos para ella («Get +X for your gems» y los cambios de atributo de tus pasivas) esperan con ella, salvo que los necesite otra cosa que sigue en el plan. Las pasivas de la build no, porque la build las pide de todas formas.
+
+Las gemas nunca detienen el árbol, porque siempre puedes usarlas a un nivel menor. El plan sigue contando con que harás lo pospuesto.
 
 **Lo que se marca solo.** Al equipar un objeto en la app o actualizar el personaje en Path of Building, los pasos conseguidos desaparecen del plan y salen resumidos en «Achieved since you last looked», hasta que pulses «Got it».
 

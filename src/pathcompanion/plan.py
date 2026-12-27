@@ -147,6 +147,8 @@ class _GemUse:
     end: int
     support: bool
     level: int | None = None  # el que tiene ahora la habilidad; None si aún no se tiene
+    owner: str = ""  # la habilidad en la que va engarzada
+    fixed: bool = False  # si es de linaje y mientras tanto la sustituye otra parecida
 
 
 def wanted_entries(entries, level=0):
@@ -371,6 +373,7 @@ class _Planner:
                 if seen[part] > 1:
                     step.parts[i] = f"{part}#{seen[part]}"
         outfit.gem_steps = self._gem_demands(phases)
+        outfit.pieces, outfit.moments = self._pieces(), self._demands(phases)
         return Plan(phases, self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
                     [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits,
                     {self._gear_key(g): g.title for g in self.wanted_gear if g.owned}, self.sockets, dict(self.swaps), set(self.kept_passives) - set(target))
@@ -1147,7 +1150,7 @@ class _Planner:
         owned = {}
         for skill in self.me.skills:
             owned[gem_name(skill.gem)] = max(skill.level, owned.get(gem_name(skill.gem), 0))
-        gem = find_gem(item.entry["id"])
+        gem, name = find_gem(item.entry["id"]), gem_name(item.entry["id"])
         if gem and not (grant and grant.item):  # la que da un objeto no exige los de su gema
             self.gem_uses.append(_GemUse(gem, level, item.end, False, owned.get(gem.name)))
         names = [gem_name(s.entry["id"]) for s in asked]
@@ -1157,13 +1160,13 @@ class _Planner:
                 continue
             start, end = max(level, support.start, self.sockets.get(id(support.entry), 0)), min(item.end, support.end)
             if gem.kind not in ("s", "l"):  # una habilidad dentro de una metagema
-                self.gem_uses.append(_GemUse(gem, max(start, gem.level), end, False, owned.get(gem.name)))
+                self.gem_uses.append(_GemUse(gem, max(start, gem.level), end, False, owned.get(gem.name), name))
                 continue
             if gem.kind == "l" and start < self.lineage:
                 if easier := self._meanwhile(support.entry["id"], names):
-                    self.gem_uses.append(_GemUse(easier[-1], start, min(end, self.lineage - 1), True))
+                    self.gem_uses.append(_GemUse(easier[-1], start, min(end, self.lineage - 1), True, owner=name))
                 start = self.lineage
-            self.gem_uses.append(_GemUse(gem, start, end, True))
+            self.gem_uses.append(_GemUse(gem, start, end, True, owner=name, fixed=gem.kind == "l" and bool(self._meanwhile(support.entry["id"], names))))
 
     def _gem_needs(self, level):
         """([(gema, su nivel, lo que exige)], [gemas de asistencia], lo que suman estas) de la build a un nivel del personaje.
@@ -1241,12 +1244,42 @@ class _Planner:
             found.append(GemStep(step.key, first, level - now, skill(rest.partition(":")[0]) if kind == "skill" else nothing, parts))
         return found
 
-    def _dressing(self):
-        """Función que da el equipo que llevaría en un estado del árbol y a un nivel, con las piezas del plan ya puestas."""
+    def _demands(self, phases):
+        """Lo que se exige en cada momento del plan y qué pasos lo consiguen (Outfit.moments), para saber qué deja de hacer falta al posponerlos."""
+        got, parts = {}, {}
+        for step in (s for phase in phases for s in phase.steps):
+            kind, _, rest = step.key.partition(":")
+            if kind == "skill" and step.title.startswith("Get "):
+                got.setdefault(rest.partition(":")[0], step.key)
+            if kind == "lineage":
+                parts.setdefault(rest, step.key)
+            for part in step.parts:
+                if part.startswith("gem:"):
+                    parts.setdefault(part[4:].partition("#")[0], part)
+
+        def where(use):
+            """Las claves sin las que esa gema no se usaría."""
+            own = parts.get(f"{use.owner}:{use.gem.name}") if use.owner and not use.fixed else None
+            return {key for key in (own, got.get(use.owner or use.gem.name)) if key}
+
+        found = [(index, level, [], []) for index, level, *_ in self.moments[:1]]
+        for index, level, *_ in self.moments[1:]:
+            uses = [u for u in self.gem_uses if u.start <= level <= u.end]
+            needs = {gem.name: needs for gem, _, needs in self._gem_needs(level)[0]}
+            found.append((index, level, [(u.gem.name, needs[u.gem.name], where(u)) for u in uses if not u.support],
+                          [(support_needs([u.gem]), where(u)) for u in uses if u.support]))
+        return found
+
+    def _pieces(self):
+        """[(estado del árbol, nivel, Coming)] de las piezas con las que cuenta el plan, en el orden en que se ponen."""
         starts = {self._gear_key(g): MAX_LEVEL if g.late else g.level for g in self.wanted_gear}
         pieces = [(c.first, starts.get(c.key, c.level), c) for c in self.placed]
         pieces += [(f.index, f.level, f.coming) for f in self.fits if self._before_final(f)]
-        pieces.sort(key=lambda p: (p[1], p[0]))
+        return sorted(pieces, key=lambda p: (p[1], p[0]))
+
+    def _dressing(self):
+        """Función que da el equipo que llevaría en un estado del árbol y a un nivel, con las piezas del plan ya puestas."""
+        pieces = self._pieces()
         wearing = {slot: self._worn(slot, item) for slot, item in self.me.equipment.items()}
 
         def dressed(index, level):

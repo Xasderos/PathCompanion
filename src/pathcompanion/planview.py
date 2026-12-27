@@ -168,7 +168,7 @@ class PlanDialog(Adw.Dialog):
         self._doubts = Adw.PreferencesGroup(title="Check these again", description=(
             "You ticked them and your character was updated afterwards, but it still does not show them."))
         self._next = Adw.PreferencesGroup(title="Do next")
-        self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What needs them is postponed too, until you resume them.")
+        self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What needs them, or was only needed for them, is postponed too until you resume them.")
         self._summary = Adw.PreferencesGroup(title="Progress", description=(
             "Equip an item here or update the character in Path of Building and its steps complete by themselves. Tick the others as you go."))
         for group in (self._news, self._doubts, self._next, self._later, self._summary):
@@ -331,7 +331,7 @@ class PlanDialog(Adw.Dialog):
             self.reload()
             if postponed:
                 more = sum(map(len, self._view.along.values())) - before
-                also = f", and {more} {'step that needs' if more == 1 else 'steps that need'} it" if more > 0 else ""
+                also = f", and {more} related {'step' if more == 1 else 'steps'}" if more > 0 else ""
                 self.toast(f"Postponed: {title}{also}", lambda: self._put_off(title, some, False))
             return GLib.SOURCE_REMOVE
 

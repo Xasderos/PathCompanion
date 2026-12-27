@@ -1,6 +1,7 @@
 """Cómo va el plan: qué pasos están hechos, cuáles se pueden hacer ya, qué ha confirmado el personaje y qué marcas no cuadran. Solo calcula."""
 from dataclasses import dataclass, field
 
+from pathcompanion.attributes import ATTRIBUTES
 from pathcompanion.passives import load_tree
 from pathcompanion.plan import gem_name
 
@@ -120,6 +121,91 @@ def _held(plan, aside):
     return held
 
 
+def _spread(plan, checks, aside, by_key):
+    """({clave de un paso: lo que conviene hacer antes, de «_before»}, {clave: el pospuesto que lo arrastra, porque lo necesita})"""
+    def finished(step):
+        return all(key in checks for key in keys(step))
+
+    def put_off(step):
+        return not finished(step) and all(key in checks or key in aside for key in keys(step))
+
+    held = _held(plan, aside)
+    # Una pasiva pospuesta no detiene el árbol, salvo lo que dependa de ella («held»); una devolución sí, porque hacen falta sus puntos.
+    tree_phase, stuck = None, []
+    for phase in plan.phases:
+        stuck = [s for s in phase.steps if phase.moves and not finished(s) and (
+            s.key.startswith("out:") or s.key.startswith("in:") and not put_off(s) and s.key not in held)]
+        if stuck:
+            tree_phase = phase
+            break
+    needs = {step.key: _before(step, phase, by_key, finished, tree_phase if phase.moves else None, stuck) for phase in plan.phases for step in phase.steps}
+    # Posponer un requisito pospone lo que lo necesita. No se guarda: al recuperarlo, vuelve todo.
+    dragged = {key: step for key, step in held.items() if not finished(by_key[key]) and not put_off(by_key[key])}
+    # Los huecos y las gemas de linaje de una habilidad, si aún no se ha conseguido nada de ella.
+    skills = {step.key.split(":")[1]: step for step in by_key.values() if step.key.startswith("skill:") and step.title.startswith("Get ")
+              and not any(key in checks for key in keys(step))}
+    follows = {key: skills[name] for key in by_key if key.startswith(("sockets:", "lineage:")) and (name := key.split(":")[1]) in skills}
+    growing = True
+    while growing:
+        growing = False
+        for key, step in by_key.items():
+            if key in dragged or finished(step) or put_off(step):
+                continue
+            first = next((s for some in (*(some for _, some in needs[key]), [follows[key]] if key in follows else []) for s in some if put_off(s) or s.key in dragged), None)
+            if first:
+                dragged[key] = dragged.get(first.key, first)
+                growing = True
+    return needs, dragged
+
+
+def _idle(plan, checks, aside, dragged, idle, by_key):
+    """{clave de un paso que solo consigue atributos: el pospuesto por el que ya no hacen falta por ahora}, sin repetir los de «idle»."""
+    outfit = plan.outfit
+    if not aside or not outfit or not outfit.moments:
+        return {}
+    steps = [s for s in by_key.values() if s.key.startswith(("swap:", "gem-attributes:")) and not all(key in checks or key in aside for key in keys(s))]
+    if not steps:
+        return {}
+    waiting = aside | {part for key in dragged for part in by_key[key].parts if part not in checks}
+    nodes = {int(key.split(":")[1]) for key in waiting if key.startswith("take:")}
+    unchanged = {int(key.split(":")[1]) for key in aside if key.startswith("swap:")}
+    groups = {}  # clave de cada pospuesto por el usuario -> las suyas y las de lo que arrastra
+    for step in by_key.values():
+        some = aside.intersection(keys(step))
+        whole = step.key in dragged or some and all(key in checks or key in aside for key in keys(step))
+        if some or whole:
+            root = dragged.get(step.key, step)
+            root = idle.get(root.key, root)
+            groups.setdefault(root.key, set()).update(some, {step.key, *step.parts} - checks if whole else ())
+
+    def needed(step, gone):
+        """Si sin ese paso faltaría algo para lo que no se ha pospuesto («gone»)."""
+        before = outfit.margins_without(nodes, gone, unchanged)
+        if step.key.startswith("swap:"):
+            swaps = {int(key.split(":")[1]) for key in keys(step) if key not in checks}
+            after = outfit.margins_without(nodes, gone, unchanged | swaps)
+            return any(b < min(0, a) for (_, old), (_, new) in zip(before, after) for a, b in zip(old, new))
+        return any(margin[ATTRIBUTES.index(attribute)] < 0 for key, first, last, attribute, _ in outfit.gem_help if key == step.key
+                   for level, margin in before[1:] if first <= level - plan.level <= last)
+
+    everything, found = set().union(*groups.values()), {}
+    for step in steps:
+        if not needed(step, set()) or needed(step, everything):
+            continue
+        # Tampoco puede ser lo que permite usar una pieza provisional, con las que no cuenta «moments».
+        swaps = {int(key.split(":")[1]) for key in keys(step) if key.startswith("swap:") and key not in checks}
+        extra = outfit.without(nodes, everything | {step.key}, unchanged | swaps)[0] - outfit.without(nodes, everything, unchanged)[0]
+        if extra - everything:
+            continue
+        gone = set()
+        for key, some in groups.items():  # el último sin el que aún hacía falta
+            gone |= some
+            if not needed(step, gone):
+                found[step.key] = by_key[key]
+                break
+    return found
+
+
 def _why(step, piece):
     kind = step.key.partition(":")[0]
     if step.optional:
@@ -146,33 +232,17 @@ def read(plan, checks, postponed=frozenset()):
         """Si no queda nada por hacer en él salvo lo pospuesto."""
         return not finished(step) and all(key in checks or key in aside for key in keys(step))
 
-    held = _held(plan, aside)
-    replaced = {step.slot for step in by_key.values() if step.optional and finished(step)}
-    # Una pasiva pospuesta no detiene el árbol, salvo lo que dependa de ella («held»); una devolución sí, porque hacen falta sus puntos.
-    tree_phase, stuck = None, []
-    for phase in plan.phases:
-        stuck = [s for s in phase.steps if phase.moves and not finished(s) and (
-            s.key.startswith("out:") or s.key.startswith("in:") and not put_off(s) and s.key not in held)]
-        if stuck:
-            tree_phase = phase
+    # Lo que solo hacía falta para lo pospuesto también se pospone, y eso puede cambiar de qué depende lo demás.
+    chosen, idle = set(aside), {}
+    while True:
+        needs, dragged = _spread(plan, checks, aside, by_key)
+        found = _idle(plan, checks, aside, dragged, idle, by_key)
+        if not found:
             break
-    needs = {step.key: _before(step, phase, by_key, finished, tree_phase if phase.moves else None, stuck) for phase in plan.phases for step in phase.steps}
-    # Posponer un requisito pospone lo que lo necesita. No se guarda: al recuperarlo, vuelve todo.
-    dragged = {key: step for key, step in held.items() if not finished(by_key[key]) and not put_off(by_key[key])}
-    # Los huecos y las gemas de linaje de una habilidad, si aún no se ha conseguido nada de ella.
-    skills = {step.key.split(":")[1]: step for step in by_key.values() if step.key.startswith("skill:") and step.title.startswith("Get ")
-              and not any(key in checks for key in keys(step))}
-    follows = {key: skills[name] for key in by_key if key.startswith(("sockets:", "lineage:")) and (name := key.split(":")[1]) in skills}
-    growing = True
-    while growing:
-        growing = False
-        for key, step in by_key.items():
-            if key in dragged or finished(step) or put_off(step):
-                continue
-            first = next((s for some in (*(some for _, some in needs[key]), [follows[key]] if key in follows else []) for s in some if put_off(s) or s.key in dragged), None)
-            if first:
-                dragged[key] = dragged.get(first.key, first)
-                growing = True
+        idle |= found
+        aside |= {key for name in found for key in keys(by_key[name]) if key not in checks}
+    dragged = {key: idle.get(step.key, step) for key, step in dragged.items() if key not in idle} | idle
+    replaced = {step.slot for step in by_key.values() if step.optional and finished(step)}
 
     def resting(step):
         return put_off(step) or step.key in dragged
@@ -217,7 +287,7 @@ def read(plan, checks, postponed=frozenset()):
     current = next((n for n, _ in [*listed, *later]), left[0] if left else 0)
     view = Overview(states, phases, current, listed[:MAX_NEXT], sum(p.done for p in phases), sum(p.total for p in phases))
     view.unconfirmed = sum(bool(area(key)) for step in by_key.values() for key in keys(step) if key in checks)
-    view.postponed = [(n, s) for n, s in order if states[s.key].postponed and states[s.key].status != SPARE]
+    view.postponed = [(n, s) for n, s in order if chosen.intersection(keys(s)) and states[s.key].status != SPARE]
     for key, step in dragged.items():
         if states[key].status == POSTPONED:
             view.along.setdefault(step.key, []).append(by_key[key].title)
