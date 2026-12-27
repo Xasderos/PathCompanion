@@ -68,10 +68,16 @@ def grants(me, wanted=(), rows=()):
     found = {}
     for gem in filter(_own, map(find_gem, (*(s.gem for s in me.skills), *wanted))):
         found[gem.name] = Grant("", True)
-    for node, info in load_tree().nodes.items():
-        for stat in info.stats.split("; ") if info.ascendancy else ():
-            if (m := _NODE.fullmatch(stat)) and _clean(m[1]) in found:
-                found[_clean(m[1])] = Grant(info.name, node in me.passives)
+    tree = load_tree()
+    passives = [(node, 0, info.name, info.stats) for node, info in tree.nodes.items() if info.ascendancy]
+    passives += [(node, option, *text) for (node, option), text in tree.variants.items() if isinstance(option, int) and tree.nodes[node].ascendancy]
+    for node, option, title, stats in passives:
+        for stat in stats.split("; "):
+            if not (m := _NODE.fullmatch(stat)) or (name := _clean(m[1])) not in found:
+                continue
+            owned = node in me.passives and option in (0, me.choices.get(node, 0))
+            if owned or not (found[name].by and found[name].owned):  # varias opciones pueden dar la misma
+                found[name] = Grant(f"{title}, an option of {tree.nodes[node].name}" if option else title, owned)
     for lines in rows:
         for line in lines:
             m = _ITEM.fullmatch(line)

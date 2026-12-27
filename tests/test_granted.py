@@ -63,6 +63,27 @@ class GrantedTest(unittest.TestCase):
         found = grants(self.me(40, passives={node: 0}), ids)["Temporal Rift"]
         self.assertEqual((found.owned, found.item, found.by), (True, False, "Footprints in the Sand"))
 
+    def test_ascendancy_options(self):
+        tree = load_tree()
+        node, options = next((n, {t[1].removeprefix("Grants Skill: "): o for (m, o), t in tree.variants.items() if m == n})
+                             for (n, _), text in tree.variants.items() if text[1] == "Grants Skill: Sand of the Dunes")
+        me = self.me(40, passives={node: 0})
+        me.choices = {node: options["Blood of the Arena"]}
+        found = grants(me, [IDS["Sand of the Dunes"], IDS["Blood of the Arena"]])
+        self.assertEqual((found["Sand of the Dunes"].owned, found["Blood of the Arena"].owned), (False, True))
+        step = self.steps(me, skill("Sand of the Dunes", *DAMAGE))["Get Sand of the Dunes"]
+        self.assertIn("Granted by Slumborn Cunning, an option of Formative Years", step[1])
+        me.choices = {node: options["Sand of the Dunes"]}
+        self.assertIn("Adjust Sand of the Dunes", self.steps(me, skill("Sand of the Dunes", *DAMAGE)))
+
+    def test_options_that_give_the_same_skill(self):
+        both = [k for k, text in load_tree().variants.items() if text[1].endswith("Grants Skill: Into The Shadows")]
+        self.assertGreater(len(both), 1)
+        for node, option in both:
+            me = self.me(40, passives={node: 0})
+            me.choices = {node: option}
+            self.assertTrue(grants(me, [IDS["Into The Shadows"]])["Into The Shadows"].owned)
+
     def test_import_keeps_those_with_supports(self):
         gem, support = f'<Gem gemId="{IDS["Bow Shot"]}" level="17"/>', f'<Gem gemId="{IDS["Chain I"]}"/>'
         node = ElementTree.fromstring(f'<S><Skill source="Default Attack">{gem}{support}</Skill><Skill source="Default Attack">{gem}</Skill></S>')

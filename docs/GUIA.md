@@ -276,6 +276,7 @@ El plan no pide desde el principio las cinco gemas de asistencia de cada habilid
 - Si una habilidad ya lleva más gemas de asistencia, el plan cuenta con esos huecos. Path of Building no exporta los vacíos: da por hecho que no los tienes, salvo los dos con los que sale toda gema.
 - **Habilidades que da un objeto, la ascendencia o el propio tipo de arma** (la de un bastón, un ataque básico, «Parry», «Raise Shield»): sus huecos se abren solos, sin orbes, con el nivel de la habilidad: tres al 10, cuatro al 15 y cinco al 20. No cuentan entre las gemas principales.
   - Las de la ascendencia y los ataques básicos suben contigo: equivale a los niveles 36, 64 y 90 de personaje.
+  - Si la da una opción de una pasiva de ascendencia y tienes elegida otra, el plan dice «Get …» y qué opción la da.
   - La de un objeto tiene el nivel del objeto. Para abrir otro hueco, el plan te pide uno que la dé a más nivel, desde el nivel de personaje que lo permite. No cuentan los «+N to Level of…».
   - De Path of Building solo se importan las que llevan gemas de asistencia.
 - En el `.build`, cada gema de asistencia aparece al nivel de su hueco. Las del final salen a los niveles 90 y 95, orientativos.
