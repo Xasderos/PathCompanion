@@ -346,13 +346,13 @@ En cada paso puede poner:
 | «Optional» | Una pieza provisional cuando la de la build ya está a tu alcance: solo compensa si tardas en conseguirla. |
 | «Not needed» | Has marcado otra pieza que ya cubre ese hueco. |
 | «2 of 5» | Está a medias. Si además has pospuesto alguna parte, dice cuántas. |
-| «Postponed» | Lo has dejado para más adelante. |
+| «Postponed» | Lo has dejado para más adelante, o necesita algo que has pospuesto («Postponed with: X»). |
 
 **Marcar.** Las pasivas, gemas, runas y recompensas de un paso tienen cada una su casilla, así que puedes marcarlas según las consigues; con todas, el paso queda hecho. Las marcas se conservan aunque cambies el número de pasivas por fase. Al completar una fase, un aviso dice cuál es la siguiente y permite deshacerlo.
 
 **Posponer.** El botón del reloj deja para más adelante un paso o una sola de sus partes (una pasiva, una gema…), en la ventana y en el panel sobre el juego. Lo pospuesto sale de «Do next», no te retiene en su fase y queda en la lista «Postponed» de la ventana, pero sigue contando como pendiente. «Resume» o la flecha lo recuperan; marcarlo como hecho, también.
 
-Lo que depende de algo pospuesto espera y lo dice con «First: X»: las pasivas a las que se llega por ella, las runas de esa pieza, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. No se comprueban así las piezas provisionales ni las gemas: el plan sigue contando con que harás lo pospuesto.
+Al posponer algo se pospone también lo que lo necesita, que lo dice con «Postponed with: X» y vuelve solo al recuperarlo: las pasivas a las que se llega por ella, las runas de esa pieza, las pasivas que gastan los puntos de esa devolución, lo que sigue a esa prueba de ascendencia, o las piezas de la build y las pasivas con las que te faltarían atributos para llevar todo el equipo. No se comprueban así las piezas provisionales ni las gemas: el plan sigue contando con que harás lo pospuesto.
 
 **Lo que se marca solo.** Al equipar un objeto en la app o actualizar el personaje en Path of Building, los pasos conseguidos desaparecen del plan y salen resumidos en «Achieved since you last looked», hasta que pulses «Got it».
 

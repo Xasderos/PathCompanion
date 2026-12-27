@@ -80,7 +80,8 @@ class OverviewTest(unittest.TestCase):
         made = plan(("Gear", [belt, boots]), ("Runes", [rune]))
         view = read(made, set(), {belt.key})
         self.assertEqual(([s for _, s in view.next], view.steps[belt.key].status, view.postponed), ([boots], POSTPONED, [(0, belt)]))
-        self.assertEqual((view.steps[rune.key].status, view.steps[rune.key].after, view.done, view.total), (WAITING, belt.title, 0, 3))
+        self.assertEqual((view.steps[rune.key].status, view.steps[rune.key].after, view.done, view.total), (POSTPONED, belt.title, 0, 3))
+        self.assertEqual((view.along, read(made, set()).steps[rune.key].status), ({belt.key: [rune.title]}, WAITING))
         view = read(made, {boots.key}, {belt.key})
         self.assertEqual((view.phases[0].status, view.done, view.headline), (POSTPONED, 1, "Only what you postponed is left"))
         self.assertEqual(read(made, {belt.key}, {belt.key}).steps[belt.key].status, DONE)  # lo hecho manda
@@ -115,7 +116,20 @@ class OverviewTest(unittest.TestCase):
                 self.assertEqual(view.steps[step.key].after == reach[0].title, cut, step.title)
         # Una devolución pospuesta sí lo detiene: harían falta sus puntos.
         view = read(made, set(), out)
-        self.assertNotIn(READY, {view.steps[s.key].status for p in tree for s in p.steps})
+        self.assertEqual({view.steps[s.key].status for p in tree for s in p.steps}, {POSTPONED})
+        # A medias, lo demás de esa devolución se puede seguir haciendo.
+        view = read(made, set(), {min(out)})
+        self.assertEqual({view.steps[s.key].status for s in reach}, {WAITING})
+
+    def test_postponing_reaches_everything_that_follows(self):
+        trial, first, second = Step("trial:1", "Trial"), Step("ascend:1", "First"), Step("ascend:2", "Second", level=60)
+        other = Step("gear:Belt:0:a", "Belt", slot="Belt")
+        view = read(plan(("Ascend", [trial, first, second, other])), set(), {trial.key})
+        self.assertEqual([(view.steps[s.key].status, view.steps[s.key].after) for s in (trial, first, second, other)],
+                         [(POSTPONED, ""), (POSTPONED, "Trial"), (POSTPONED, "Trial"), (READY, "")])
+        # Si solo se pospone uno del medio, el anterior sigue disponible.
+        view = read(plan(("Ascend", [trial, first, second, other])), set(), {first.key})
+        self.assertEqual([view.steps[s.key].status for s in (trial, first, second)], [READY, POSTPONED, POSTPONED])
 
     def test_a_step_is_not_blamed_on_another(self):
         data = build(grow(START, 110), inventory_slots=[{"inventory_id": "Belt1", "additional_text": "Doom Lash\nHeavy Belt\n+100 to maximum Life"}])
@@ -139,7 +153,7 @@ class OverviewTest(unittest.TestCase):
         made.outfit = outfit
         self.assertEqual(read(made, set()).steps[need.key].status, READY)
         state = read(made, set(), {give.key}).steps[need.key]
-        self.assertEqual((state.status, state.after), (WAITING, "Ring"))
+        self.assertEqual((state.status, state.after), (POSTPONED, "Ring"))
         self.assertEqual(read(made, set(), {need.key}).steps[give.key].status, READY)
         # Lo mismo si los atributos vienen de una pasiva.
         free = 5 * sum("a" in TREE.nodes[n].flags for n in nodes)  # las de atributo sin elegir también cuentan

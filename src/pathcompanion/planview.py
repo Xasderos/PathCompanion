@@ -14,7 +14,7 @@ def step_tag(state):
     if state.status == SPARE:
         return "Not needed"
     if state.status == POSTPONED:
-        return "Postponed"
+        return "" if state.after else "Postponed"  # los arrastrados ya lo dicen con «before_text»
     if state.total > 1 and (state.done or state.postponed) and state.status != DONE:
         return f"{state.done} of {state.total}" + (f" · {state.postponed} postponed" if state.postponed else "")
     return "Optional" if state.optional and state.status != DONE else ""
@@ -29,6 +29,13 @@ def finished_phases(before, after):
     """Las fases que se han completado, o en las que ya solo queda lo pospuesto, entre dos progress.Overview del mismo plan."""
     return [n for n, (a, b) in enumerate(zip(before.phases, after.phases))
             if b.status == DONE != a.status or b.status == POSTPONED and a.status not in (DONE, POSTPONED)]
+
+
+def before_text(state):
+    """De qué otro paso depende, si está pendiente o lo ha pospuesto."""
+    if not state.after or state.status not in (WAITING, POSTPONED):
+        return ""
+    return f"First: {state.after}" if state.status == WAITING else f"Postponed with: {state.after}"
 
 
 def finished_text(phase, state):
@@ -161,7 +168,7 @@ class PlanDialog(Adw.Dialog):
         self._doubts = Adw.PreferencesGroup(title="Check these again", description=(
             "You ticked them and your character was updated afterwards, but it still does not show them."))
         self._next = Adw.PreferencesGroup(title="Do next")
-        self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What depends on them waits.")
+        self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What needs them is postponed too, until you resume them.")
         self._summary = Adw.PreferencesGroup(title="Progress", description=(
             "Equip an item here or update the character in Path of Building and its steps complete by themselves. Tick the others as you go."))
         for group in (self._news, self._doubts, self._next, self._later, self._summary):
@@ -236,9 +243,10 @@ class PlanDialog(Adw.Dialog):
     def _later_row(self, number, step):
         phase = self._shown.plan.phases[number]
         some = [key for key in keys(step) if key in self._shown.postponed and key not in self._shown.checks]
+        also = self._view.along.get(step.key, [])
         names = [step.lines[i][0] for i, key in enumerate(step.parts) if key in some] if len(some) < len(keys(step)) else []
         row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=3, activatable=True, tooltip_text="Show it in the plan"), step.title,
-                     " · ".join(filter(None, (phase.title, ", ".join(names)))))
+                     "\n".join(filter(None, (" · ".join(filter(None, (phase.title, ", ".join(names)))), also and f"Along with: {', '.join(also)}"))))
         button = Gtk.Button(label="Resume", tooltip_text="Puts it back in the plan", valign=Gtk.Align.CENTER, css_classes=["flat"])
         button.update_property([Gtk.AccessibleProperty.LABEL], [f"Resume: {step.title}"])
         button.connect("clicked", lambda _: self._put_off(step.title, some, False))
@@ -317,10 +325,14 @@ class PlanDialog(Adw.Dialog):
         """Deja para más adelante esas claves, o las recupera."""
         self._postpone(some, postponed)
 
+        before = sum(map(len, self._view.along.values()))
+
         def show():
             self.reload()
             if postponed:
-                self.toast(f"Postponed: {title}", lambda: self._put_off(title, some, False))
+                more = sum(map(len, self._view.along.values())) - before
+                also = f", and {more} {'step that needs' if more == 1 else 'steps that need'} it" if more > 0 else ""
+                self.toast(f"Postponed: {title}{also}", lambda: self._put_off(title, some, False))
             return GLib.SOURCE_REMOVE
 
         GLib.idle_add(show)  # como en «_mark»
@@ -352,7 +364,7 @@ class PlanDialog(Adw.Dialog):
         group.add(rows)
         tag = Gtk.Label(css_classes=["dim-label", "number"])
         every = Gtk.Button(label="Tick all", tooltip_text="Marks every step of this phase as done, except the postponed ones", css_classes=["flat"])
-        every.connect("clicked", lambda _: self._mark([key for step in phase.steps if self._view.steps[step.key].status != SPARE
+        every.connect("clicked", lambda _: self._mark([key for step in phase.steps if self._view.steps[step.key].status not in (SPARE, POSTPONED)
                                                          for key in keys(step) if key not in self._shown.postponed], True))
         more = Gtk.Button(css_classes=["flat"])
         header = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
@@ -419,13 +431,14 @@ class PlanDialog(Adw.Dialog):
             for key, part in boxes:
                 part.set_active(key in self._shown.checks)
             tag.set_label(step_tag(state))
-            delay.set_visible(state.status not in (DONE, SPARE))
+            dragged = state.status == POSTPONED and state.after  # se recupera con el que lo ha pospuesto
+            delay.set_visible(state.status not in (DONE, SPARE) and not dragged)
             show_delay(state.status == POSTPONED)
             for key, button, show in delays:
-                button.set_visible(state.status != SPARE and key not in self._shown.checks)
+                button.set_visible(state.status != SPARE and key not in self._shown.checks and (not dragged or key in self._shown.postponed))
                 show(key in self._shown.postponed)
             missing = doubtful(step, self._shown.doubts)
-            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", state.status == WAITING and f"First: {state.after}", step.detail))))
+            row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", before_text(state), step.detail))))
             (row.add_css_class if state.status in (DONE, SPARE, POSTPONED) else row.remove_css_class)("step-done")
 
         self._updates.append(update)

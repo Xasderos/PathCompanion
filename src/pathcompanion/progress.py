@@ -40,7 +40,7 @@ class State:
     status: str
     done: int  # partes hechas
     total: int
-    after: str = ""  # el paso que conviene hacer antes
+    after: str = ""  # el paso que conviene hacer antes o, si es POSTPONED, el que lo ha arrastrado
     optional: bool = False  # se puede dejar sin hacer
     level: int = 0  # nivel que espera, si es LATER
     why: str = ""
@@ -65,32 +65,34 @@ class Overview:
     total: int = 0
     headline: str = ""
     unconfirmed: int = 0  # marcas que confirmará el personaje cuando se ponga al día
-    postponed: list = field(default_factory=list)  # [(fase, Step)] con algo pospuesto
+    postponed: list = field(default_factory=list)  # [(fase, Step)] con algo pospuesto por el usuario
+    along: dict[str, list[str]] = field(default_factory=dict)  # clave de uno de ellos -> títulos de los que arrastra
 
 
-def _before(step, phase, by_key, finished, tree_phase):
-    """El título del paso pendiente que conviene hacer antes, o "". «tree_phase» es la primera fase del árbol sin acabar: cada una parte de la anterior."""
+def _before(step, phase, by_key, finished, tree_phase, stuck):
+    """[(título, pasos)] de lo pendiente que conviene hacer antes. «tree_phase» es la primera fase del árbol sin acabar, porque cada una parte de la anterior, y «stuck», lo que la detiene."""
     kind, _, rest = step.key.partition(":")
+    found = []
     if kind in ("in", "out") and tree_phase and phase is not tree_phase:
-        return f"“{tree_phase.title}”"
+        found.append((f"“{tree_phase.title}”", stuck))
     if kind in ("runes", "anoint"):  # se ponen en la pieza de la build
         slot, _, rest = rest.partition(":") if kind == "runes" else ("Amulet", "", rest)
-        piece = f"gear:{slot}:{rest.partition(':')[0]}:"
-        found = next((s for key, s in by_key.items() if key.startswith(piece)), None)
-        if found and not finished(found):
-            return found.title
+        start = f"gear:{slot}:{rest.partition(':')[0]}:"
+        piece = next((s for key, s in by_key.items() if key.startswith(start)), None)
+        if piece and not finished(piece):
+            found.append((piece.title, [piece]))
     for other in phase.steps:
         if other is step:
             break
         first = other.key.partition(":")[0]
         if not finished(other) and (first == "attributes" or first == "out" and kind == "in" or
                                     first in ("trial", "ascend", "ascend-clear", "ascend-out") and kind.startswith("ascend")):
-            return other.title
-    return ""
+            found.append((other.title, [other]))
+    return found
 
 
 def _held(plan, aside):
-    """{clave de un paso: título del pospuesto que necesita}: sin él, sus pasivas quedan sin conexión o no se podría llevar todo el equipo."""
+    """{clave de un paso: el pospuesto que necesita}: sin él, sus pasivas quedan sin conexión o no se podría llevar todo el equipo."""
     held, nodes, pieces, known, unchanged = {}, set(), set(), set(), set()
     if not aside or not plan.outfit:
         return held
@@ -113,7 +115,7 @@ def _held(plan, aside):
                         stop is not None and index >= stop or any(k.startswith("take:") and int(k.split(":")[1]) in lost[index] for k in other.parts))):
                     known.add(other.key)
                     if other is not step:
-                        held[other.key] = step.title
+                        held[other.key] = step
     return held
 
 
@@ -146,25 +148,47 @@ def read(plan, checks, postponed=frozenset()):
     held = _held(plan, aside)
     replaced = {step.slot for step in by_key.values() if step.optional and finished(step)}
     # Una pasiva pospuesta no detiene el árbol, salvo lo que dependa de ella («held»); una devolución sí, porque hacen falta sus puntos.
-    tree_phase = next((p for p in plan.phases if p.moves and not all(finished(s) or s.key.startswith("in:") and put_off(s)
-                                                                    for s in p.steps if s.key.startswith(("in:", "out:")))), None)
+    tree_phase, stuck = None, []
+    for phase in plan.phases:
+        stuck = [s for s in phase.steps if phase.moves and not finished(s) and (
+            s.key.startswith("out:") or s.key.startswith("in:") and not put_off(s) and s.key not in held)]
+        if stuck:
+            tree_phase = phase
+            break
+    needs = {step.key: _before(step, phase, by_key, finished, tree_phase if phase.moves else None, stuck) for phase in plan.phases for step in phase.steps}
+    # Posponer un requisito pospone lo que lo necesita. No se guarda: al recuperarlo, vuelve todo.
+    dragged = {key: step for key, step in held.items() if not finished(by_key[key]) and not put_off(by_key[key])}
+    growing = True
+    while growing:
+        growing = False
+        for key, step in by_key.items():
+            if key in dragged or finished(step) or put_off(step):
+                continue
+            first = next((s for _, some in needs[key] for s in some if put_off(s) or s.key in dragged), None)
+            if first:
+                dragged[key] = dragged.get(first.key, first)
+                growing = True
+
+    def resting(step):
+        return put_off(step) or step.key in dragged
+
     states, phases = {}, []
     for phase in plan.phases:
         for step in phase.steps:
             piece = pieces.get(step.slot) if step.optional else None
             level = step.level if step.level > plan.level else 0
-            after = held.get(step.key) or _before(step, phase, by_key, finished, tree_phase if phase.moves else None)
+            after = next((title for title, _ in needs[step.key]), "")
             if finished(step):
                 status = DONE
             elif step.optional and (step.slot in replaced or piece and finished(piece)):
                 status = SPARE
-            elif put_off(step):
-                status = POSTPONED
+            elif resting(step):
+                status, after = POSTPONED, dragged[step.key].title if step.key in dragged else ""
             else:
                 status = LATER if level else WAITING if after else READY
             # Lo provisional se puede saltar si la pieza de la build ya está al alcance; si no, o si se ha pospuesto, es lo que toca.
-            optional = bool(piece and not piece.late and not put_off(piece) and piece.level <= plan.level)
-            states[step.key] = State(status, sum(key in checks for key in keys(step)), len(keys(step)), after if status in (READY, WAITING) else "", optional,
+            optional = bool(piece and not piece.late and not resting(piece) and piece.level <= plan.level)
+            states[step.key] = State(status, sum(key in checks for key in keys(step)), len(keys(step)), after if status in (READY, WAITING, POSTPONED) else "", optional,
                                      level if status == LATER else 0, _why(step, piece if optional else None),
                                      sum(key in aside for key in keys(step)))
         found = [states[s.key] for s in phase.steps]
@@ -189,6 +213,9 @@ def read(plan, checks, postponed=frozenset()):
     view = Overview(states, phases, current, listed[:MAX_NEXT], sum(p.done for p in phases), sum(p.total for p in phases))
     view.unconfirmed = sum(bool(area(key)) for step in by_key.values() for key in keys(step) if key in checks)
     view.postponed = [(n, s) for n, s in order if states[s.key].postponed and states[s.key].status != SPARE]
+    for key, step in dragged.items():
+        if states[key].status == POSTPONED:
+            view.along.setdefault(step.key, []).append(by_key[key].title)
     if not order:
         view.headline = "Nothing left to do"
     elif count := sum(not step.late for _, step in listed):

@@ -3,8 +3,8 @@ from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
-from pathcompanion.planview import finished_phases, finished_text, phase_tag, postpone_button, step_tag
-from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, WAITING, doubtful, keys
+from pathcompanion.planview import before_text, finished_phases, finished_text, phase_tag, postpone_button, step_tag
+from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, doubtful, keys
 
 WIDTH = 44
 MAX_NEWS = 5
@@ -179,13 +179,14 @@ class PlanPanel(Gtk.Box):
             texts.append(answers)
         if tag := step_tag(state):
             texts.append(label(tag, "base", width=WIDTH - 6))
-        if state.status == WAITING:
-            texts.append(label(f"First: {state.after}", "mixed", width=WIDTH - 6))
+        if before := before_text(state):
+            texts.append(label(before, "mixed", width=WIDTH - 6))
         # De lo ya hecho o pospuesto basta con el título: deja sitio a lo que queda.
         if not resting and (detail := "\n".join(filter(None, (step.detail, state.why if first else "")))):
             texts.append(label(detail, "dim", width=WIDTH - 6))
         line.append(texts)
-        if state.status not in (DONE, SPARE):
+        dragged = state.status == POSTPONED and state.after  # se recupera con el que lo ha pospuesto
+        if state.status not in (DONE, SPARE) and not dragged:
             line.append(self._delay(step.title, keys(step), state.status == POSTPONED))
         if step.lines:
             lines = column(1)
@@ -197,7 +198,8 @@ class PlanPanel(Gtk.Box):
                     row = Gtk.Box(spacing=6)
                     row.append(self._box(title, [step.parts[position]]))
                     row.append(item)
-                    if step.parts[position] not in self._shown.checks and state.status != SPARE:
+                    if step.parts[position] not in self._shown.checks and state.status != SPARE and (
+                            not dragged or step.parts[position] in self._shown.postponed):
                         item.set_hexpand(True)
                         row.append(self._delay(title, [step.parts[position]], step.parts[position] in self._shown.postponed))
                     lines.append(row)
