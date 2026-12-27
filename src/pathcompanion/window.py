@@ -653,6 +653,7 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("plan_advance", "Move on when a phase is done", "When you tick its last step, the panel shows the next phase you can work on."))),
             ("Plan", "How the steps towards a build are ordered. Applies when you open a plan.", (
                 self._phase_row,
+                number("plan_ahead", "Levels to plan ahead", "What to spend each of your next levels on, whatever phase you are in. 0 hides it."),
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),

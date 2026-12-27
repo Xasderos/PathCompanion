@@ -80,11 +80,11 @@ class Found:
     news: list[str]  # lo conseguido desde que el usuario lo dio por visto
 
     def overview(self):
-        return progress.read(self.plan, self.checks, self.postponed)
+        return progress.read(self.plan, self.checks, self.postponed, self.settings["plan_ahead"])
 
     def same(self, other):
         """Si enseñan lo mismo."""
-        return other and self.plan is other.plan and (self.build, self.checks, self.doubts, self.postponed, self.news) == (
+        return other and self.plan is other.plan and self.settings["plan_ahead"] == other.settings["plan_ahead"] and (self.build, self.checks, self.doubts, self.postponed, self.news) == (
             other.build, other.checks, other.doubts, other.postponed, other.news)
 
     def file_data(self):

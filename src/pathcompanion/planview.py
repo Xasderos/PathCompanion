@@ -26,6 +26,16 @@ def phase_tag(state):
     return fixed.get(state.status, f"{state.done} of {state.total}")
 
 
+def ahead_text(step, some):
+    """Esa parte de un paso, para la lista de los próximos niveles."""
+    names = [title for (title, _), key in zip(step.lines, step.parts) if key in some]
+    if not step.key.startswith("in:") or not names:
+        return step.title
+    goal = step.title.removeprefix("Reach ") if step.title.startswith("Reach ") else ""
+    return ", ".join(n if names.count(n) == 1 else f"{n} ×{names.count(n)}" for n in dict.fromkeys(names)) + (
+        f" (towards {goal})" if goal and goal not in names else "")
+
+
 def finished_phases(before, after):
     """Las fases que se han completado, o en las que ya solo queda lo pospuesto, entre dos progress.Overview del mismo plan."""
     return [n for n, (a, b) in enumerate(zip(before.phases, after.phases))
@@ -177,10 +187,12 @@ class PlanDialog(Adw.Dialog):
         self._doubts = Adw.PreferencesGroup(title="Check these again", description=(
             "You ticked them and your character was updated afterwards, but it still does not show them."))
         self._next = Adw.PreferencesGroup(title="Do next")
+        self._ahead = Adw.PreferencesGroup(title="As you level up", description=(
+            "What each new level is for, whatever phase you are in. Tick it when you get there: you do not need to update the character first."))
         self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What needs them, or was only needed for them, is postponed too until you resume them.")
         self._summary = Adw.PreferencesGroup(title="Progress", description=(
             "Equip an item here or update the character in Path of Building and its steps complete by themselves. Tick the others as you go."))
-        for group in (self._news, self._doubts, self._next, self._later, self._summary):
+        for group in (self._news, self._doubts, self._next, self._ahead, self._later, self._summary):
             page.add(group)
         if plan.kept:
             page.add(self._kept(plan.kept))
@@ -197,6 +209,7 @@ class PlanDialog(Adw.Dialog):
         self._fill(self._news, [_plain(Adw.ActionRow(title_lines=0), text, "") for text in self._shown.news])
         self._fill(self._doubts, self._doubt_rows())
         self._fill(self._next, [self._next_row(*found) for found in self._view.next])
+        self._fill(self._ahead, [self._ahead_row(*found) for found in self._view.ahead])
         self._later.set_title(f"Postponed ({len(self._view.postponed) + sum(map(len, self._view.along.values()))})")
         self._fill(self._later, [self._later_row(*found) for found in self._view.postponed])
         self._fill(self._summary, self._summary_rows())
@@ -245,6 +258,16 @@ class PlanDialog(Adw.Dialog):
         row.add_suffix(postpone_button(step.title, lambda _: self._put_off(step.title, self._left(step), True))[0])
         row.add_suffix(Gtk.Image(icon_name="go-down-symbolic"))
         row.connect("activated", lambda _: self._go_to(phase.title, step.key))
+        return row
+
+    def _ahead_row(self, level, found):
+        number, first, _ = found[0]
+        some = [key for _, _, part in found for key in part]
+        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=0, activatable=True, tooltip_text="Show it in the plan"), f"Level {level}",
+                     "\n".join(ahead_text(step, part) for _, step, part in found))
+        row.add_prefix(self._box(f"Level {level}", some))
+        row.add_suffix(Gtk.Image(icon_name="go-down-symbolic"))
+        row.connect("activated", lambda _: self._go_to(self._shown.plan.phases[number].title, first.key))
         return row
 
     def _left(self, step):

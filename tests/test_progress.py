@@ -10,7 +10,7 @@ from pathcompanion.goal import Plans
 from pathcompanion.passives import all_gems, connected, points_at
 from pathcompanion.plan import Phase, Plan, Step, make_plan
 from pathcompanion.pob import Build, Skill
-from pathcompanion.progress import DONE, LATER, POSTPONED, READY, SPARE, WAITING, achieved, area, doubtful, keys, news, read
+from pathcompanion.progress import DONE, LATER, POSTPONED, READY, SPARE, WAITING, achieved, area, doubtful, focus, keys, news, read
 from pathcompanion.settings import save_folder
 from test_plan import GEMS, TREE, build, grow, steps
 
@@ -61,6 +61,42 @@ class OverviewTest(unittest.TestCase):
         made = plan(("Gear", [piece, rune]))
         self.assertEqual((read(made, set()).steps[rune.key].status, read(made, set()).steps[rune.key].after), (WAITING, piece.title))
         self.assertEqual(read(made, {piece.key}).steps[rune.key].status, READY)
+
+    def test_goes_on_in_several_directions(self):
+        gems = [Step(f"skill:{n}:", f"Get {n}", parts=[f"gem:{n}:A"], lines=[("A", "")]) for n in "XYZ"]
+        belt, node = Step("gear:Belt:0:a", "Belt", slot="Belt"), Step("in:1:0", "Reach A", lines=[("A", "")], parts=["take:1:0"])
+        view = read(plan(("Skills", gems), ("Gear", [belt]), ("Tree", [node])), set())
+        self.assertEqual(([s for _, s in view.next], view.current), ([gems[0], belt, node], 0))
+        view = read(plan(("Skills", gems), ("Gear", [belt])), set())
+        self.assertEqual([s for _, s in view.next], [gems[0], gems[1], belt])
+
+    def test_points_are_spent_level_by_level(self):
+        belt = Step("gear:Belt:0:a", "Belt", slot="Belt")
+        path = Step("in:3:0", "Reach C", level=53, lines=[(n, "") for n in "ABC"], parts=["take:1:0", "take:2:0", "take:3:0"], when=[51, 52, 53])
+        made = plan(("Gear", [belt]), ("Level 53", [path]))
+        view = read(made, set(), ahead=2)
+        self.assertEqual((view.steps[path.key].status, view.steps[path.key].level), (LATER, 51))
+        self.assertEqual(view.ahead, [(51, [(1, path, ["take:1:0"])]), (52, [(1, path, ["take:2:0"])])])
+        view = read(made, {"take:1:0"}, {"take:2:0"}, 3)
+        self.assertEqual((view.steps[path.key].level, view.ahead), (53, [(53, [(1, path, ["take:3:0"])])]))
+        self.assertEqual(read(made, set()).ahead, [])
+        # Con un punto libre ya se puede empezar, sin acabar lo anterior ni tenerlos todos.
+        made.level = 51
+        view = read(made, set())
+        self.assertEqual((view.steps[path.key].status, view.next, view.current), (READY, [(0, belt), (1, path)], 0))
+        self.assertIn("until level 53", view.steps[path.key].note)
+        self.assertEqual(focus(made, set()).open, set(path.parts))
+        self.assertEqual(read(made, {"take:1:0"}).steps[path.key].status, LATER)
+
+    def test_a_real_plan_uses_every_new_level(self):
+        me = Build("Ranger", "Deadeye", 60, {}, grow(START, points_at(60)), [])
+        made = make_plan(me, build(grow(START, 110)))
+        ahead = read(made, set(), ahead=10).ahead
+        self.assertEqual([level for level, _ in ahead], list(range(61, 71)))
+        spent = 0
+        for level, found in ahead:
+            spent += sum(k.startswith("take:") for _, _, some in found for k in some)
+            self.assertEqual(spent, points_at(level) - points_at(60))
 
     def test_each_tree_phase_follows_the_one_before(self):
         me = Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), [])

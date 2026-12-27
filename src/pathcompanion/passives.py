@@ -230,6 +230,7 @@ class Move:
     goal: int
     taken: dict[int, int]  # el árbol al terminar
     stage: int = 0  # etapa de la build que sigue, desde la que toca al empezar
+    since: dict[int, int] = field(default_factory=dict)  # pasiva -> nivel que da el punto para asignarla, sin esperar a los de todo el camino
 
 
 @dataclass
@@ -406,7 +407,7 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
         budget.accept(current, level)
     links = link_target(tree, start, target, current)
     goal = {**target, **links}
-    taken = dict(current)
+    taken, began = dict(current), level
     # Puede haber pasivas sin conexión por efectos especiales: esas no obligan a mantener ningún camino.
     loose = set(taken) - set(connected(tree, start, taken))
     around = _goals_around(tree, goal)
@@ -500,6 +501,18 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
         ordered = sorted(extras, key=lambda n: next(i for i, group in enumerate(rank) if taken[n] in group))
         return removable(ordered + held)
 
+    def pace(path, added, first):
+        """{pasiva: nivel desde el que ya se puede asignar}, siguiendo el camino punto a punto. «first» es el nivel del avance anterior."""
+        if removed or any(n in taken for n in path):  # antes hay que devolver algo: todo a la vez
+            return dict.fromkeys(path, level)
+        found, so_far, reached = {}, dict(taken), first
+        for node in path:
+            so_far[node] = added[node]
+            while reached < level and any(budget.over(so_far, reached)):
+                reached += 1
+            found[node] = reached
+        return found
+
     def pick_conversion():
         """La siguiente que devolver para que otra pueda cambiar de conjunto de armas."""
         for node, number in taken.items():
@@ -540,8 +553,9 @@ def plan_route(tree, start, level, current, target, order, unlocked=frozenset(),
             else:
                 longest[number] = len(path) - 1
             continue
+        since = pace(path, added, moves[-1].level if moves else began)
         taken.update(added)
-        moves.append(Move(level, removed, added, path[-1], dict(taken)))
+        moves.append(Move(level, removed, added, path[-1], dict(taken), since=since))
         removed = {}
     if removed:  # no cabía nada más: lo devuelto sin usar se queda como estaba
         taken.update({n: s for n, s in removed.items() if n not in taken})

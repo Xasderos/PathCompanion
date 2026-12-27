@@ -58,6 +58,12 @@ class Step:
     options: list[str] = field(default_factory=list)
     parts: list[str] = field(default_factory=list)  # si se cumple por partes, la clave de cada línea: vale aunque el plan reparta las cosas de otra forma
     optional: bool = False  # ayuda mientras tanto, pero la build no lo pide
+    when: list[int] = field(default_factory=list)  # desde qué nivel se puede hacer cada parte, si no esperan todas a «level»
+
+    @property
+    def first(self):
+        """El nivel desde el que se puede empezar."""
+        return min(self.when, default=self.level)
 
 
 @dataclass
@@ -114,6 +120,7 @@ class Focus:
     postponed: set[str]  # lo mismo de lo pospuesto, también lo arrastrado
     spare: set[str]  # pasos que ya no hacen falta
     finished: set[int]  # fases terminadas
+    open: set[str] = field(default_factory=set)  # pasivas de otras fases que ya se pueden asignar: un punto libre no espera al resto
 
 
 @dataclass
@@ -469,6 +476,12 @@ class _Planner:
             chosen = self.outfit.choices.get(node)
             stats = f"Choose {chosen}: your {'gems need' if node in self.for_gems else 'gear needs'} it" if chosen else f"{stats}: choose the one you like"
         return name, " · ".join(filter(None, (where, stats, self.texts.get(node))))
+
+    def _timed_line(self, node, weapon_set, move):
+        """Una pasiva con el nivel que da su punto, si hay que esperarlo."""
+        name, text = self._line(node, weapon_set)
+        level = move.since.get(node, move.level)
+        return name, " · ".join(filter(None, (f"Level {level}" if level > self.me.level else "", text)))
 
     def _cost(self, nodes):
         return sum("f" not in self.tree.nodes[n].flags for n in nodes)
@@ -906,17 +919,18 @@ class _Planner:
             if self.tree.nodes[move.goal].is_goal:
                 name = self._line(move.goal)[0]
                 steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}", f"Reach {name}", self._price(move.added),
-                                  [self._line(n, s) for n, s in move.added.items()],
-                                  level=move.level if move.level > self.me.level else 0, parts=[f"take:{n}:{s}" for n, s in move.added.items()]))
+                                  [self._timed_line(n, s, move) for n, s in move.added.items()],
+                                  level=move.level if move.level > self.me.level else 0, parts=[f"take:{n}:{s}" for n, s in move.added.items()],
+                                  when=[move.since.get(n, move.level) for n in move.added]))
             else:  # las pequeñas sueltas van juntas al final de la fase
-                loose.update(move.added)
+                loose.update({n: (s, move) for n, s in move.added.items()})
                 since = since or move.level
         if loose:
             names = ", ".join(dict.fromkeys(self._line(n)[0] for n in loose))
-            steps.append(Step(f"in:{sorted(loose)}", f"Fill in {_count(len(loose), 'small passive', 'small passives')}", f"{self._price(loose)} · {names}",
-                              [self._line(n, s) for n, s in loose.items()], level=since if since > self.me.level else 0,
-                              parts=[f"take:{n}:{s}" for n, s in loose.items()]))
-        first, last = moves[0].level, moves[-1].level
+            steps.append(Step(f"in:{sorted(loose)}", f"Fill in {_count(len(loose), 'small passive', 'small passives')}", f"{self._price({n: s for n, (s, _) in loose.items()})} · {names}",
+                              [self._timed_line(n, *found) for n, found in loose.items()], level=since if since > self.me.level else 0,
+                              parts=[f"take:{n}:{s}" for n, (s, _) in loose.items()], when=[m.since.get(n, m.level) for n, (_, m) in loose.items()]))
+        first, last = min([moves[0].level, *moves[0].since.values()]), moves[-1].level
         gold = sum(len(m.removed) * self._respec_price(m.level) for m in moves)
         return Phase(title or self._levels(first, last), detail, steps, last, moves[-1].taken, moves, gold)
 
@@ -1843,7 +1857,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None):
 
     def waits(mark):
         """Si no es de la fase por la que va, aunque ya tenga el nivel."""
-        return bool(focus) and mark.key not in done and (mark.key in focus.postponed or mark.phase > focus.phase)
+        return bool(focus) and mark.key not in done and (mark.key in focus.postponed or mark.phase > focus.phase and mark.key not in focus.open)
 
     def starts(mark):
         """El nivel desde el que se enseña."""
@@ -1920,7 +1934,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None):
                         add(node, weapon_set, start, starts(mark) - 1, "\n".join(filter(None, (note, leave))))
             for node, weapon_set in move.added.items():
                 mark, way = reached.get(node, (loose, ""))
-                mark = _Mark(number, mark.place, mark.key, move.level)
+                mark = _Mark(number, mark.place, mark.key, move.since.get(node, move.level))
                 taken[node] = weapon_set, starts(mark), "\n".join(filter(None, (todo(mark, "take it"), mark.key not in done and way, node in plan.held and held)))
         for position, step in enumerate(phase.steps, 1):
             place = f"Phase {number}, step {position}"
@@ -2080,6 +2094,6 @@ def _phase_lines(number, phase, now, focus):
     elif number <= focus.phase:
         for position, step in enumerate(phase.steps, 1):
             if step.key not in focus.done | focus.spare:
-                state = " (postponed)" if step.key in focus.postponed else f" (level {step.level})" if step.level > now else ""
+                state = " (postponed)" if step.key in focus.postponed else f" (level {step.first})" if step.first > now else ""
                 lines.append(f"  {position}. {_build_line(step, focus.done)}{state}")
     return lines

@@ -316,7 +316,11 @@ class PlanTest(unittest.TestCase):
         # A cada nivel, el juego muestra justo el árbol que el plan tiene entonces.
         moves = [m for p in plan.phases for m in p.moves]
         for level in range(30, 101):
-            self.assertEqual(shown(level), next((m.taken for m in reversed(moves) if m.level <= level), plan.passives))
+            expected = dict(next((m.taken for m in reversed(moves) if m.level <= level), plan.passives))
+            expected |= {n: m.added[n] for m in moves if m.level > level for n, since in m.since.items() if since <= level}
+            self.assertEqual(shown(level), expected)
+            self.assertEqual(set(connected(TREE, TREE.starts["Ranger"], expected)), set(expected))
+            self.assertLessEqual(len(expected), points_at(level) + max(0, len(plan.passives) - points_at(plan.level)))
         self.assertEqual(shown(100), target)
         self.assertTrue(all("Phase " in e["additional_text"] for e in result["passives"] if TREE.by_id[e["id"]] not in plan.passives))
         self.assertEqual(result["skills"][0]["level_interval"], [90, 100])
@@ -348,9 +352,11 @@ class PlanTest(unittest.TestCase):
         for number, phase in enumerate(plan.phases, 1):
             tree, entries, text = shown(90, checks)
             if phase.level <= 90:
-                self.assertEqual(tree, phase.passives)
+                spend = {int(k.split(":")[1]): int(k.split(":")[2]) for k in focus(plan, checks).open}  # los puntos libres no esperan a su fase
+                self.assertEqual(tree, phase.passives | spend)
                 self.assertIn(f"You are in phase {number} of {len(plan.phases)}", text)
-                self.assertEqual({e["additional_text"].partition(",")[0] for e in entries.values() if "take it now" in e.get("additional_text", "")} - {f"Phase {number}"}, set())
+                self.assertEqual({e["additional_text"].partition(",")[0] for e in entries.values()
+                                  if "take it now" in e.get("additional_text", "") and TREE.by_id[e["id"]] not in spend} - {f"Phase {number}"}, set())
             self.assertEqual(shown(100, checks)[0], plan.phases[-1].passives)
             checks |= {k for s in phase.steps for k in keys(s)}
         tree, entries, text = shown(90, checks)

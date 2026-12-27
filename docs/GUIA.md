@@ -213,8 +213,10 @@ Las fases son:
 4. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
 5. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido. Va antes si compensa (ver abajo).
 6. **Resto del equipo**, de lo más fácil a lo más difícil, con los modificadores que pide la build, los que ya tiene tu pieza y las resistencias que perderías al cambiarla.
-7. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
+7. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo. Cada pasiva dice el nivel que da su punto, así que puedes ir gastándolos de uno en uno hacia la siguiente notable.
 8. **Objetivos a largo plazo**, de menos a más raro: los únicos de tier 0 y 1, las mejores runas y las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia. Aquí van también los últimos huecos de las gemas secundarias.
+
+Las fases son un orden de prioridad, no una cola: mientras consigues equipo o gemas sigues subiendo de nivel, y esos puntos tienen su sitio sin esperar a que acabes la fase (ver «As you level up», en «Seguir el plan»). Si aún tienes pasivas por reasignar, eso va antes: los puntos nuevos parten de ese árbol.
 
 ### Cuándo conviene cambiar antes el árbol
 
@@ -240,7 +242,7 @@ Lo que no lleva fase ya lo tienes.
 **Sigue tu fase.** A tu nivel, el archivo enseña el árbol, las gemas y el equipo de la fase por la que vas:
 
 - Lo que marcas como hecho se queda, sin nota.
-- Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
+- Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. La excepción son las pasivas para las que ya tienes puntos libres, que se enseñan aunque vayas por otra fase; las de los próximos niveles aparecen una a una al subir. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
 - Mientras la pieza o la gema definitiva sea de otra fase, en su sitio sale la provisional.
 - La descripción dice en qué fase estás y qué pasos te quedan en ella.
 
@@ -347,7 +349,8 @@ Se desactiva en «Settings» con «Explain how to craft gear».
 
 Arriba del todo está lo que importa ahora:
 
-- **«Do next»**: hasta tres pasos que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Púlsalos para ir a su sitio en el plan.
+- **«Do next»**: hasta tres pasos que ya puedes hacer a tu nivel, con la fase a la que pertenecen y, si ayuda a decidir, el motivo. Siempre que se puede son de cosas distintas (árbol, gemas, equipo…), para avanzar en varias a la vez. Púlsalos para ir a su sitio en el plan.
+- **«As you level up»**: en qué gastar cada uno de los próximos niveles, vayas por la fase que vayas: pasivas, gemas y piezas. Márcalos al llegar, sin tener que actualizar antes el personaje. Se enseñan cinco niveles; se cambia en «Settings», «Levels to plan ahead» (0 lo oculta).
 - **«Progress»**: cuántos pasos llevas de todo el plan y cuánto de la build tiene ya tu personaje. Las notas del plan están plegadas en «What this plan takes into account».
 
 Debajo, cada fase enseña cuánto llevas («3 of 5»), si está hecha («Done») o desde qué nivel se puede hacer. Solo se despliega la fase por la que vas; las demás, con su flecha. «Tick all» marca una fase entera, salvo lo pospuesto.
@@ -381,7 +384,7 @@ Las gemas nunca detienen el árbol, porque siempre puedes usarlas a un nivel men
 
 En «Builds», pulsa la estrella de una build para marcarla como objetivo de tu personaje. Después asigna un atajo a «Show or hide the plan»: muestra u oculta un panel con los pasos, independiente del de los objetos. Los dos pueden estar a la vez.
 
-El panel enseña una fase cada vez, empezando por la primera en la que puedas hacer algo; la barra es el avance de todo el plan. Las flechas cambian de fase y «Go to current» vuelve a la que toca. Las casillas son las mismas que en la ventana, y la flecha de cada paso muestra sus detalles. Al completar una fase pasa a la siguiente, con un botón para deshacerlo; se quita en «Settings», «Move on when a phase is done». No se oculta solo. Su posición se elige en «Settings».
+El panel enseña una fase cada vez, empezando por la primera en la que puedas hacer algo; la barra es el avance de todo el plan. Las flechas cambian de fase y «Go to current» vuelve a la que toca. Debajo de la fase, «Also possible now» lleva a lo que puedes adelantar de otras y «As you level up» dice en qué gastar los próximos niveles. Las casillas son las mismas que en la ventana, y la flecha de cada paso muestra sus detalles. Al completar una fase pasa a la siguiente, con un botón para deshacerlo; se quita en «Settings», «Move on when a phase is done». No se oculta solo. Su posición se elige en «Settings».
 
 ### Saber si compensa llevar un objeto
 

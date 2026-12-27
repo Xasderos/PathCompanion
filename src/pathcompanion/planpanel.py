@@ -3,7 +3,7 @@ from gi.repository import Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.itemview import column, label, material_icons, message_view
-from pathcompanion.planview import before_text, finished_phases, finished_text, phase_tag, postpone_button, postponed_text, step_tag
+from pathcompanion.planview import ahead_text, before_text, finished_phases, finished_text, phase_tag, postpone_button, postponed_text, step_tag
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, doubtful, keys
 from pathcompanion.release import release, released
 
@@ -86,6 +86,8 @@ class PlanPanel(Gtk.Box):
         first = next((s.key for s in phase.steps if view.steps[s.key].status not in (DONE, SPARE, POSTPONED)), None)
         for step in phase.steps:
             body.append(self._step(step, step.key == first))
+        for widget in self._meanwhile():
+            body.append(widget)
         self._show(panel)
 
     def _achieved(self):
@@ -126,23 +128,48 @@ class PlanPanel(Gtk.Box):
         box.append(button)
         return box
 
+    def _go(self, phase):
+        self._phase, self._closed = phase, None
+        self._draw()
+
+    def _meanwhile(self):
+        """Lo que se puede ir haciendo sin acabar esta fase: lo de otras y lo que trae cada nivel."""
+        rows, others = [], [(n, step) for n, step in self._view.next if n != self._phase]
+        if others:
+            rows += [Gtk.Separator(), label("Also possible now", "base", "mixed", width=WIDTH)]
+        for number, step in others:
+            button = Gtk.Button(child=label(f"{step.title} · phase {number + 1}", width=WIDTH - 6), tooltip_text="Show that phase", css_classes=["flat"])
+            button.connect("clicked", lambda _, number=number: self._go(number))
+            rows.append(button)
+        # Los pasos de la fase que se ve ya dicen el nivel de cada cosa.
+        levels = [(level, some) for level, found in self._view.ahead if (some := [f for f in found if f[0] != self._phase])]
+        if levels:
+            rows += [Gtk.Separator(), label("As you level up", "base", "mixed", width=WIDTH)]
+        for level, found in levels:
+            line = Gtk.Box(spacing=8, css_classes=["step"])
+            line.append(self._box(f"Level {level}", [key for _, _, some in found for key in some]))
+            texts = column(1)
+            texts.set_hexpand(True)
+            texts.append(label(f"Level {level}", width=WIDTH - 6))
+            for _, step, some in found:
+                texts.append(label(ahead_text(step, some), "dim", width=WIDTH - 6))
+            line.append(texts)
+            rows.append(line)
+        return rows
+
     def _navigation(self, total):
         box = Gtk.Box(spacing=4)
-
-        def go(phase):
-            self._phase, self._closed = phase, None
-            self._draw()
 
         state, current = self._view.phases[self._phase], self._view.current
         text = Gtk.Label(label=f"Phase {self._phase + 1} of {total} · {phase_tag(state)}", hexpand=True, css_classes=["dim"])
         for icon, tooltip, target in (("go-previous-symbolic", "Previous phase", self._phase - 1), ("go-next-symbolic", "Next phase", self._phase + 1)):
             button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, css_classes=["flat"], sensitive=0 <= target < total)
-            button.connect("clicked", lambda _, target=target: go(target))
+            button.connect("clicked", lambda _, target=target: self._go(target))
             box.append(button)
         box.insert_child_after(text, box.get_first_child())
         if self._phase != current:
             back = Gtk.Button(label="Go to current", tooltip_text=f"Phase {current + 1}: {self._shown.plan.phases[current].title}", css_classes=["flat"])
-            back.connect("clicked", lambda _: go(current))
+            back.connect("clicked", lambda _: self._go(current))
             box.append(back)
         return box
 

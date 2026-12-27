@@ -69,6 +69,7 @@ class Overview:
     unconfirmed: int = 0  # marcas que confirmará el personaje cuando se ponga al día
     postponed: list = field(default_factory=list)  # [(fase, Step)] con algo pospuesto por el usuario
     along: dict[str, list[str]] = field(default_factory=dict)  # clave de uno de ellos -> títulos de los que arrastra
+    ahead: list = field(default_factory=list)  # [(nivel, [(fase, Step, sus claves para ese nivel)])] de los próximos niveles, vaya por la fase que vaya
 
 
 def _before(step, phase, by_key, finished, tree_phase, stuck):
@@ -255,8 +256,39 @@ def _why(step, piece):
             "unused": "They take up room for the ones in the build."}.get(kind, "")
 
 
-def read(plan, checks, postponed=frozenset()):
-    """Overview del plan con esos pasos marcados y esos pospuestos (los dos, claves de «keys»)."""
+def _side(step):
+    """En qué dirección hace avanzar: el árbol, las gemas, el equipo o, lo demás, la suya."""
+    place = area(keys(step)[0])
+    return "tree" if place in ("tree", "attributes") else place if place in ("gems", "options") else "gear" if place else step.key.partition(":")[0]
+
+
+def _several(ready, states):
+    """Lo que conviene hacer ahora: lo primero de cada dirección, porque se avanza en todas a la vez, y si quedan sitios, lo siguiente."""
+    main = [found for found in ready if not found[1].late and not states[found[1].key].optional]
+    sides = {}
+    for found in main:
+        sides.setdefault(_side(found[1]), found)
+    chosen = [*sides.values()][:MAX_NEXT]
+    chosen += [found for found in ready if found not in chosen][:MAX_NEXT - len(chosen)]
+    return [found for found in ready if found in chosen]
+
+
+def _coming(plan, checks, aside, states, levels):
+    """Lo de los próximos «levels» niveles, para «Overview.ahead»."""
+    found = {}
+    for number, phase in enumerate(plan.phases):
+        for step in phase.steps:
+            state = states[step.key]
+            if state.status in (DONE, SPARE, POSTPONED) or state.optional or step.late:  # lo más raro no llega con un nivel
+                continue
+            for key, level in zip(keys(step), step.when or [state.level] * len(keys(step))):
+                if key not in checks and key not in aside and plan.level < level <= plan.level + levels:
+                    found.setdefault(level, {}).setdefault(step.key, (number, step, []))[2].append(key)
+    return [(level, list(found[level].values())) for level in sorted(found)]
+
+
+def read(plan, checks, postponed=frozenset(), ahead=0):
+    """Overview del plan con esos pasos marcados y esos pospuestos (los dos, claves de «keys»), y lo que traen los próximos «ahead» niveles."""
     aside = set(postponed) - set(checks)
     by_key = {step.key: step for phase in plan.phases for step in phase.steps}
     pieces = {step.slot: step for step in reversed(by_key.values()) if step.key.startswith("gear:")}  # la primera de cada hueco
@@ -288,7 +320,12 @@ def read(plan, checks, postponed=frozenset()):
         for step in phase.steps:
             piece = pieces.get(step.slot) if step.optional else None
             note, since = notes.get(step.key, ("", 0))
-            level = max(step.level, since) if max(step.level, since) > plan.level else 0
+            # Un camino por el árbol se empieza con el primer punto, sin esperar a tenerlos todos.
+            opens = [level for key, level in zip(keys(step), step.when) if key not in checks and key not in aside]
+            level = max(min(opens, default=step.level), since)
+            level = level if level > plan.level else 0
+            if opens and not level and max(opens) > plan.level:
+                note = f"You have points for part of it. The rest comes as you level up, until level {max(opens)}."
             after = next((title for title, _ in needs[step.key]), "")
             if finished(step):
                 status = DONE
@@ -322,7 +359,8 @@ def read(plan, checks, postponed=frozenset()):
     later = [(n, s) for n, s in order if states[s.key].status == LATER]
     left = [n for n, phase in enumerate(phases) if phase.status != DONE]
     current = next((n for n, _ in [*listed, *later]), left[0] if left else 0)
-    view = Overview(states, phases, current, listed[:MAX_NEXT], sum(p.done for p in phases), sum(p.total for p in phases))
+    view = Overview(states, phases, current, _several(listed, states), sum(p.done for p in phases), sum(p.total for p in phases))
+    view.ahead = _coming(plan, checks, aside, states, ahead)
     view.unconfirmed = sum(bool(area(key)) for step in by_key.values() for key in keys(step) if key in checks)
     view.postponed = [(n, s) for n, s in order if chosen.intersection(keys(s)) and states[s.key].status != SPARE]
     for key, step in dragged.items():
@@ -357,6 +395,8 @@ def focus(plan, checks, postponed=frozenset()):
             found.spare.add(step.key)
         elif status == POSTPONED:
             found.postponed |= {step.key, *keys(step)} - found.done
+        elif status == READY and step.key.startswith("in:"):
+            found.open |= set(keys(step))
     return found
 
 
