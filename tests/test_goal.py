@@ -2,9 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from pathcompanion import equipment
-from pathcompanion.builds import BuildError, parse
+from pathcompanion.builds import BuildError, Library, parse
 from pathcompanion.damage import compare, ignored, pool
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
@@ -381,7 +382,24 @@ class PlansTest(unittest.TestCase):
         self.assertEqual((again.name, existed, path.read_text()), ("one · plan (2).build", False, edited))
         again.unlink()
         self.assertEqual((self.plans.follow(), again.exists()), ("", False))  # si se borra, no vuelve solo
+        self.assertEqual(self.plans.unlinked("one.build"), "")
         # Sin el ajuste, cada vez se crea otro y ninguno cambia después.
         save_setting(self.db, "plan_follow", 0)
         names = {self.plans.save_file("one.build")[0].name for _ in range(2)}
         self.assertEqual((len(names), self.plans.follow()), (2, ""))
+
+    def test_a_plan_saved_by_an_earlier_version_is_replaced(self):
+        character = equipment.import_build(self.db, "Prueba", parse_build(XML))
+        equipment.save_goal(self.db, character, "one.build")
+        old = self.folder / "one · plan.build"
+        self.assertEqual(self.plans.unlinked("one.build"), "")
+        old.write_text(json.dumps({"name": "one · plan", "description": "Plan created by PathCompanion for level 20.", "passives": []}))
+        self.assertEqual((self.plans.unlinked("one.build"), self.plans.follow()), (old.name, ""))
+        with patch.object(Library.__init__, "__defaults__", (lambda path: path.unlink(),)):
+            self.assertEqual(self.plans.save_file("one.build"), (old, True))
+        self.assertIn("You are in phase 1", old.read_text())
+        self.assertEqual((self.plans.unlinked("one.build"), len(list(self.folder.iterdir()))), ("", 2))
+        # El de otro personaje no se toca.
+        other = equipment.import_build(self.db, "Otro", parse_build(XML))
+        self.assertEqual(self.plans.unlinked("one.build", other), "")
+        self.assertEqual(self.plans.save_file("one.build", other)[0].name, "one · plan (2).build")

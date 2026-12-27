@@ -3,14 +3,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pathcompanion import equipment, progress, sync
-from pathcompanion.builds import BuildError, Library, default_folder
+from pathcompanion.builds import BuildError, Library, default_folder, field_text
 from pathcompanion.craft import craft
 from pathcompanion.item import Item
 from pathcompanion.kept import View, place
 from pathcompanion.links import Rules
 from pathcompanion.market import Prices
 from pathcompanion.moment import advise
-from pathcompanion.plan import Plan, make_plan, plan_build
+from pathcompanion.plan import PLAN_MARK, PLAN_SUFFIX, Plan, make_plan, plan_build
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import outfit_now, same_piece, wear_checks
@@ -210,14 +210,15 @@ class Plans:
         self._change(lambda db, active: equipment.save_postponed(db, active, build, keys, postponed), character)
 
     def save_file(self, build, character=None, replace=False):
-        """Guarda el plan como .build. Devuelve (archivo, si ya existía). Si va por fases, ocupa siempre el mismo mientras siga como lo dejó la app;
-        si no, crea otro o, con «replace», sustituye el que tenga ese nombre."""
+        """Guarda el plan como .build. Devuelve (archivo, si ya existía). Si va por fases, ocupa siempre el mismo mientras siga como lo dejó la app
+        y sustituye el que guardó una versión anterior; si no, crea otro o, con «replace», sustituye el que tenga ese nombre. Lo sustituido va a la papelera."""
         active, found, library, known = self._plan_file(build, character)
         follows = found.settings["plan_follow"]
         if known and follows and (path := library.folder / known[0]).exists() and (digest := library.rewrite(path, found.file_data(), known[1])):
             existed = True
         else:
             data = found.file_data()
+            replace = replace or bool(follows and not known and self._old_file(library, data["name"]))
             existed = bool(replace and library.named(data["name"]))
             path = library.replace_data(data) if replace else library.add_data(data)
             digest = library.digest(path)
@@ -235,15 +236,31 @@ class Plans:
                 return ""
             active, found, library, (name, digest) = self._plan_file(build, character)
             path, new = library.folder / name, ""
-            if path.exists():
+            if digest and path.exists():
                 new = library.rewrite(path, found.file_data(), digest)
-            if new != digest:
-                self._database(lambda db: equipment.save_plan_file(db, active, build, name if new else "", new))
-            if not new and path.exists():
+            there = path.exists()
+            if new != digest or not there:
+                self._database(lambda db: equipment.save_plan_file(db, active, build, name if there else "", new))
+            if digest and not new and there:
                 return f"{name} was changed outside the plan, so it no longer follows it. Save it again from the plan to get a new one."
         except BuildError as error:
             return f"The plan's .build was not updated: {error}"
         return ""
+
+    def unlinked(self, build, character=None):
+        """El .build de ese plan que guardó una versión anterior y que no se pone al día, o ""."""
+        try:
+            _, found, library, known = self._plan_file(build, character)
+            old = found.settings["plan_follow"] and not known and self._old_file(library, f"{found.data['name']}{PLAN_SUFFIX}")
+            return old.path.name if old else ""
+        except BuildError:
+            return ""
+
+    def _old_file(self, library, name):
+        """El plan con ese nombre que creó la app y que no es de ningún personaje, o None."""
+        old = library.named(name)
+        ours = old and field_text(old.data, "description").startswith(PLAN_MARK)
+        return old if ours and not self._database(lambda db: equipment.is_plan_file(db, old.path.name)) else None
 
     @staticmethod
     def _known_file(db, build, character):

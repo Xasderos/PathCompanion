@@ -213,8 +213,13 @@ def rename_build(db, old, new):
 
 
 def load_plan_file(db, character, build):
-    """(archivo en el que se guardó el plan de esa build, huella de lo que escribió la app), o None."""
+    """(archivo en el que se guardó el plan de esa build, huella de lo que escribió la app o "" si lo ha cambiado otro), o None."""
     return db.execute("SELECT file, digest FROM plan_file WHERE character_id = ? AND build = ?", (character, build)).fetchone()
+
+
+def is_plan_file(db, file):
+    """Si algún plan, de cualquier personaje, tiene ya ese archivo."""
+    return bool(db.execute("SELECT 1 FROM plan_file WHERE file = ?", (file,)).fetchone())
 
 
 def save_plan_file(db, character, build, file, digest):

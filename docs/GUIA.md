@@ -245,7 +245,7 @@ Lo que no lleva fase ya lo tienes.
 
 La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él o equipas una pieza; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
 
-Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Los `.build` guardados con versiones anteriores tampoco cambian: guarda el plan una vez más.
+Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Un plan guardado con una versión anterior no cambia solo: al abrir el plan, la app lo avisa, y «Save .build» lo sustituye en el mismo archivo (el viejo va a la papelera). Si tienes otras copias, como «… · plan (2)», siguen siendo fotos fijas: bórralas en «Builds» y elige en el juego la que no lleva número.
 
 Con «Saved plan follows your phase» desactivado en «Settings», el archivo enseña todas las fases a la vez, no cambia después y cada vez que guardas se crea otro.
 

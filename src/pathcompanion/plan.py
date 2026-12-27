@@ -20,6 +20,8 @@ from pathcompanion.upgrades import (
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
 TRIAL_LEVELS = (22, 45, 65, 75)
+PLAN_MARK = "Plan created by PathCompanion"  # así empieza la descripción del .build de un plan
+PLAN_SUFFIX = " · plan"  # y así acaba su nombre
 CHEAP_ANOINTS = 2  # las que se proponen hasta poner la de la build
 MAX_STAGES = 8  # cambios de árbol que se siguen; más allá, solo los mayores
 WORTH_CHANGING = 0.5  # parte de lo que falta de un atributo que tiene que dar el árbol para que compense cambiarlo antes o pagar por ello
@@ -2029,8 +2031,8 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None):
     if focus and plan.phases:
         intro = [f"You are in phase {focus.phase} of {len(plan.phases)}: {plan.phases[focus.phase - 1].title}." if len(focus.finished) < len(plan.phases)
                  else "You have done every phase.", *intro, "It shows the phase you are in: tick its steps in PathCompanion to see the next one."]
-    result = {"name": f"{data['name']} · plan", "description": "\n".join((
-        f"Plan created by PathCompanion for level {now}.", *intro, *summary, *meta_lines(read_metas(data)))),
+    result = {"name": f"{data['name']}{PLAN_SUFFIX}", "description": "\n".join((
+        f"{PLAN_MARK} for level {now}.", *intro, *summary, *meta_lines(read_metas(data)))),
               "passives": sorted(passives, key=lambda p: p["id"])}
     if plan.ascendancy:
         result["ascendancy"] = plan.ascendancy

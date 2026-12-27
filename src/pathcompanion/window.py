@@ -476,6 +476,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.toast(str(error))
             return
         follow()  # con lo que haya cambiado en Path of Building desde la última vez
+        if old := app.plans.unlinked(name, character):
+            self._plan.toast(f"{old} is from an earlier version and does not follow your phase. Press “Save .build” to update it")
         self._plan.connect("closed", closed)
         self._plan.present(self)
 
