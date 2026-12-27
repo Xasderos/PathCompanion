@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import template
+from pathcompanion.anoints import FIXED, PLACE, Anoint, all_anoints, asked as asked_anoints, cheap, named as find_anoint
 from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, put, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
@@ -18,6 +19,7 @@ from pathcompanion.upgrades import (
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
 TRIAL_LEVELS = (22, 45, 65, 75)
+CHEAP_ANOINTS = 2  # las que se proponen hasta poner la de la build
 MAX_STAGES = 8  # cambios de árbol que se siguen; más allá, solo los mayores
 MAX_ATTRIBUTE_NODES = 8  # pasivas que se añaden a la build solo por su atributo; si no bastan, se pide en el equipo
 # Cada web guarda los charms a su manera: Path of Building, tras los frascos; Mobalytics, en Charm1; Maxroll, en Trinket1 desde la 2.
@@ -115,6 +117,7 @@ class _GearGoal:
     item_level: int
     late: bool = False  # difícil de conseguir: va al final del plan
     runes: list[Wanted] = field(default_factory=list)
+    anoints: list[Anoint] = field(default_factory=list)  # las que pide en el amuleto
 
 
 @dataclass
@@ -160,22 +163,26 @@ def gem_name(gem_id):
 
 
 def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, match=90, direct=False, kept=None,
-              hard_uniques=2, options=0, runes=False, sockets=None):
+              hard_uniques=2, options=0, runes=False, anoints=False, sockets=None):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
     quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
     arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
     piezas intermedias; match, qué parte (%) de cada modificador pedido basta para dar por conseguida una
     pieza rara; direct, si va al árbol final sin pasar por los de las etapas de la build; kept, los objetos guardados, {texto: Item};
     hard_uniques, cuántos tiers de únicos, desde el 0, se dejan para el final; options, cuántos únicos más fáciles se recomiendan
-    mientras no se consigue el de la build; runes, si se incluyen las runas; sockets, los niveles
-    desde los que se cuenta con cada hueco de gema de asistencia (links.Rules)."""
-    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct, kept, hard_uniques, options, runes, sockets).plan()
+    mientras no se consigue el de la build; runes, si se incluyen las runas; anoints, si se incluye la unción del amuleto;
+    sockets, los niveles desde los que se cuenta con cada hueco de gema de asistencia (links.Rules)."""
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct, kept, hard_uniques, options, runes, anoints, sockets).plan()
 
 
 class _Planner:
     def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, match=90, direct=False, kept=None,
-                 hard_uniques=2, options=0, runes=False, sockets=None):
+                 hard_uniques=2, options=0, runes=False, anoints=False, sockets=None):
         self.rules, self.sockets = sockets or Rules(), {}
+        self.anoints, self.words = anoints, {}
+        self.amulet_anoints = {a.node for e in data.get("inventory_slots", []) if e.get("inventory_id") == "Amulet1"
+                               for a in asked_anoints(map(unnumbered, plain_text(e).splitlines()))}
+        self.off_tree = []  # las que la build final lleva en su lista de pasivas, sin poder llegar a ellas
         self.hard_uniques, self.options, self.runes = hard_uniques, options, runes
         self.resist_runes = {}  # hueco -> huecos de runa libres que ya ocupan las de resistencias
         self.kept, self.fits, self.start = kept or {}, [], character
@@ -213,6 +220,7 @@ class _Planner:
         moves, start_tree = self._route(current, stages, current_ascendancy, current_ascendancy if keeps else target_ascendancy, ascending)
 
         self.words = build_words([w.entry["id"] for w in wanted_entries(self.data.get("skills", []), self.me.level)], target)
+        self.final_tree = target
         self._expect_gear()
         self.gear_done = sum(g.owned for g in self.wanted_gear)
         kept_now, kept_later = self._keep()
@@ -222,11 +230,12 @@ class _Planner:
         resists, resist_detail = self._resist_steps()
         gear = self._gear_steps()
         runes_now, runes_later, runes_late = self._rune_steps()
+        anoints, anoints_late = self._anoint_steps(current)
         weapons = [(level, step) for level, step, weapon in gear if weapon]
-        others = kept_later + [(level, step) for level, step, weapon in gear if not weapon and not step.late] + runes_later
+        others = kept_later + [(level, step) for level, step, weapon in gear if not weapon and not step.late] + runes_later + anoints
         now = self.me.level
         # Lo más raro, lo último; con lo mismo, cada pieza antes que sus runas.
-        long_term = sorted([*(step for _, step, _ in gear if step.late), *rare_gems, *runes_late], key=lambda s: -s.rank)
+        long_term = sorted([*(step for _, step, _ in gear if step.late), *rare_gems, *runes_late, *anoints_late], key=lambda s: -s.rank)
 
         def ready(steps):
             return [step for level, step in steps if level <= now]
@@ -274,6 +283,8 @@ class _Planner:
         waiting = [f for f in self.fits if self._before_final(f)]
         levels = {self._gear_key(g): MAX_LEVEL if g.late else g.level for g in self.wanted_gear} | {f.key: f.level for f in waiting}
         coming = sorted([f.coming for f in waiting] + self.placed + worn_gear, key=lambda c: (not c.soon, not c.soon and levels[c.key]))
+        starts = {self._gear_key(g): g.level for g in self.wanted_gear}
+        coming = [replace(c, level=max(c.level, starts.get(c.key, 0))) for c in coming]
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, coming
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
@@ -323,12 +334,15 @@ class _Planner:
                 continue
             if info.ascendancy:
                 ascendancy.add(node)
-            elif not info.near and "f" not in info.flags:
+            elif not info.near and "f" not in info.flags or node in self.amulet_anoints and not info.near & passives.keys():
                 anointed.append(node)
             elif "f" not in info.flags:
                 main[node] = weapon_set
         if final:
+            self.off_tree = [all_anoints()[n] for n in anointed if n in all_anoints()]
             for node in anointed:
+                if self.anoints and node in all_anoints():
+                    continue  # tiene su paso
                 if node not in self.me.passives:
                     self.notes.append(f"{self.tree.nodes[node].name} is not on the tree: you get it by anointing the amulet.")
         return main, ascendancy
@@ -1032,7 +1046,12 @@ class _Planner:
             titled = current and current.rarity in ("Rare", "Unique") and current.name.casefold() in {r.casefold() for r in rows[:2]}
             known = find_gear(unique) if unique else None
             asked = [unnumbered(row) for row in (rows if unique else rows[1:])] or (known.modifiers if known else [])
-            wants, own = list(map(without_mark, asked)), [row for row in asked if without_mark(row) == row]
+            # La unción se pone después: la pieza no tiene que traerla, y no se cuenta con los atributos de una difícil.
+            anointed = [row for row in asked if slot == "Amulet" and find_anoint(row)]
+            anoints = asked_anoints(anointed, self.words)
+            if self.anoints or any(not a.easy for a in anoints):
+                asked = [row for row in asked if row not in anointed]
+            wants, own = list(map(without_mark, asked)), [row for row in asked if without_mark(row) == row and row not in anointed]
             socketed = [without_mark(row) for row in asked if without_mark(row) != row]
             stated = next(filter(None, map(find_base, (known.base if known else "", *rows[:3]))), None)
             base = stated or slot_base(slot, current)
@@ -1052,7 +1071,7 @@ class _Planner:
             title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
             found.append(_GearGoal(item, slot, title, unique, rows, asked, wants, own, stated, base, named, met,
                                    named or bool(own) and len(met) == len(own), place[0].startswith(("Weapon", "Offhand")), level, item_level,
-                                   late, asked_runes(socketed, base[0]) if base and self.runes else []))
+                                   late, asked_runes(socketed, base[0]) if base and self.runes else [], anoints))
         return found
 
     @staticmethod
@@ -1183,6 +1202,73 @@ class _Planner:
                 else:
                     later.append((level, step))
         return steps, later, late
+
+    # Unciones
+
+    def _anoint_steps(self, current):
+        """([(nivel, paso)], [pasos a largo plazo]): la de la build, antes o después según lo rara que sea, y unas baratas mientras tanto."""
+        if not self.anoints:
+            return [], []
+        now, soon, late, waiting = self.me.level, [], [], None
+        start = max(now, CAMPAIGN_END)  # antes no se puede ungir nada
+        item = self.me.equipment.get("Amulet")
+        fixed, worn = FIXED & set(item.flags) if item else set(), asked_anoints(item_lines(item), self.words)
+        goals = [g for g in self.wanted_gear if g.slot == "Amulet"]
+        jobs = [(g, a) for g in goals for a in g.anoints or (self.off_tree if g.item.end == MAX_LEVEL else [])]
+        if not any(g.item.end == MAX_LEVEL for g in goals):  # la build no dice qué amuleto lleva
+            jobs += [(None, a) for a in self.off_tree]
+        for goal, anoint in jobs:
+            mine = not goal or goal.owned  # ya lleva el amuleto en el que va
+            if mine and anoint.node in {a.node for a in worn}:
+                continue
+            level = max(start, 0 if anoint.easy else self.lineage, goal.level if goal else 0)
+            if goal and goal.item.end < MAX_LEVEL and (not anoint.easy or goal.item.end < level):
+                continue  # no se gastan las caras en un amuleto que se va a cambiar
+            hard = anoint.tier == 0 or bool(goal and goal.late)
+            if not waiting and (hard or level > start or not mine):
+                waiting = anoint, mine
+            title = goal.unique or goal.rows and goal.rows[0] if goal else item and item.name
+            step = self._anoint_step(f"anoint:{goal.item.start if goal else 0}:{anoint.node}", f"Amulet: anoint {anoint.name}",
+                                     " · ".join(filter(None, (anoint.rarity, title and f"On {title}", goal and goal.item.until))), [anoint])
+            step.late, step.rank = hard, min(anoint.tier, tier(goal.unique) if goal and goal.late else 3)
+            if mine and fixed:
+                step.lines.insert(0, (f"Your amulet is {' and '.join(sorted(fixed)).lower()}", "It can no longer be anointed: you need another copy"))
+            elif mine and (lacking := self._anoint_harm(anoint)):
+                step.lines.insert(0, self._lacking_line(lacking))
+            if hard:
+                step.level = level if level > now else 0
+                late.append(step)
+            else:
+                soon.append((level, step))
+        if waiting and not worn and not fixed:
+            anoint, mine = waiting
+            if not anoint.easy:
+                taken = {*current, *self.final_tree, *(a.node for _, a in jobs)}
+                options = cheap(anoint, self.words, taken, lambda a: not self._anoint_harm(a), CHEAP_ANOINTS)
+                title = f"cheap anoint{'s' * (len(options) > 1)} until {anoint.name}"
+                detail = f"{'Either one suits' if len(options) > 1 else 'It suits'} your build. Keep the rare Liquid Emotions for your final amulet"
+            else:  # se puede poner también en el que se va a cambiar
+                options = [anoint] if item and not mine and not self._anoint_harm(anoint) else []
+                title, detail = f"anoint {anoint.name} for now", "Cheap enough to use on an amulet you will replace"
+            if options:
+                soon.insert(0, (start, self._anoint_step(f"anoint-now:{[a.node for a in options]}", f"Amulet: {title}", detail, options)))
+        return soon, late
+
+    @staticmethod
+    def _anoint_step(key, title, detail, anoints):
+        lines = []
+        for anoint in anoints:
+            rarest = [f"{name}: {where(name)}" for name in dict.fromkeys(anoint.emotions) if tier(name) < 2]
+            lines.append((anoint.name, "\n".join((" · ".join(anoint.stats), f"In this order: {anoint.recipe}", *rarest))))
+        return Step(key, title, detail, [*lines, ("Where to anoint", f"{PLACE}. A new anoint replaces the old one")])
+
+    def _anoint_harm(self, anoint):
+        """Los atributos que faltarían con esa unción en el amuleto que lleva ahora, en lugar de la que tenga."""
+        item = self.me.equipment.get("Amulet")
+        if not item:
+            return {}
+        lines = [line for line in item_lines(item) if not find_anoint(line)]
+        return self.outfit.harm("Amulet", wear(item.name, *(slot_base("Amulet", item) or ("", "")), [*lines, f"Allocates {anoint.name}"]))
 
     @staticmethod
     def _rune_source(rune):

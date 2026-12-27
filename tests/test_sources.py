@@ -1,6 +1,8 @@
 import unittest
 
-from pathcompanion.passives import all_gems, load_rows
+from pathcompanion.anoints import all_anoints
+from pathcompanion.attributes import effect_of
+from pathcompanion.passives import all_gems, load_rows, load_tree
 from pathcompanion.runes import asked, cheaper, usual
 from pathcompanion.sources import obtainable, similar, tier, where
 
@@ -26,6 +28,19 @@ class SourcesTest(unittest.TestCase):
         self.assertIn(len(found), (3, 4))
         self.assertTrue(all(tier(o.name) > 1 and o.level <= 60 and o.base != "Plate Belt" and "Belt" in o.base for o in found))
         self.assertEqual(similar("Headhunter", "Belts", lines, {}, 60, lambda base, lines: False, 4), [])
+
+
+class AnointsTest(unittest.TestCase):
+    def test_every_recipe_has_three_known_emotions(self):
+        known = {row[0] for row in load_rows("sources.tsv")}
+        self.assertGreater(len(all_anoints()), 900)
+        for node, anoint in all_anoints().items():
+            self.assertIn(node, load_tree().nodes)
+            self.assertEqual((len(anoint.emotions), set(anoint.emotions) - known), (3, set()))
+
+    def test_an_anoint_counts_its_attributes(self):
+        self.assertEqual(effect_of(["Allocates Paragon"]).flat, [5, 5, 5])
+        self.assertFalse(any(effect_of(["Allocates Devastation"]).flat))
 
 
 class RunesTest(unittest.TestCase):

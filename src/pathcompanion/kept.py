@@ -42,7 +42,7 @@ class Fit:
 
     @property
     def coming(self):
-        return Coming(self.key, self.slot, self.piece, self.index, self.index == 0)
+        return Coming(self.key, self.slot, self.piece, self.index, self.index == 0, self.level)
 
 
 def is_named(item, target):
@@ -88,7 +88,7 @@ def _place(items, me, view, goal, quests):
         for raw in raws:
             # Al nivel en que se llevará: las resistencias que hacen falta suben con él.
             then = replace(me, level=max(me.level, required_level(left[raw])))
-            verdicts = judge(left[raw], then, view, goal, quests, wearing=False)
+            verdicts = judge(left[raw], then, view, goal, quests)
             good = [v for v in verdicts if v.useful]
             useful += [(v, raw) for v in good]
             if not good:
@@ -150,7 +150,9 @@ def _fit(raw, item, verdict, me, view, worn, others):
         coming, more = worse[0]
         fit.text = f"You would lack {listed(more)} later, for {coming.piece.name}" if listed(more) else f"You could not hold it later with {coming.piece.name}"
         return fit
-    fit.placed, fit.index, fit.level = True, ready, max(level, states[ready].level if ready else 0, me.level)
+    # Si ya cabe con las pasivas de justo antes, basta con llegar al nivel que exige.
+    exact = ready and ready == first and level > me.level and not lack(ready - 1)
+    fit.placed, fit.index, fit.level = True, ready, max(level, states[ready].level if ready and not exact else 0, me.level)
     when = f"at level {fit.level}" if fit.level > me.level else "after reassigning passives" if ready else "now"
     fit.text = f"Equip it {when} in {slot}" + (f", until you get {fit.until}" if fit.until else ": it is the piece your build uses" if fit.named else ": it has everything your build asks for" if fit.final else "")
     return fit

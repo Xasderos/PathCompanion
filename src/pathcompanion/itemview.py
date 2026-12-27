@@ -312,7 +312,7 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
         return None
     box, area = column(6), Adw.Bin()
     buttons = Gtk.Box(css_classes=["linked"], homogeneous=True)
-    plan = Gtk.ToggleButton(label="Compare with plan", tooltip_text="Says whether it is an upgrade for your plan")
+    plan = Gtk.ToggleButton(label="Compare with plan", tooltip_text="Says whether it is worth wearing at some point of your plan, even for a while")
     gear = Gtk.ToggleButton(label="Compare with equipped", tooltip_text="Shows the difference with what you wear, and lets you equip it")
     if judge:
         buttons.append(plan)
@@ -485,7 +485,7 @@ def header(item):
 
 
 def verdict_view(load, resized=lambda: None, keep=None):
-    """Caja que dice si el objeto mejora el plan. «load» devuelve [Verdict] y puede tardar: se llama con el panel ya a la vista.
+    """Caja que dice si compensa llevar el objeto en algún momento del plan. «load» devuelve [Verdict] y puede tardar: se llama con el panel ya a la vista.
 
     [] si el plan no trata esa clase de objeto; un texto, si no se ha podido calcular.
     «keep» es (la función que devuelve (kept.Fit, si ya está guardado), la que lo guarda o lo quita), o None si no se ofrece.
@@ -522,7 +522,7 @@ def _keep_view(load, store, verdicts):
     if not fit.useful and not kept:  # frente a lo que lleva sí mejora
         box.append(label("With the items you already kept, it adds nothing.", "dim"))
         return box
-    box.append(label(fit.text, *([] if fit.placed else ["mixed"])))
+    box.append(label(fit.text if fit.placed else f"The plan will not count on it for now. {fit.text}.", *([] if fit.placed else ["mixed"])))
     button = Gtk.ToggleButton(active=kept, halign=Gtk.Align.START)
 
     def draw():
@@ -545,8 +545,9 @@ def _show_verdicts(box, found):
     marks = {"better": "▲", "worse": "▼", "mixed": "◆", "same": "="}
 
     def headline(verdict, *classes):
-        color = "mixed" if verdict.blocked and verdict.kind == "better" else verdict.kind
-        return label(f"{marks[verdict.kind]} {verdict.title}", color, *classes)
+        # Con consejo manda este: algo mejor que no se puede llevar nunca no es una mejora.
+        kind = {"now": "better", "later": "mixed", "maybe": "mixed", "never": "worse"}.get(verdict.when, verdict.kind)
+        return label(f"{marks[kind]} {verdict.advice or verdict.title}", kind, *classes)
 
     def add(text, detail, kind, *classes):
         line = row(label(text, *filter(None, [kind]), width=30), label(detail, *classes, width=24))
@@ -556,8 +557,12 @@ def _show_verdicts(box, found):
         box.append(line)
 
     box.append(headline(first, "headline"))
-    if first.current:
-        box.append(label(f"{first.slot}, versus {first.current}", "dim"))
+    for text, detail, kind in first.moments:
+        add(text, detail, kind, "dim")
+    if first.advice:
+        box.append(label(first.title, first.kind))
+    if first.current or first.level:
+        box.append(label(f"{first.slot}, versus {first.current or 'an empty slot'}{f', at level {first.level}' if first.level else ''}", "dim"))
     if first.lines:
         box.append(label("Build overall", "section"))
     for text, detail, kind in first.lines:
@@ -574,7 +579,8 @@ def _show_verdicts(box, found):
     for verdict in others:
         line = headline(verdict)
         line.set_label(f"{verdict.slot}: {line.get_label()}")
-        line.set_tooltip_text("\n".join(" · ".join(filter(None, (text, detail))) for text, detail, _ in (*verdict.lines, *verdict.skills)) or None)
+        rows = [(verdict.title, "", ""), *verdict.moments, *verdict.lines, *verdict.skills] if verdict.advice else [*verdict.lines, *verdict.skills]
+        line.set_tooltip_text("\n".join(" · ".join(filter(None, (text, detail))) for text, detail, _ in rows) or None)
         box.append(line)
 
 

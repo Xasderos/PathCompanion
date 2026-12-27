@@ -1,5 +1,5 @@
-"""Si un objeto mejora al personaje y lo acerca a su build: que se pueda llevar, resistencias que faltan, daño de cada habilidad,
-vida y modificadores que pide la build. Solo calcula. El daño y la vida son estimaciones de damage.py.
+"""Si un objeto mejora al personaje y lo acerca a su build: resistencias que faltan, daño de cada habilidad, vida y modificadores
+que pide la build. Solo calcula. El daño y la vida son estimaciones de damage.py. Cuándo se puede llevar lo dice moment.py.
 """
 import re
 from dataclasses import dataclass, field
@@ -29,10 +29,16 @@ class Verdict:
     title: str
     current: str  # nombre de la pieza con la que se compara
     lines: list[tuple[str, str, str]] = field(default_factory=list)  # (texto, detalle, better, worse o "")
-    blocked: bool = False  # todavía no se puede llevar
-    later: bool = False  # se puede llevar, pero más adelante en el plan faltarían atributos
     gain: float = 0
     skills: list[tuple[str, str, str]] = field(default_factory=list)  # lo mismo que lines, por habilidad
+    problems: list[tuple[str, str, str]] = field(default_factory=list)  # lo que impide llevarlo ahora
+    settled: bool = False  # no hay más que decir: ya lo lleva, o lleva el de la build
+    # Lo que añade moment.py
+    advice: str = ""  # si compensa y cuándo; sin ella, vale «title»
+    when: str = ""  # now, later, maybe (solo si falta la de la build), no o never
+    temporary: bool = False
+    level: int = 0  # al que se ha comparado, si no es el actual
+    moments: list[tuple[str, str, str]] = field(default_factory=list)  # por qué no antes y por qué deja de servir
 
     @property
     def useful(self):
@@ -58,16 +64,16 @@ def _slots(item, me, plan):
     return options
 
 
-def judge(item, me, plan, goal, quests=None, wearing=True):
+def judge(item, me, plan, goal, quests=None):
     """[Verdict] por hueco, del que más mejora al que menos. Vacío si el plan no trata esa clase de objeto.
 
-    Sin «wearing», solo lo que aporta: si se puede llevar lo mira kept.py.
+    Solo lo que aporta: si se puede llevar y cuándo lo miran moment.py y kept.py.
     """
     slots = _slots(item, me, plan)
     if slots and "Unidentified" in item.flags:
-        return [Verdict(slots[0], "same", "Identify it to check it against your plan", "")]
-    found = [_judge(item, slot, me, plan, goal, quests, wearing) for slot in slots]
-    return sorted(found, key=lambda v: (v.blocked, v.later, _ORDER.index(v.kind), -v.gain))
+        return [Verdict(slots[0], "same", "Identify it to check it against your plan", "", settled=True)]
+    found = [judge_in(item, slot, me, plan, goal, quests) for slot in slots]
+    return sorted(found, key=lambda v: (_ORDER.index(v.kind), -v.gain))
 
 
 def _runes(item):
@@ -88,18 +94,16 @@ def same_piece(item, current):
     return sorted(map(settle, item_lines(item))) == sorted(map(settle, item_lines(current)))
 
 
-def _judge(item, slot, me, plan, goal, quests, wearing):
+def judge_in(item, slot, me, plan, goal, quests=None):
     current, target = me.equipment.get(slot), plan.targets.get(slot)
     found = Verdict(slot, "same", "", current.name or current.base if current else "")
     if same_piece(item, current):
-        found.title = "You are already wearing it"
+        found.title, found.settled = "You are already wearing it", True
         return found
-    problems, warnings, helps = _wearable(item, slot, me, plan.outfit)
-    if not wearing:
-        problems, warnings = [], []
-    found.blocked, found.later = bool(problems), bool(warnings)
+    found.problems, _, helps = _wearable(item, slot, me, plan.outfit)
+    hands = []
     if other := other_hand(item, slot, me):
-        warnings.insert(0, (f"You would have to take off {other.name or other.base}", "This weapon needs both hands", "worse"))
+        hands.append((f"You would have to take off {other.name or other.base}", "This weapon needs both hands", "worse"))
     changed = me.equipment | {slot: item}
     if other:
         changed.pop(slot.replace("Weapon 1", "Weapon 2"))
@@ -107,7 +111,7 @@ def _judge(item, slot, me, plan, goal, quests, wearing):
     match, match_lines = _match(item, current, slot, target)
     damage, damage_lines, found.skills = _damage(changed, slot, me, plan)
     life, life_lines = _life(item, slot, changed, me, plan)
-    found.lines = [*problems, *warnings, *helps, *resistance_lines, *damage_lines, *life_lines, *match_lines]
+    found.lines = [*hands, *helps, *resistance_lines, *damage_lines, *life_lines, *match_lines]
     parts = {"resistances": resistance * _RESISTANCE, "damage": damage * _DAMAGE, "life": life * _LIFE, "build modifiers": match * _MATCH,
              "attributes for gear to come": 1 if helps else 0}
     found.gain = sum(parts.values())
@@ -121,15 +125,9 @@ def _judge(item, slot, me, plan, goal, quests, wearing):
     if unique and item.name.casefold() == unique and (not current or current.name.casefold() != unique):
         found.kind, found.title = "better", "The piece your build uses"
     elif target and target.owned and not (unique and item.name.casefold() == unique) and (item.name, item.base) != (current.name, current.base):
-        found.kind, found.title = "worse", "You already wear the piece your build uses"
+        found.kind, found.title, found.settled = "worse", "You already wear the piece your build uses", True
     else:
         found.kind, found.title = _decide(parts, current, resistance_lines or found.skills or target and target.wants)
-    if found.blocked:
-        found.title += ", but you cannot wear it yet" if found.kind == "better" else ". You cannot wear it yet"
-    elif found.later:
-        # Poder llevar siempre el equipo va por delante de cualquier mejora.
-        found.title += ", but you could not wear everything later in your plan" if found.kind == "better" else ". You could not wear everything later in your plan"
-        found.kind = "mixed" if found.kind == "better" else found.kind
     return found
 
 

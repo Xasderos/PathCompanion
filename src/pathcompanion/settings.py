@@ -33,6 +33,7 @@ DEFAULTS = {
     "hard_uniques": 2,   # cuántos tiers de únicos, desde el más raro (0), deja el plan para el final
     "unique_options": 5, # cuántos únicos más fáciles recomienda mientras no se consigue el de la build; 0 para ninguno
     "plan_runes": 1,     # incluir en el plan las runas, con unas baratas mientras tanto
+    "plan_anoints": 1,   # incluir en el plan la unción del amuleto, con unas baratas mientras tanto
     "gear_match": 90,    # qué parte (%) de cada modificador que pide la build basta para dar por conseguida una pieza rara
     "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade
     "import_goal": 1,    # al importar una build de Path of Building, marcarla como objetivo

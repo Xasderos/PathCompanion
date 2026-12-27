@@ -69,6 +69,9 @@ def _parse(line):
         found.grip = True
     elif line == "Ignore Attribute Requirements to equip Gloves":
         found.gloves = True
+    elif match := re.fullmatch(r"Allocates (.+)", line):  # la unción de un amuleto
+        same = [node for node in load_tree().nodes.values() if node.name == match[1] and "n" in node.flags]
+        return effect_of(same[0].stats.split("; ")) if len(same) == 1 else None
     else:
         return None
     return found
@@ -121,6 +124,7 @@ class Coming:
     piece: Worn
     first: int  # estado del árbol desde el que se puede llevar
     soon: bool  # ya se podría llevar a su nivel
+    level: int = 0  # desde el que se puede llevar
 
 
 def gem_needs(gem, level):
@@ -290,13 +294,17 @@ class Outfit:
             found |= {name: None for name, needs in self.needs(index, number, worn) if any(n > h for n, h in zip(needs, have))}
         return list(found)
 
-    def _ahead(self, worn, held):
-        """[(pieza por venir, lo que falta desde que se pone hasta la siguiente)] al ir poniéndose las de la build.
+    def queue(self, held):
+        """Las piezas por venir, en el orden en que se cuenta con ellas.
 
         «held» es el hueco que se está probando: si su pieza de la build ya se podría llevar, cuenta la última de ellas, porque
         no se sabe cuándo se conseguirá.
         """
-        queue = sorted(self.coming, key=lambda c: (not c.soon, c.soon and c.slot == held, c.first))
+        return sorted(self.coming, key=lambda c: (not c.soon, c.soon and c.slot == held, c.first))
+
+    def _ahead(self, worn, held):
+        """[(pieza por venir, lo que falta desde que se pone hasta la siguiente)] al ir poniéndose las de la build."""
+        queue = self.queue(held)
         found, first = [], 0
         for position, coming in enumerate(queue):
             first = max(first, coming.first)

@@ -571,7 +571,7 @@ class MainWindow(Adw.ApplicationWindow):
                 choice("toggle", "Repeat the shortcut to close", ["Off", "Always", "Unless you copied another item"]))),
             ("Comparing items", "What you see when you inspect an item. The buttons on it switch between them.", (
                 choice("compare_first", "Compare at once", ["Nothing", "With the plan", "With your gear"]),
-                switch("judge", "Compare with the plan", "Adds a button that says whether the item is an upgrade towards your goal build."),
+                switch("judge", "Compare with the plan", "Adds a button that says whether the item is worth wearing at some point of your plan, even for a while."),
                 switch("kept_items", "Keep items for the plan", "When the item helps your goal build, offers to keep it. The plan then says when to equip it."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
              (self._build_folder_row(),)),
@@ -592,6 +592,7 @@ class MainWindow(Adw.ApplicationWindow):
                 choice("hard_uniques", "Uniques to leave for last", ["None", "Tier 0", "Tiers 0 and 1", "Tiers 0 to 2"]),
                 number("unique_options", "Easier uniques to suggest", "Similar ones of lower rarity, until you get the one in the build. 0 hides them."),
                 switch("plan_runes", "Include runes", "Cheap ones for the gear you wear now, and the ones in the build at the end."),
+                switch("plan_anoints", "Include anoints", "When to anoint your amulet and with what. If the one in the build is rare, two cheap ones until then."),
                 number("gear_match", "Match to count gear as done (%)",
                        "A rare item completes its step when it has this much of every modifier the build asks for.", 5),
                 switch("crafting", "Explain how to craft gear", "Adds the crafting steps and their odds to the rare items in the plan."),

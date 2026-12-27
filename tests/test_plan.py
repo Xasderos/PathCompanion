@@ -2,6 +2,7 @@ import json
 import unittest
 
 from pathcompanion import equipment
+from pathcompanion.anoints import asked
 from pathcompanion.attributes import Outfit, State, gem_needs, wear
 from pathcompanion.builds import parse
 from pathcompanion.db import open_database
@@ -476,6 +477,42 @@ class PriorityTest(unittest.TestCase):
         self.me.equipment["Gloves"] = Item("", "Rare", "Doom Grip", "Plate Gauntlets", sockets="S S", modifiers=[
             Modifier("", lines=["+100 to maximum Life"]), Modifier("rune", lines=["+180 to maximum Life"])])
         self.assertFalse([s for s in steps(make_plan(self.me, data, runes=True)) if s.key.startswith("runes")])
+
+    def test_anoints_come_sooner_or_later_by_rarity(self):
+        def find(name, level=80, lines=(), title="Old Choker", flags=(), **entry):
+            rows = {"additional_text": f"Doom Locket\nGold Amulet\n+100 to maximum Life\nAllocates {name}"} | entry
+            self.me.level = level
+            self.me.equipment["Amulet"] = Item("Amulets", "Rare", title, "Gold Amulet", flags=list(flags), modifiers=[Modifier("", lines=[line]) for line in lines])
+            data = build(self.passives, inventory_slots=[{"inventory_id": "Amulet1", **rows}])
+            self.assertFalse([s for s in steps(make_plan(self.me, data)) if s.key.startswith("anoint")])
+            plan = make_plan(self.me, data, anoints=True)
+            self.assertFalse([line for s in steps(plan) if s.key.startswith("gear:Amulet") for line in s.lines if "Allocates" in line[0]])
+            return [(phase.title, s) for phase in plan.phases for s in phase.steps if s.key.startswith("anoint")]
+
+        rare, middling, easy = "Dominion", "Devastation", "Stand Ground"
+        self.assertEqual([tier for tier in (a.tier for a in asked([f"Allocates {n}" for n in (rare, easy)]))], [0, 2])
+        # La rara, al final; hasta entonces, un par de las baratas que no se pierdan en el árbol.
+        (first, meanwhile), (last, final) = find(rare)
+        self.assertEqual((first, last, final.title), ("Rest of the gear", "Long-term goals", "Amulet: anoint Dominion"))
+        self.assertEqual((meanwhile.title, len(meanwhile.lines)), ("Amulet: cheap anoints until Dominion", 3))
+        for name, _ in meanwhile.lines[:2]:
+            anoint = asked([f"Allocates {name}"])[0]
+            self.assertTrue(anoint.easy and anoint.node not in self.passives)
+        self.assertIn("Potent Liquid Contempt → ", final.lines[0][1])
+        # Barata y con el amuleto por cambiar: también en el de ahora.
+        self.assertEqual([s.title for _, s in find(easy)], ["Amulet: anoint Stand Ground for now", "Amulet: anoint Stand Ground"])
+        # Con el amuleto definitivo, solo la suya; y nada si ya la lleva.
+        self.assertEqual([s.title for _, s in find(easy, title="Doom Locket")], ["Amulet: anoint Stand Ground"])
+        self.assertEqual(find(easy, title="Doom Locket", lines=["Allocates Stand Ground"]), [])
+        self.assertEqual([s.title for _, s in find(middling, title="Doom Locket")], ["Amulet: anoint Devastation"])
+        # Con una puesta o un amuleto que ya no admite ninguna, no se propone otra provisional.
+        self.assertEqual(len(find(rare, lines=["Allocates Devastation"])), 1)
+        (_, step), = find(rare, title="Doom Locket", flags=["Corrupted"])
+        self.assertIn("corrupted", step.lines[0][0])
+        # Durante la campaña todavía no se puede ungir.
+        self.assertTrue(all("65" in phase or phase == "Long-term goals" for phase, _ in find(rare, level=30)))
+        # Las caras no se gastan en un amuleto de paso.
+        self.assertEqual(find(rare, level_interval=[1, 85]), [])
 
     def test_a_rare_with_what_the_build_asks_for_is_done(self):
         """Una comprada o fabricada nunca se llama como la de la build."""

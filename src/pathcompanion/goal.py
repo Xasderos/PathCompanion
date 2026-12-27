@@ -7,14 +7,15 @@ from pathcompanion.builds import BuildError, Library, default_folder
 from pathcompanion.craft import craft
 from pathcompanion.item import Item
 from pathcompanion.kept import View, place
+from pathcompanion.links import Rules
 from pathcompanion.market import Prices
+from pathcompanion.moment import advise
 from pathcompanion.plan import Plan, make_plan
 from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
-from pathcompanion.links import Rules
-from pathcompanion.verdict import judge, outfit_now, same_piece, wear_checks
+from pathcompanion.verdict import outfit_now, same_piece, wear_checks
 
-OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes",
+OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes", "plan_anoints",
            "third_socket", "fourth_socket", "fifth_socket", "main_gems")
 
 
@@ -54,7 +55,8 @@ class Found:
         return next(f for f in fits if f.raw == (known or raw)), bool(known)
 
     def judge(self, item):
-        return judge(item, self.me, self.plan, self.settings["resist_goal"], self.quests)
+        """[Verdict] por hueco: si compensa llevarlo y en qué momento del plan."""
+        return advise(item, self.me, self.plan, self.settings["resist_goal"], self.quests)
 
 
 class Plans:
@@ -100,12 +102,12 @@ class Plans:
         data = library.load(path).data
         kept = kept if settings["kept_items"] else {}
         points, *others = (settings[key] for key in OPTIONS)
-        *basic, hard, options, runes, third, fourth, fifth, main = others
+        *basic, hard, options, runes, anoints, third, fourth, fifth, main = others
         source = me, points, others, quests, data, direct, kept
         made = self._made.get((active, name))
         if not made or made[0] != source:
             plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
-                             sockets=Rules(third, fourth, fifth, main))
+                             anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main))
             made = self._made[active, name] = source, plan
             # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
             gone = checks - {step.key for phase in plan.phases for step in phase.steps}

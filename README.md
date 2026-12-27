@@ -15,7 +15,7 @@ La interfaz está en inglés, como el cliente del juego que necesita. PoE1 llega
 - **Editor visual de builds:** cambia el equipo sobre un inventario, las pasivas sobre el árbol y las gemas con sus asistencias, y mira cuánto costaría fabricar cada pieza.
 - **Plan hacia una build:** qué cambiar y en qué orden (resistencias, habilidades, ascendencia, pasivas y equipo), procurando que siempre puedas llevar tus piezas.
 - **Recetas de fabricación** para las piezas raras del plan, pensadas para SSF.
-- **¿Es una mejora?** Indica si un objeto te acerca a tu build objetivo y estima cómo cambia el daño de cada habilidad. Si encaja, guárdalo y el plan te dirá cuándo ponértelo.
+- **¿Merece la pena llevarlo?** Indica si un objeto te conviene en algún momento del plan, aunque sea de forma temporal, desde cuándo y hasta cuándo, y estima cómo cambia el daño de cada habilidad. Si encaja, guárdalo y el plan te dirá cuándo ponértelo.
 
 La [guía completa](docs/GUIA.md) explica cada una, con sus límites.
 
