@@ -4,7 +4,7 @@ from gi.repository import Adw, GLib, Gtk
 from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
 from pathcompanion.itemview import material_icons
-from pathcompanion.progress import DONE, LATER, SPARE, WAITING, doubtful, keys
+from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, WAITING, doubtful, keys
 
 
 def step_tag(state):
@@ -13,18 +13,43 @@ def step_tag(state):
         return f"Level {state.level}"
     if state.status == SPARE:
         return "Not needed"
-    if state.total > 1 and state.done and state.status != DONE:
-        return f"{state.done} of {state.total}"
+    if state.status == POSTPONED:
+        return "Postponed"
+    if state.total > 1 and (state.done or state.postponed) and state.status != DONE:
+        return f"{state.done} of {state.total}" + (f" · {state.postponed} postponed" if state.postponed else "")
     return "Optional" if state.optional and state.status != DONE else ""
 
 
 def phase_tag(state):
-    return "Done" if state.status == DONE else f"From level {state.level}" if state.status == LATER else f"{state.done} of {state.total}"
+    fixed = {DONE: "Done", POSTPONED: "Postponed", LATER: f"From level {state.level}"}
+    return fixed.get(state.status, f"{state.done} of {state.total}")
 
 
 def finished_phases(before, after):
-    """Las fases que se han completado entre dos progress.Overview del mismo plan."""
-    return [n for n, (a, b) in enumerate(zip(before.phases, after.phases)) if a.status != DONE and b.status == DONE]
+    """Las fases que se han completado, o en las que ya solo queda lo pospuesto, entre dos progress.Overview del mismo plan."""
+    return [n for n, (a, b) in enumerate(zip(before.phases, after.phases))
+            if b.status == DONE != a.status or b.status == POSTPONED and a.status not in (DONE, POSTPONED)]
+
+
+def finished_text(phase, state):
+    return f"Phase done: {phase.title}" if state.status == DONE else f"Only what you postponed is left in: {phase.title}"
+
+
+def postpone_button(title, act):
+    """(botón, función que lo ajusta a si eso ya está pospuesto). act(posponer) se llama al pulsarlo."""
+    button = Gtk.Button(valign=Gtk.Align.CENTER, css_classes=["flat"])
+    now = [False]
+
+    def show(postponed):
+        now[0] = postponed
+        text = "Resume" if postponed else "Postpone"
+        button.set_icon_name("edit-undo-symbolic" if postponed else "alarm-symbolic")
+        button.set_tooltip_text("Resume: put it back in the plan" if postponed else "Postpone: leave it for later")
+        button.update_property([Gtk.AccessibleProperty.LABEL], [f"{text}: {title}"])
+
+    button.connect("clicked", lambda _: act(not now[0]))
+    show(False)
+    return button, show
 
 
 def _plain(row, title, detail):
@@ -36,15 +61,15 @@ def _plain(row, title, detail):
 
 
 class PlanDialog(Adw.Dialog):
-    """«load» devuelve un goal.Found; «check» marca o desmarca unas claves (progress.keys); «dismiss» da por visto lo conseguido; «export», el plan entero como .build.
+    """«load» devuelve un goal.Found; «check» marca o desmarca unas claves (progress.keys); «postpone» las deja para más adelante o las recupera; «dismiss» da por visto lo conseguido; «export», el plan entero como .build.
 
     «trade» crea el buscador en trade de algo parecido a un objeto (itemview.sample_search). «price» busca lo que cuesta una receta (goal.price_recipe). «options» es (puntos de misiones o None si se suponen todos, pasivas por fase, límites de estas, si va directo al árbol final) y «save» guarda todas menos los límites. «drop» quita un objeto guardado (kept.Fit).
     """
 
-    def __init__(self, build_name, load, check, dismiss, export, trade, price, options, save, drop):
+    def __init__(self, build_name, load, check, postpone, dismiss, export, trade, price, options, save, drop):
         super().__init__(title=f"Plan towards {build_name}", content_width=680, content_height=720)
         self._load = load
-        self._check, self._dismiss = check, dismiss
+        self._check, self._postpone, self._dismiss = check, postpone, dismiss
         self._opened = {}  # título de la fase -> si se ven sus pasos, cuando el usuario lo ha cambiado
         self._filled, self._updates, self._rows = {}, [], {}
         self._syncing = False
@@ -136,9 +161,10 @@ class PlanDialog(Adw.Dialog):
         self._doubts = Adw.PreferencesGroup(title="Check these again", description=(
             "You ticked them and your character was updated afterwards, but it still does not show them."))
         self._next = Adw.PreferencesGroup(title="Do next")
+        self._later = Adw.PreferencesGroup(title="Postponed", description="Still part of the plan. What depends on them waits.")
         self._summary = Adw.PreferencesGroup(title="Progress", description=(
             "Equip an item here or update the character in Path of Building and its steps complete by themselves. Tick the others as you go."))
-        for group in (self._news, self._doubts, self._next, self._summary):
+        for group in (self._news, self._doubts, self._next, self._later, self._summary):
             page.add(group)
         if plan.kept:
             page.add(self._kept(plan.kept))
@@ -155,6 +181,7 @@ class PlanDialog(Adw.Dialog):
         self._fill(self._news, [_plain(Adw.ActionRow(title_lines=0), text, "") for text in self._shown.news])
         self._fill(self._doubts, self._doubt_rows())
         self._fill(self._next, [self._next_row(*found) for found in self._view.next])
+        self._fill(self._later, [self._later_row(*found) for found in self._view.postponed])
         self._fill(self._summary, self._summary_rows())
         for update in self._updates:
             update()
@@ -197,7 +224,25 @@ class PlanDialog(Adw.Dialog):
         row.add_prefix(self._box(step.title, keys(step), state))
         if tag := step_tag(state):
             row.add_suffix(Gtk.Label(label=tag, css_classes=["dim-label"]))
+        row.add_suffix(postpone_button(step.title, lambda _: self._put_off(step.title, self._left(step), True))[0])
         row.add_suffix(Gtk.Image(icon_name="go-down-symbolic"))
+        row.connect("activated", lambda _: self._go_to(phase.title, step.key))
+        return row
+
+    def _left(self, step):
+        """Lo que queda por hacer en ese paso, sin lo ya pospuesto."""
+        return [key for key in keys(step) if key not in self._shown.checks | self._shown.postponed]
+
+    def _later_row(self, number, step):
+        phase = self._shown.plan.phases[number]
+        some = [key for key in keys(step) if key in self._shown.postponed and key not in self._shown.checks]
+        names = [step.lines[i][0] for i, key in enumerate(step.parts) if key in some] if len(some) < len(keys(step)) else []
+        row = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=3, activatable=True, tooltip_text="Show it in the plan"), step.title,
+                     " · ".join(filter(None, (phase.title, ", ".join(names)))))
+        button = Gtk.Button(label="Resume", tooltip_text="Puts it back in the plan", valign=Gtk.Align.CENTER, css_classes=["flat"])
+        button.update_property([Gtk.AccessibleProperty.LABEL], [f"Resume: {step.title}"])
+        button.connect("clicked", lambda _: self._put_off(step.title, some, False))
+        row.add_suffix(button)
         row.connect("activated", lambda _: self._go_to(phase.title, step.key))
         return row
 
@@ -260,12 +305,25 @@ class PlanDialog(Adw.Dialog):
             before, plan = self._view, self._shown.plan
             self.reload()
             if done and self._shown.plan is plan and (closed := finished_phases(before, self._view)):
-                left = self._view.done < self._view.total
-                self.toast(f"Phase done: {plan.phases[closed[0]].title}" + (f". Next: {plan.phases[self._view.current].title}" if left else ". That was the last one"),
+                left, current = self._view.done < self._view.total, self._view.current
+                following = "" if current in closed else f". Next: {plan.phases[current].title}"
+                self.toast(finished_text(plan.phases[closed[0]], self._view.phases[closed[0]]) + (following if left else ". That was the last one"),
                            lambda: self._mark(changed, False))
             return GLib.SOURCE_REMOVE
 
         GLib.idle_add(show)  # la casilla pulsada puede ser de una fila que se va a rehacer
+
+    def _put_off(self, title, some, postponed):
+        """Deja para más adelante esas claves, o las recupera."""
+        self._postpone(some, postponed)
+
+        def show():
+            self.reload()
+            if postponed:
+                self.toast(f"Postponed: {title}", lambda: self._put_off(title, some, False))
+            return GLib.SOURCE_REMOVE
+
+        GLib.idle_add(show)  # como en «_mark»
 
     def _forget(self):
         self._dismiss()
@@ -293,8 +351,9 @@ class PlanDialog(Adw.Dialog):
             rows.append(self._step(step))
         group.add(rows)
         tag = Gtk.Label(css_classes=["dim-label", "number"])
-        every = Gtk.Button(label="Tick all", tooltip_text="Marks every step of this phase as done", css_classes=["flat"])
-        every.connect("clicked", lambda _: self._mark([key for step in phase.steps if self._view.steps[step.key].status != SPARE for key in keys(step)], True))
+        every = Gtk.Button(label="Tick all", tooltip_text="Marks every step of this phase as done, except the postponed ones", css_classes=["flat"])
+        every.connect("clicked", lambda _: self._mark([key for step in phase.steps if self._view.steps[step.key].status != SPARE
+                                                         for key in keys(step) if key not in self._shown.postponed], True))
         more = Gtk.Button(css_classes=["flat"])
         header = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
         for child in (tag, every, more):
@@ -307,7 +366,7 @@ class PlanDialog(Adw.Dialog):
         def update():
             state, opened = self._view.phases[number], is_open()
             tag.set_label(phase_tag(state))
-            every.set_visible(opened and state.status != DONE)
+            every.set_visible(opened and state.status not in (DONE, POSTPONED))
             group.set_description(phase.detail if opened else "")
             rows.set_visible(opened)
             more.set_icon_name("pan-up-symbolic" if opened else "pan-down-symbolic")
@@ -326,11 +385,19 @@ class PlanDialog(Adw.Dialog):
     def _step(self, step):
         expands = step.lines or step.search or step.craft
         row = self._rows[step.key] = _plain(Adw.ExpanderRow(subtitle_lines=3) if expands else Adw.ActionRow(subtitle_lines=4), step.title, step.detail)
-        some, boxes = keys(step), []
+        some, boxes, delays = keys(step), [], []
         box = self._box(step.title, some)
         row.add_prefix(box)
         tag = Gtk.Label(css_classes=["dim-label", "number"])
-        row.add_suffix(tag)
+
+        def put_off(postponed):
+            self._put_off(step.title, self._left(step) if postponed else some, postponed)
+
+        delay, show_delay = postpone_button(step.title, put_off)
+        ending = Gtk.Box(spacing=6)  # juntos: las filas que se despliegan ponen los añadidos al revés que las demás
+        ending.append(tag)
+        ending.append(delay)
+        row.add_suffix(ending)
         describe_step(row, step, step.title)
         for position, (title, detail) in enumerate(step.lines):
             line = _plain(Adw.ActionRow(title_lines=0, subtitle_lines=0), title, detail)
@@ -339,6 +406,10 @@ class PlanDialog(Adw.Dialog):
                 boxes.append((step.parts[position], self._box(title, [step.parts[position]])))
                 line.add_prefix(boxes[-1][1])
                 line.set_activatable_widget(boxes[-1][1])
+                part = step.parts[position]
+                button, show = postpone_button(title, lambda postponed, title=title, part=part: self._put_off(title, [part], postponed))
+                delays.append((part, button, show))
+                line.add_suffix(button)
             row.add_row(line)
 
         def update():
@@ -348,9 +419,14 @@ class PlanDialog(Adw.Dialog):
             for key, part in boxes:
                 part.set_active(key in self._shown.checks)
             tag.set_label(step_tag(state))
+            delay.set_visible(state.status not in (DONE, SPARE))
+            show_delay(state.status == POSTPONED)
+            for key, button, show in delays:
+                button.set_visible(state.status != SPARE and key not in self._shown.checks)
+                show(key in self._shown.postponed)
             missing = doubtful(step, self._shown.doubts)
             row.set_subtitle("\n".join(filter(None, (missing and "Ticked, but your character does not show it yet", state.status == WAITING and f"First: {state.after}", step.detail))))
-            (row.add_css_class if state.status in (DONE, SPARE) else row.remove_css_class)("step-done")
+            (row.add_css_class if state.status in (DONE, SPARE, POSTPONED) else row.remove_css_class)("step-done")
 
         self._updates.append(update)
         if step.craft:

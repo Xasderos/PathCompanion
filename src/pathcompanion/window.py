@@ -425,6 +425,10 @@ class MainWindow(Adw.ApplicationWindow):
             app.plans.check(name, keys, done, character)
             app.refresh_plan()
 
+        def postpone(keys, postponed):
+            app.plans.postpone(name, keys, postponed, character)
+            app.refresh_plan()
+
         def dismiss():
             app.plans.dismiss(name, character)
             app.refresh_plan()
@@ -457,7 +461,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         try:
             load()
-            self._plan = PlanDialog(shown[0].data["name"], load, check, dismiss, export, trade,
+            self._plan = PlanDialog(shown[0].data["name"], load, check, postpone, dismiss, export, trade,
                                     lambda recipe, done: price_recipe(app.market, recipe, done), options, save, drop)
         except BuildError as error:
             self.toast(str(error))

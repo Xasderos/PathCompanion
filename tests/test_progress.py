@@ -4,12 +4,13 @@ import unittest
 from pathlib import Path
 
 from pathcompanion import equipment
+from pathcompanion.attributes import Coming, Outfit, State, wear
 from pathcompanion.db import open_database
 from pathcompanion.goal import Plans
-from pathcompanion.passives import points_at
+from pathcompanion.passives import connected, points_at
 from pathcompanion.plan import Phase, Plan, Step, make_plan
 from pathcompanion.pob import Build, Skill
-from pathcompanion.progress import DONE, LATER, READY, SPARE, WAITING, achieved, area, doubtful, keys, news, read
+from pathcompanion.progress import DONE, LATER, POSTPONED, READY, SPARE, WAITING, achieved, area, doubtful, keys, news, read
 from pathcompanion.settings import save_folder
 from test_plan import GEMS, TREE, build, grow, steps
 
@@ -72,6 +73,83 @@ class OverviewTest(unittest.TestCase):
         self.assertTrue(all(s in tree[0].steps for s in ready))
         view = read(made, {k for s in tree[0].steps for k in keys(s)})
         self.assertIn(READY, {view.steps[s.key].status for s in tree[1].steps})
+
+    def test_postponed_steps_stay_out_of_the_way(self):
+        belt, boots = Step("gear:Belt:0:a", "Belt: Final", slot="Belt"), Step("gear:Boots:0:b", "Boots", slot="Boots")
+        rune = Step("runes:Belt:0:['x']", "Belt: add x")
+        made = plan(("Gear", [belt, boots]), ("Runes", [rune]))
+        view = read(made, set(), {belt.key})
+        self.assertEqual(([s for _, s in view.next], view.steps[belt.key].status, view.postponed), ([boots], POSTPONED, [(0, belt)]))
+        self.assertEqual((view.steps[rune.key].status, view.steps[rune.key].after, view.done, view.total), (WAITING, belt.title, 0, 3))
+        view = read(made, {boots.key}, {belt.key})
+        self.assertEqual((view.phases[0].status, view.done, view.headline), (POSTPONED, 1, "Only what you postponed is left"))
+        self.assertEqual(read(made, {belt.key}, {belt.key}).steps[belt.key].status, DONE)  # lo hecho manda
+
+    def test_postponed_parts(self):
+        step = Step("skill:X:A,B", "Adjust X", lines=[("Add A", ""), ("Add B", "")], parts=["gem:X:A", "gem:X:B"])
+        made = plan(("Skills", [step]))
+        state = read(made, set(), {"gem:X:A"}).steps[step.key]
+        self.assertEqual((state.status, state.postponed), (READY, 1))
+        self.assertEqual(read(made, {"gem:X:B"}, {"gem:X:A"}).steps[step.key].status, POSTPONED)
+
+    def test_a_temporary_piece_matters_if_the_final_one_is_postponed(self):
+        final, rare = Step("gear:Belt:0:a", "Belt: Final", slot="Belt"), Step("stand-in:Belt:x", "Belt: rare", slot="Belt", optional=True)
+        view = read(plan(("Gear", [rare, final])), set(), {final.key})
+        self.assertEqual((view.next, view.steps[rare.key].optional), ([(0, rare)], False))
+
+    def test_a_postponed_passive_only_stops_what_hangs_from_it(self):
+        me = Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), [])
+        made = make_plan(me, build(grow(START, 110)))
+        tree = [p for p in made.phases if p.moves]
+        out = {k for s in tree[0].steps if s.key.startswith("out:") for k in keys(s)}
+        reach = [s for s in tree[0].steps if s.key.startswith("in:")]
+        view = read(made, out | {k for s in reach[1:] for k in keys(s)}, set(keys(reach[0])))
+        self.assertEqual(view.phases[made.phases.index(tree[0])].status, POSTPONED)
+        states = {id(s.passives): s for s in made.outfit.states}
+        away = {int(k.split(":")[1]) for k in keys(reach[0])}
+        for phase in tree[1:2]:
+            left = {n for n in states[id(phase.passives)].passives if n not in away}
+            reached = set(connected(TREE, START, dict.fromkeys(left, 0)))
+            for step in (s for s in phase.steps if s.key.startswith("in:")):
+                cut = any(int(k.split(":")[1]) not in reached for k in keys(step))
+                self.assertEqual(view.steps[step.key].after == reach[0].title, cut, step.title)
+        # Una devolución pospuesta sí lo detiene: harían falta sus puntos.
+        view = read(made, set(), out)
+        self.assertNotIn(READY, {view.steps[s.key].status for p in tree for s in p.steps})
+
+    def test_a_step_is_not_blamed_on_another(self):
+        data = build(grow(START, 110), inventory_slots=[{"inventory_id": "Belt1", "additional_text": "Doom Lash\nHeavy Belt\n+100 to maximum Life"}])
+        made = make_plan(Build("Ranger", "Deadeye", 70, {}, grow(START, points_at(70), 2), []), data)
+        belt = next(s for s in steps(made) if s.slot == "Belt")
+        for step in (s for s in steps(made) if s.key.startswith("in:") and len(s.parts) > 1):
+            held = {s.after for s in read(made, set(), {step.parts[0], belt.key}).steps.values()}
+            self.assertNotIn(belt.title, held)
+
+    def test_all_gear_can_be_worn_without_what_is_postponed(self):
+        nodes = list(grow(START, 3))
+        strong = next(n for n, node in TREE.nodes.items() if node.stats == "+10 to Strength" or "+25 to Strength" in node.stats)
+        near, far = dict.fromkeys(nodes, 0), dict.fromkeys([*nodes, strong], 0)
+        ring = wear("Ring", "Rings", "", ["+200 to Strength"])
+        plate = wear("Plate", "", "", [])
+        plate.needs = (150, 0, 0)
+        outfit = Outfit("Ranger", "", [State(50, near, frozenset()), State(50, far, frozenset())], {}, {}, [])
+        outfit.coming = [Coming("gear:Ring 1:0:a", "Ring 1", ring, 0, True), Coming("gear:Helmet:0:b", "Helmet", plate, 0, True)]
+        give, need = Step("gear:Ring 1:0:a", "Ring", slot="Ring 1"), Step("gear:Helmet:0:b", "Helmet", slot="Helmet")
+        made = plan(("Gear", [give, need]))
+        made.outfit = outfit
+        self.assertEqual(read(made, set()).steps[need.key].status, READY)
+        state = read(made, set(), {give.key}).steps[need.key]
+        self.assertEqual((state.status, state.after), (WAITING, "Ring"))
+        self.assertEqual(read(made, set(), {need.key}).steps[give.key].status, READY)
+        # Lo mismo si los atributos vienen de una pasiva.
+        free = 5 * sum("a" in TREE.nodes[n].flags for n in nodes)  # las de atributo sin elegir también cuentan
+        plate.needs = (outfit.has(1, 1, {})[0] + free, 0, 0)
+        outfit.coming = [Coming(need.key, "Helmet", plate, 1, True)]
+        self.assertEqual(outfit.without({strong}, set())[0], {need.key})
+        # O si el árbol deja de dar lo que la pieza pospuesta iba a suplir: se queda en el estado anterior.
+        outfit = Outfit("Ranger", "", [State(50, far, frozenset()), State(50, near, frozenset())], {}, {"Helmet": plate}, [])
+        outfit.coming = [Coming(give.key, "Ring 1", ring, 0, True)]
+        self.assertEqual((outfit.without(set(), set())[1], outfit.without(set(), {give.key})[1]), (None, 1))
 
     def test_area(self):
         self.assertEqual([area(k) for k in ("take:1:0", "gem:X:Y", "gear:Ring 1:0:x", "rune-now:Belt:x", "anoint:0:5", "trial:x", "quest:Fire")],
@@ -145,3 +223,17 @@ class StoredTest(unittest.TestCase):
         self.db.execute("INSERT INTO plan_check (character_id, build, step) VALUES (?, 'one.build', ?)", (self.character, step.key))
         found = Plans(lambda: open_database(self.file)).load()
         self.assertEqual((found.checks, found.doubts), (set(step.parts), set()))
+
+    def test_postponed_steps_are_kept_until_done_or_gone(self):
+        nodes = [f"take:{n}:0" for n in list(grow(START, 32))[30:]]
+        self.plans.postpone("one.build", [*nodes, "otro"], True)
+        other = Plans(lambda: open_database(self.file))
+        self.assertEqual(other.load().postponed, set(nodes))  # lo que ya no está en el plan se olvida al rehacerlo
+        self.plans.check("one.build", nodes[:1], True)
+        self.plans.check("one.build", nodes[:1], False)
+        self.assertEqual(self.plans.load().postponed, {nodes[1]})
+        equipment.rename_build(self.db, "one.build", "two.build")
+        self.assertEqual(equipment.load_postponed(self.db, self.character, "two.build"), {nodes[1]})
+        equipment.rename_build(self.db, "two.build", "one.build")
+        self.plans.postpone("one.build", nodes, False)
+        self.assertEqual(self.plans.load().postponed, set())

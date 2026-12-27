@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from pathcompanion.passives import load_tree
 from pathcompanion.plan import gem_name
 
-DONE, READY, WAITING, LATER, SPARE = "done", "ready", "waiting", "later", "spare"  # SPARE: ya no hace falta, por lo que se ha marcado
+# SPARE: ya no hace falta, por lo que se ha marcado. POSTPONED: el usuario ha dejado para más adelante todo lo que le queda.
+DONE, READY, WAITING, LATER, SPARE, POSTPONED = "done", "ready", "waiting", "later", "spare", "postponed"
 MAX_NEXT = 3
 # Qué parte del personaje confirma cada clase de paso. En las que llevan un hueco, el hueco.
 _AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems",
@@ -43,11 +44,12 @@ class State:
     optional: bool = False  # se puede dejar sin hacer
     level: int = 0  # nivel que espera, si es LATER
     why: str = ""
+    postponed: int = 0  # partes sin hacer que se han pospuesto
 
 
 @dataclass
 class PhaseState:
-    status: str  # DONE, READY si se puede avanzar en ella, o LATER
+    status: str  # DONE, READY si se puede avanzar en ella, LATER o POSTPONED si solo queda lo pospuesto
     done: int
     total: int
     level: int = 0
@@ -63,6 +65,7 @@ class Overview:
     total: int = 0
     headline: str = ""
     unconfirmed: int = 0  # marcas que confirmará el personaje cuando se ponga al día
+    postponed: list = field(default_factory=list)  # [(fase, Step)] con algo pospuesto
 
 
 def _before(step, phase, by_key, finished, tree_phase):
@@ -86,6 +89,32 @@ def _before(step, phase, by_key, finished, tree_phase):
     return ""
 
 
+def _held(plan, aside):
+    """{clave de un paso: título del pospuesto que necesita}: sin él, sus pasivas quedan sin conexión o no se podría llevar todo el equipo."""
+    held, nodes, pieces, known = {}, set(), set(), set()
+    if not aside or not plan.outfit:
+        return held
+    position = {id(state.passives): i for i, state in enumerate(plan.outfit.states)}
+    for step in (s for phase in plan.phases for s in phase.steps):
+        some = aside.intersection(keys(step))
+        found = {int(key.split(":")[1]) for key in some if key.startswith("take:")}
+        if not found and (step.parts or not some):
+            continue
+        nodes |= found
+        pieces |= some if not step.parts else set()
+        blocked, stop, lost = plan.outfit.without(nodes, pieces)  # con los pospuestos anteriores: la culpa es del que lo estropea
+        for phase in plan.phases:
+            index = position.get(id(phase.passives))
+            for other in phase.steps:
+                moves = index is not None and other.key.startswith(("in:", "out:"))
+                if other.key not in known and (other.key in blocked or moves and (
+                        stop is not None and index >= stop or any(k.startswith("take:") and int(k.split(":")[1]) in lost[index] for k in other.parts))):
+                    known.add(other.key)
+                    if other is not step:
+                        held[other.key] = step.title
+    return held
+
+
 def _why(step, piece):
     kind = step.key.partition(":")[0]
     if step.optional:
@@ -98,36 +127,48 @@ def _why(step, piece):
             "unused": "They take up room for the ones in the build."}.get(kind, "")
 
 
-def read(plan, checks):
-    """Overview del plan con esos pasos marcados."""
+def read(plan, checks, postponed=frozenset()):
+    """Overview del plan con esos pasos marcados y esos pospuestos (los dos, claves de «keys»)."""
+    aside = set(postponed) - set(checks)
     by_key = {step.key: step for phase in plan.phases for step in phase.steps}
     pieces = {step.slot: step for step in reversed(by_key.values()) if step.key.startswith("gear:")}  # la primera de cada hueco
 
     def finished(step):
         return all(key in checks for key in keys(step))
 
+    def put_off(step):
+        """Si no queda nada por hacer en él salvo lo pospuesto."""
+        return not finished(step) and all(key in checks or key in aside for key in keys(step))
+
+    held = _held(plan, aside)
     replaced = {step.slot for step in by_key.values() if step.optional and finished(step)}
-    tree_phase = next((p for p in plan.phases if p.moves and not all(finished(s) for s in p.steps if s.key.startswith(("in:", "out:")))), None)
+    # Una pasiva pospuesta no detiene el árbol, salvo lo que dependa de ella («held»); una devolución sí, porque hacen falta sus puntos.
+    tree_phase = next((p for p in plan.phases if p.moves and not all(finished(s) or s.key.startswith("in:") and put_off(s)
+                                                                    for s in p.steps if s.key.startswith(("in:", "out:")))), None)
     states, phases = {}, []
     for phase in plan.phases:
         for step in phase.steps:
             piece = pieces.get(step.slot) if step.optional else None
             level = step.level if step.level > plan.level else 0
-            after = _before(step, phase, by_key, finished, tree_phase if phase.moves else None)
+            after = held.get(step.key) or _before(step, phase, by_key, finished, tree_phase if phase.moves else None)
             if finished(step):
                 status = DONE
             elif step.optional and (step.slot in replaced or piece and finished(piece)):
                 status = SPARE
+            elif put_off(step):
+                status = POSTPONED
             else:
                 status = LATER if level else WAITING if after else READY
-            # Lo provisional se puede saltar si la pieza de la build ya está al alcance; si no, es lo que toca.
-            optional = bool(piece and not piece.late and piece.level <= plan.level)
+            # Lo provisional se puede saltar si la pieza de la build ya está al alcance; si no, o si se ha pospuesto, es lo que toca.
+            optional = bool(piece and not piece.late and not put_off(piece) and piece.level <= plan.level)
             states[step.key] = State(status, sum(key in checks for key in keys(step)), len(keys(step)), after if status in (READY, WAITING) else "", optional,
-                                     level if status == LATER else 0, _why(step, piece if optional else None))
+                                     level if status == LATER else 0, _why(step, piece if optional else None),
+                                     sum(key in aside for key in keys(step)))
         found = [states[s.key] for s in phase.steps]
         needed = [s for s in found if not s.optional] or found
         left = [s for s in needed if s.status not in (DONE, SPARE)]
-        status = DONE if not left else READY if any(s.status != LATER for s in left) else LATER
+        kinds = {s.status for s in left}
+        status = DONE if not left else READY if kinds & {READY, WAITING} else LATER if LATER in kinds else POSTPONED
         phases.append(PhaseState(status, len(needed) - len(left), len(needed), min((s.level for s in left if s.level), default=0) if status == LATER else 0))
 
     order = [(number, step) for number, phase in enumerate(plan.phases) for step in phase.steps]
@@ -140,15 +181,21 @@ def read(plan, checks):
         slots |= {step.slot} if step.optional else set()
         listed.append((number, step))
     later = [(n, s) for n, s in order if states[s.key].status == LATER]
-    current = next((n for n, _ in listed), next((n for n, _ in later), 0))
+    left = [n for n, phase in enumerate(phases) if phase.status != DONE]
+    current = next((n for n, _ in [*listed, *later]), left[0] if left else 0)
     view = Overview(states, phases, current, listed[:MAX_NEXT], sum(p.done for p in phases), sum(p.total for p in phases))
     view.unconfirmed = sum(bool(area(key)) for step in by_key.values() for key in keys(step) if key in checks)
+    view.postponed = [(n, s) for n, s in order if states[s.key].postponed and states[s.key].status != SPARE]
     if not order:
         view.headline = "Nothing left to do"
     elif count := sum(not step.late for _, step in listed):
         view.headline = f"{count} {'step' if count == 1 else 'steps'} ready at level {plan.level}"
     elif listed:
         view.headline = f"Only long-term goals left for level {plan.level}"
+    elif later and view.postponed:
+        view.headline = f"Only what you postponed is left for level {plan.level}. The next step waits for level {min(states[s.key].level for _, s in later)}"
+    elif left and view.postponed:
+        view.headline = "Only what you postponed is left"
     elif later:
         view.headline = f"You have ticked everything for level {plan.level}. The next step waits for level {min(states[s.key].level for _, s in later)}"
     else:

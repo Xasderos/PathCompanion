@@ -47,14 +47,16 @@ class Found:
     quests: int | None
     kept: dict[str, Item]  # objetos guardados para el plan
     doubts: set[str]  # lo marcado que el personaje, puesto al día después, sigue sin tener
+    postponed: set[str]  # lo que el usuario ha dejado para más adelante (progress.keys)
     news: list[str]  # lo conseguido desde que el usuario lo dio por visto
 
     def overview(self):
-        return progress.read(self.plan, self.checks)
+        return progress.read(self.plan, self.checks, self.postponed)
 
     def same(self, other):
         """Si enseñan lo mismo."""
-        return other and self.plan is other.plan and (self.build, self.checks, self.doubts, self.news) == (other.build, other.checks, other.doubts, other.news)
+        return other and self.plan is other.plan and (self.build, self.checks, self.doubts, self.postponed, self.news) == (
+            other.build, other.checks, other.doubts, other.postponed, other.news)
 
     def place(self, item, raw):
         """(dónde encaja en el plan junto a los guardados, si ya lo está)"""
@@ -99,9 +101,10 @@ class Plans:
                 raise BuildError("No goal chosen. Open “Builds” in PathCompanion and press the star of a build.")
             sync.refresh(db, active)
             return (active, name, load_folder(db) or default_folder(), load_settings(db), *equipment.load_character(db, active),
-                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name), equipment.load_kept(db, active), equipment.load_stamps(db, active))
+                    equipment.load_quest_points(db, active), equipment.load_checks(db, active, name), equipment.load_direct(db, active, name), equipment.load_kept(db, active), equipment.load_stamps(db, active),
+                    equipment.load_postponed(db, active, name))
 
-        active, name, folder, settings, title, me, quests, checks, direct, kept, stamps = self._database(read)
+        active, name, folder, settings, title, me, quests, checks, direct, kept, stamps, postponed = self._database(read)
         if not folder:
             raise BuildError("Choose the builds folder first.")
         library = Library(folder)
@@ -117,13 +120,13 @@ class Plans:
         if not made or made[0] != source:
             plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
                              anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main), gem_level=gem_level)
-            made = self._made[active, name] = source, plan, self._database(lambda db: self._settle(db, active, name, plan, me, checks, stamps))
+            made = self._made[active, name] = source, plan, self._database(lambda db: self._settle(db, active, name, plan, me, checks, postponed, stamps))
         doubts = {key for key, stamp in checks.items() if stamp and progress.stamp(key, stamps) != stamp}
-        return Found(title, made[1], set(checks), data, name, me, settings, quests, kept, doubts, list(made[2]))
+        return Found(title, made[1], set(checks), data, name, me, settings, quests, kept, doubts, postponed, list(made[2]))
 
     @staticmethod
-    def _settle(db, active, name, plan, me, checks, stamps):
-        """Pone al día las marcas («checks», que cambia) con un plan recién hecho y devuelve lo conseguido."""
+    def _settle(db, active, name, plan, me, checks, postponed, stamps):
+        """Pone al día las marcas y lo pospuesto («checks» y «postponed», que cambian) con un plan recién hecho y devuelve lo conseguido."""
         steps = [step for phase in plan.phases for step in phase.steps]
         pending = {key for step in steps for key in progress.keys(step)}
         # Las marcas de versiones anteriores eran de pasos enteros. Las que no tienen huella valen por lo que lleva ahora.
@@ -137,6 +140,8 @@ class Plans:
             equipment.save_checks(db, active, name, gone)
             for key in gone:
                 del checks[key]
+            equipment.save_postponed(db, active, name, postponed - pending, False)
+            postponed &= pending
             checks |= known
             seen = equipment.load_seen(db, active, name)
             found = progress.achieved(seen, pending, me, plan)
@@ -185,13 +190,26 @@ class Plans:
         return found
 
     def check(self, build, keys, done, character=None):
-        """Marca como hechos esos pasos o partes (progress.keys), con lo que lleva ahora el personaje, o les quita la marca."""
+        """Marca como hechos esos pasos o partes (progress.keys), con lo que lleva ahora el personaje, o les quita la marca. Lo hecho deja de estar pospuesto."""
+        def write(db, active):
+            stamps = equipment.load_stamps(db, active) if done else {}
+            equipment.save_checks(db, active, build, keys, {key: progress.stamp(key, stamps) for key in keys} if done else None)
+            if done:
+                equipment.save_postponed(db, active, build, keys, False)
+
+        self._change(write, character)
+
+    def postpone(self, build, keys, postponed, character=None):
+        """Deja para más adelante esos pasos o partes (progress.keys), o los recupera."""
+        self._change(lambda db, active: equipment.save_postponed(db, active, build, keys, postponed), character)
+
+    def _change(self, work, character):
+        """Hace todos los cambios de work(db, personaje) o ninguno."""
         def write(db):
             active = character or equipment.active_character(db)
-            stamps = equipment.load_stamps(db, active) if done else {}
             db.execute("BEGIN IMMEDIATE")
             try:
-                equipment.save_checks(db, active, build, keys, {key: progress.stamp(key, stamps) for key in keys} if done else None)
+                work(db, active)
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:
