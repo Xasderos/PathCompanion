@@ -154,7 +154,7 @@ Límites:
 «Customise» sirve para adaptar una build antes de planificar el camino hacia ella. Tiene tres pestañas:
 
 - **Gear:** pulsa un hueco para elegir una base o un único, o para poner lo que llevas con «Use what you wear». En las piezas raras puedes añadir y quitar prefijos y sufijos, y mover la barra de cada uno para elegir su tier y su valor. Solo se ofrecen los que pueden salir en esa base. Debajo se resume lo que costaría fabricarla.
-- **Passives:** pulsa una pasiva para añadirla con el camino que le falte, o para quitarla con las que dependan de ella. Puedes buscarlas por nombre o efecto, cambiar la clase y la ascendencia, y elegir si las nuevas son comunes («Shared») o de un conjunto de armas. Arriba a la derecha se cuentan los puntos. Si alguna queda sin conectar, puedes quitarla o dejar que el plan busque cómo unirla.
+- **Passives:** pulsa una pasiva para añadirla con el camino que le falte, o para quitarla con las que dependan de ella. Puedes buscarlas por nombre o efecto, cambiar la clase y la ascendencia, y elegir si las nuevas son comunes («Shared») o de un conjunto de armas. El tercero («Set III», y «III» en «Gear») aparece cuando la build tiene la pasiva de ascendencia que lo da, o si ya lo usa. Arriba a la derecha se cuentan los puntos. Si alguna queda sin conectar, puedes quitarla o dejar que el plan busque cómo unirla.
 - **Gems:** añade, cambia o quita habilidades y sus gemas de asistencia, hasta cinco por habilidad. Debajo están las metagemas, con las habilidades y gemas de asistencia que llevan dentro.
 
 El archivo no cambia hasta que guardas. Ctrl+Z deshace el último cambio.
@@ -297,6 +297,6 @@ Límites:
 - La dificultad se mide por el nivel de objeto y el tier, no por el precio: un único de nivel bajo puede ser caro.
 - Los requisitos de atributos siguen las reglas de Path of Building. No cuentan efectos condicionales ni joyas con radio. Lo que según ese cálculo ya no cumples al empezar se avisa en la primera fase, pero no condiciona los demás pasos, y el nivel que tendrán las gemas nuevas de la build tampoco se comprueba.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni otras defensas, ni sabe qué piezas son mejores.
-- El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. Las metagemas añadidas con «Customise» cuentan en el plan y «Save .build» las deja apuntadas en la descripción. El plan sí cuenta el tercer conjunto si aparece en la build, pero «Save .build» lo omite. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
+- El formato `.build` no incluye metagemas ni el tercer conjunto de armas; queda pendiente de que GGG lo amplíe. Las metagemas añadidas con «Customise» cuentan en el plan y «Save .build» las deja apuntadas en la descripción. El plan sí cuenta el tercer conjunto si aparece en la build, y «Customise» permite editarlo, pero «Save .build» lo omite y el planificador del juego puede ignorarlo. Los atributos de las pasivas genéricas solo aparecen si el autor los anotó.
 
 Los datos del árbol son la exportación oficial de GGG, y los de gemas, runas, equipo y oro, de Path of Building. Van incluidos en la app: origen y licencias en [assets/tree-LICENSE.md](../assets/tree-LICENSE.md).

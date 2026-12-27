@@ -205,6 +205,31 @@ class TreeTest(unittest.TestCase):
             self.assertFalse(goal.preview(beyond, 1)[0] & added)
         self.assertEqual(goal.points()[2][2][0], len(added))
 
+    def test_third_weapon_set(self):
+        goal = self.goal()
+        self.assertFalse(goal.third)
+        self.assertNotIn(3, goal.points()[2])
+        node = next(n for n in grow(TREE.starts["Ranger"], 60) if n not in goal.taken)
+        added, _ = goal.toggle(node, 3)
+        self.assertTrue(goal.third)
+        self.assertEqual(goal.points()[2][3], (len(added), 0))  # sin la pasiva que lo da, sobran todas
+        self.assertEqual({GoalTree(goal._data).taken[n] for n in added}, {3})
+        gives = next(n for n, info in TREE.nodes.items() if "w" in info.flags)
+        data = build({gives: 0}, ascendancy=TREE.nodes[gives].ascendancy)
+        goal = GoalTree(data)
+        self.assertTrue(goal.third)
+        self.assertGreater(goal.points()[2][3][1], 0)
+        goal.toggle(gives)
+        self.assertFalse(goal.third)
+
+    def test_third_weapon_set_gear(self):
+        data = build({}, inventory_slots=[])
+        gear = GoalGear(data)
+        gear.create("Weapon 1 Set 3").set_base("Bows", next(b for c, b in slot_bases("Weapon 1") if c == "Bows"))
+        gear.create("Weapon 2 Set 3")
+        self.assertTrue(gear.clash)
+        self.assertEqual(set(GoalGear(data).pieces), {"Weapon 1 Set 3", "Weapon 2 Set 3"})
+
     def test_ascendancy(self):
         goal = self.goal()
         start = TREE.starts["Ranger1"]

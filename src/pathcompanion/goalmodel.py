@@ -313,7 +313,7 @@ class GoalGear:
     @property
     def clash(self):
         """Aviso si las dos manos no parecen compatibles, o ""."""
-        for swap in ("", " Swap"):
+        for swap in ("", " Swap", " Set 3"):
             main, off = self.pieces.get(f"Weapon 1{swap}"), self.pieces.get(f"Weapon 2{swap}")
             if not main or not off:
                 continue
@@ -443,6 +443,11 @@ class GoalTree:
             self._entries[node] = [entry]
         self._data["passives"] = entries
 
+    @property
+    def third(self):
+        """Si hay un tercer conjunto de armas: lo da una pasiva de ascendencia, o la build ya tiene pasivas en él."""
+        return any(s == 3 or "w" in self.tree.nodes[n].flags for n, s in self.taken.items())
+
     def points(self):
         """(gastados, total, {conjunto: (gastados, máximo)}, ascendencia, máximo de ascendencia) al nivel máximo."""
         nodes = self.tree.nodes
@@ -450,7 +455,7 @@ class GoalTree:
         mine = [nodes[n] for n in self.taken if nodes[n].ascendancy and "s" not in nodes[n].flags]
         budget = Budget(None, sum(n.points for n in mine), sum(n.special for n in mine), 3 if any("w" in n.flags for n in mine) else 2)
         sets = list(main.values())
-        own = {n: (sets.count(n), budget.limit(MAX_LEVEL, n)) for n in range(1, budget.sets + 1)}
+        own = {n: (sets.count(n), budget.limit(MAX_LEVEL, n)) for n in range(1, max(budget.sets, *sets, 0) + 1)}
         return (sets.count(0) + max(used for used, _ in own.values()), budget.total(MAX_LEVEL), own,
                 sum("f" not in n.flags for n in mine), ASCENDANCY_POINTS)
 

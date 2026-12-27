@@ -47,16 +47,19 @@ class Inventory(Gtk.Box):
     def __init__(self, pressed, tip, empty="Empty"):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER, valign=Gtk.Align.START, css_classes=["inventory"])
         self._pressed, self._tip, self._empty = pressed, tip, empty
-        self._tiles, self._chosen, self._set = {}, None, "I"
+        self._tiles, self._chosen, self._set, self._third = {}, None, "I", False
         self._sets = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=["linked", "weapon-sets"])
         self._fixed = Gtk.Fixed(halign=Gtk.Align.CENTER)
         self._jewels = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, min_children_per_line=4, halign=Gtk.Align.CENTER)
         for child in (self._sets, self._fixed, self._jewels):
             self.append(child)
 
-    def show_tiles(self, tiles, chosen=None):
-        """«tiles» es {hueco: Tile}."""
+    def show_tiles(self, tiles, chosen=None, third=False):
+        """«tiles» es {hueco: Tile}. «third» ofrece el tercer conjunto de armas aunque esté vacío."""
         self._tiles, self._chosen = tiles, chosen
+        self._third = third or any("Set 3" in slot for slot in tiles)
+        if self._set == "III" and not self._third:
+            self._set = "I"
         self._draw()
 
     def _draw(self):
@@ -76,7 +79,7 @@ class Inventory(Gtk.Box):
         while child := self._sets.get_first_child():
             self._sets.remove(child)
         for name in SETS:
-            if name != "III" or any("Set 3" in slot for slot in self._tiles):
+            if name != "III" or self._third:
                 button = Gtk.ToggleButton(label=name, active=name == self._set, tooltip_text=f"Weapon set {name}")
                 button.connect("clicked", lambda _, name=name: self._swap(name))
                 self._sets.append(button)
