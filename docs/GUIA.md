@@ -202,12 +202,30 @@ La prioridad máxima es que **puedas llevar siempre tu equipo**. En cada fase el
 Las fases son:
 
 1. **Resistencias elementales**, si no llegan al objetivo: recompensas de misiones pendientes, runas y, si no basta, qué piezas cambiar y qué buscar en ellas.
-2. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
-3. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
-4. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
-5. **Resto del equipo**, de lo más fácil a lo más difícil, con los modificadores que pide la build, los que ya tiene tu pieza y las resistencias que perderías al cambiarla.
-6. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
-7. **Objetivos a largo plazo**: las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia.
+2. **Runas** baratas para los huecos libres de lo que llevas (ver «Runas»).
+3. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
+4. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
+5. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
+6. **Resto del equipo**, de lo más fácil a lo más difícil, con los modificadores que pide la build, los que ya tiene tu pieza y las resistencias que perderías al cambiarla.
+7. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
+8. **Objetivos a largo plazo**, de menos a más raro: los únicos de tier 0 y 1, las mejores runas y las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia.
+
+### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
+
+Cada único y cada gema de linaje tiene un tier, del 0 (rarísimo) al 3 (corriente). Los de tier 0 y 1 van siempre al final del plan, aunque ya puedas llevarlos. «Uniques to leave for last», en «Settings», cambia cuáles.
+
+- **Mientras tanto**: antes de cada único difícil o que exige más nivel, el paso «easier uniques until…» recomienda de 3 a 5 únicos más corrientes de la misma clase, para que elijas. Tienen modificadores parecidos o útiles para tus habilidades y pasivas, y puedes llevarlos sin perder el resto del equipo. Cada uno indica sus ventajas, su primera desventaja, la base, el tier y el nivel. Es una comparación de textos, no un cálculo de daño. Puede haber menos de 3 si no hay más que te sirvan, y desaparece si ya llevas uno de ellos.
+- **«Where to find it»**: el jefe o lugar que lo suelta y cómo llegar a él. Si no se conoce ninguno, lo dice; en ese caso suele poder caer en cualquier parte o salir con un Orb of Chance.
+
+El tier no es un dato oficial: GGG no lo publica. Sale del filtro de NeverSink, que clasifica por base, y de las tablas de botín de los jefes en la versión 1.0. Los que solo suelta un jefe del final son como mínimo de tier 1. Si varios únicos comparten base, su tier es aproximado.
+
+### Runas
+
+- **Ahora**: para los huecos libres de lo que llevas, una runa de la misma familia que pide la build, pero de un grado menor y nunca «Perfect». Si la build no dice cuál, propone una que siempre ayuda: vida en la armadura y daño en las armas. No ocupa los huecos de las de resistencias.
+- **En las piezas intermedias raras**, qué runas ponerles mientras tanto.
+- **Las de la build**, después de su pieza. Las «Perfect», las que no tienen grados y las de una pieza difícil van a los objetivos a largo plazo.
+
+El plan reconoce las runas de una build por las líneas que dan, como las guarda la app al importar de Path of Building, o por su nombre. Se quitan del plan en «Settings», «Include runes».
 
 Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Los pasos de equipo tienen su botón «Search on trade», también en el panel sobre el juego: despliega la base, los modificadores y sus rangos para que los ajustes, y «Open in browser» abre la búsqueda. El mínimo empieza en lo que recomienda el plan (▼), pero la barra llega hasta el mejor tier que puede salir en esa base, por si buscas algo mejor. En los únicos basta el nombre; marca un modificador solo si quieres pedir una tirada mejor.
 
@@ -233,7 +251,7 @@ En «Options», dentro del plan:
 - **Passives per phase**, también en «Settings».
 - **Follow the levelling stages** (activado): aparece si la build cambia de árbol según el nivel. El plan pasa por el árbol de cada etapa desde la que toca a tu nivel, y en cada cambio dice qué pasivas devolver y cuánto oro cuesta. Desactivado, las pasivas van directas al árbol final: se devuelven menos, pero las habilidades de una etapa pueden quedarse sin las pasivas que las apoyan. Se guarda para cada plan y personaje. Si la build tiene más de ocho cambios de árbol, sigue los mayores.
 
-En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) y si se proponen piezas intermedias.
+En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) si se proponen piezas intermedias, cuántos únicos más fáciles se recomiendan (5; 0 para ninguno), qué tiers se dejan para el final y si se incluyen las runas.
 
 ### Fabricar una pieza en vez de comprarla
 

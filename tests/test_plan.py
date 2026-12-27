@@ -10,6 +10,7 @@ from pathcompanion.passives import Budget, ascendancy_order, Node, Tree, connect
 from pathcompanion.plan import _Planner, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
 from pathcompanion.settings import DEFAULTS
+from pathcompanion.sources import tier
 from pathcompanion.trade import can_search, prepare
 from pathcompanion.upgrades import character_resistances, goal_at, item_lines, line_resistances, penalty, slot_base
 from test_equipment import XML
@@ -225,7 +226,7 @@ class PlanTest(unittest.TestCase):
         # Un casco con +30% a un elemento exige nivel 38: el 80 % del nivel de objeto desde el que sale ese tier.
         self.assertEqual([p.title for p in plan.phases], ["Skills and weapons", "Rest of the gear", "Level 38"])
         self.assertEqual([(s.title, s.detail) for s in steps(plan)], [
-            ("Weapon 1: Widowhail", "Empty slot"), ("Raro9: no details given", "Empty slot"),
+            ("Weapon 1: Widowhail", "Tier 3, common · Empty slot"), ("Raro9: no details given", "Empty slot"),
             ("Helmet: Any Helmet", "From level 38 · Wearing Old Crown · Needs item level 48")])
         self.assertEqual(steps(plan)[2].lines, [("+60 to maximum Life", "Now: +31 to maximum Life"), ("+30% to Fire Resistance", "")])
 
@@ -352,9 +353,9 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan.phases[0].gold, 5 * 470)
 
     def test_gear_waits_for_its_level(self):
-        self.assertEqual(gear_level("Choir of the Storm"), 55)
-        plan = make_plan(self.me, build({}, inventory_slots=[{"inventory_id": "Amulet1", "unique_name": "Choir of the Storm"}]))
-        self.assertEqual([(p.title, p.steps[0].detail) for p in plan.phases][0], ("Level 55", "From level 55 · Empty slot"))
+        self.assertEqual(gear_level("Defiance of Destiny"), 56)
+        plan = make_plan(self.me, build({}, inventory_slots=[{"inventory_id": "Amulet1", "unique_name": "Defiance of Destiny"}]))
+        self.assertEqual([(p.title, p.steps[0].detail) for p in plan.phases][0], ("Level 56", "From level 56 · Tier 2, uncommon · Empty slot"))
 
 
 class PriorityTest(unittest.TestCase):
@@ -421,15 +422,60 @@ class PriorityTest(unittest.TestCase):
         data = build(self.passives, inventory_slots=[{"inventory_id": "BodyArmour1", "unique_name": "Temporalis"}])
         plan = make_plan(self.me, data, stand_ins=True)
         easy, final = steps(plan)
-        self.assertEqual((easy.title, plan.phases[0].level, plan.phases[1].level), ("Body Armour: rare stand-in for Temporalis", 40, 64))
+        self.assertEqual((easy.title, plan.phases[0].level, plan.phases[1].level), ("Body Armour: rare stand-in for Temporalis", 40, 65))
         self.assertIn("maximum Energy Shield", easy.lines[0][0])
         self.assertIn("Resistance", easy.lines[1][0])
         self.assertEqual((final.search.rarity, final.search.name, final.search.base), ("Unique", "Temporalis", "Silk Robe"))
         slots = parse(json.dumps(plan_build(plan, data)).encode())["inventory_slots"]
-        self.assertEqual([(s.get("unique_name"), s["level_interval"]) for s in slots], [("Temporalis", [64, 100]), (None, [1, 63])])
+        self.assertEqual([(s.get("unique_name"), s["level_interval"]) for s in slots], [("Temporalis", [65, 100]), (None, [1, 64])])
+        self.assertIn("Where to find it: Zarokh", slots[0]["additional_text"])
         # Si ya lleva algo parecido, no hace falta otra.
         self.me.equipment["Body Armour"] = Item("", "Rare", "Good Robe", "Silk Robe", modifiers=[Modifier("", lines=[text for text, _ in easy.lines[:-1]])])
         self.assertEqual([s.key for s in steps(make_plan(self.me, data, stand_ins=True))], [final.key])
+
+    def test_the_rarest_uniques_come_last_with_easier_ones_meanwhile(self):
+        """Aunque ya se puedan llevar."""
+        data = build(self.passives, skills=self.lineage, inventory_slots=[
+            {"inventory_id": "Belt1", "unique_name": "Headhunter"}, {"inventory_id": "Amulet1", "unique_name": "Choir of the Storm"},
+            {"inventory_id": "Boots1", "unique_name": "Wanderlust"}])
+        plan = make_plan(self.me, data, options=5)
+        last = plan.phases[-1]
+        self.assertEqual((last.title, [s.title for s in last.steps]),
+                         ("Long-term goals", ["Earthquake: get Oisin's Oath", "Amulet: Choir of the Storm", "Belt: Headhunter"]))
+        self.assertTrue(all(s.lines[0][0] == "Where to find it" and s.lines[0][1] for s in last.steps))
+        self.assertIn("Xesht", last.steps[1].lines[0][1])
+        found = {s.title: s for s in steps(plan) if s.options}
+        self.assertEqual(set(found), {"Belt: easier uniques until Headhunter", "Amulet: easier uniques until Choir of the Storm"})
+        for step in found.values():
+            self.assertTrue(3 <= len(step.options) <= 5)
+            self.assertTrue(all(tier(name) > 1 for name in step.options))
+        saved = parse(json.dumps(plan_build(plan, data)).encode())["inventory_slots"]
+        self.assertIn(found["Belt: easier uniques until Headhunter"].options[0], saved[0]["additional_text"])
+        # Con una de ellas puesta ya no se recomiendan.
+        name = found["Belt: easier uniques until Headhunter"].options[0]
+        self.me.equipment["Belt"] = Item("", "Unique", name, find_gear(name).base)
+        self.assertNotIn("Belt: easier uniques until Headhunter", [s.title for s in steps(make_plan(self.me, data, options=5))])
+        # Se puede cambiar qué se deja para el final.
+        titles = [s.title for s in make_plan(self.me, data, hard_uniques=0).phases[-1].steps]
+        self.assertEqual(titles, ["Earthquake: get Oisin's Oath"])
+
+    def test_cheap_runes_now_and_the_best_at_the_end(self):
+        gloves = {"inventory_id": "Gloves1", "additional_text": "Doom Grip\nPlate Gauntlets\n+100 to maximum Life\n+180 to maximum Life (rune)"}
+        data = build(self.passives, inventory_slots=[gloves])
+        self.assertFalse([s for s in steps(make_plan(self.me, data)) if s.key.startswith("runes")])
+        plan = make_plan(self.me, data, runes=True)
+        now, final = (s for s in steps(plan) if s.key.startswith("runes"))
+        self.assertEqual(now.lines, [("Gloves: Greater Body Rune", "+75 to maximum Life · Later: Perfect Body Rune")])  # solo le queda un hueco
+        self.assertEqual((final.title, plan.phases[-1].title), ("Gloves: add 2× Perfect Body Rune", "Long-term goals"))
+        self.me.level = 20
+        self.assertEqual(next(s for s in steps(make_plan(self.me, data, runes=True)) if s.key.startswith("runes-now")).lines[0][0], "Gloves: Body Rune")
+        # El hueco que ocupa una runa de resistencia no se propone dos veces.
+        self.me.level = 70
+        self.assertFalse([s for s in steps(make_plan(self.me, data, runes=True, goal=75)) if s.key.startswith("runes-now")])
+        # Con la pieza y sus runas puestas no queda nada.
+        self.me.equipment["Gloves"] = Item("", "Rare", "Doom Grip", "Plate Gauntlets", sockets="S S", modifiers=[
+            Modifier("", lines=["+100 to maximum Life"]), Modifier("rune", lines=["+180 to maximum Life"])])
+        self.assertFalse([s for s in steps(make_plan(self.me, data, runes=True)) if s.key.startswith("runes")])
 
     def test_a_rare_with_what_the_build_asks_for_is_done(self):
         """Una comprada o fabricada nunca se llama como la de la build."""
