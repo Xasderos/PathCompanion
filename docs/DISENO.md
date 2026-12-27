@@ -1,0 +1,29 @@
+# Reglas de diseño por módulo
+
+Lo que el usuario ha decidido sobre cada módulo. `./scripts/outline <módulo>` enseña las reglas que lo nombran: cada una va en una sola línea que empieza por «- » y cita sus módulos entre comillas invertidas y con `.py`.
+Lo que vale para todo el proyecto está en `CLAUDE.md`.
+
+## Reparto
+
+- `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles (`window.py`, `overlay.py`, `planpanel.py`, `planview.py`, `goalview.py`): no dupliques su lógica.
+- `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `progress.py`, `sources.py`, `runes.py`, `anoints.py`, `links.py`, `granted.py`, `craft.py`, `verdict.py` y `moment.py` solo calculan, sin interfaz ni archivos.
+- `shortcuts.py`: los atajos los ejecuta niri. Lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`).
+
+## Plan y consejos
+
+- Prioridad máxima del plan (`plan.py`, `upgrades.py`, `attributes.py`, `equipment.py`, `verdict.py`, `moment.py`): en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura), también con las piezas por venir (`Outfit.coming`) y al inspeccionar o equipar un objeto. Todo cambio que propongan `plan.py` o `upgrades.py` se comprueba con `Outfit.harm`.
+- `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
+- «Compare with plan» (`moment.py`, `verdict.py`) responde a si el objeto se puede llevar en algún momento del plan y si compensa, aunque sea por un tiempo: lo quiere así el usuario.
+- El plan (`plan.py`, `upgrades.py`, `sources.py`, `runes.py`, `anoints.py`) deja lo más difícil para el final (únicos de tier 0 y 1, gemas de linaje, runas «Perfect», unciones de tier 0), propone mientras tanto varias opciones más fáciles y dice dónde se consigue cada cosa: lo quiere así el usuario.
+- Lo que se marca del plan son claves de `progress.keys` (`progress.py`, `plan.py`, `planview.py`; cada pasiva, gema o runa por separado), para que valgan aunque el plan se reparta de otra forma: no cambies su formato sin convertir las guardadas.
+- Huecos de asistencia (`links.py`, `plan.py`), con los niveles que dio el usuario: tres por gema desde el 30; cuatro desde el 70 y cinco desde el 85, solo en las 3 que más daño hacen; el resto, al final.
+- Las habilidades que da un objeto o la ascendencia (`granted.py`, `links.py`) abren los huecos de asistencia con su nivel, y los vacíos de una exportación de PoB (`pob.py`) se dan por no tenidos.
+- PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` (`equipment.py`, `pob.py`, `damage.py`) sustituye una pieza por el texto exacto del juego.
+
+## Datos e imágenes
+
+- `build_craft.py` va después de `build_mods.py`; `build_sources.py` y `build_pictures.py`, después de `build_tree.py`. La tabla de jefes de `build_sources.py` se escribe a mano y se revisa con cada versión del juego.
+- `build_look.py` dibuja `assets/look/*.png` y `build_icons.py`, `assets/icons/`: aspecto pintado y gastado, como lo quiere el usuario, nada de vectores limpios. `art.py` elige la familia por el nombre de la base y el acabado por su nivel, y el símbolo de una gema por sus etiquetas.
+- `build_art.py` saca `assets/art/` y `assets/treemap.tsv` de la exportación oficial del árbol.
+- `pictures.py` descarga las imágenes reales a `data/pictures/`, nunca al repositorio: equipo y gemas, de repoe-fork con el índice `assets/pictures.tsv` (`build_pictures.py`); divisas y materiales, de poe.ninja. Los dibujos propios son la reserva.
+- CSS de GTK (`build_look.py`, `art.py`, `window.py`, `overlay.py`): el centro de un `border-image` no se pinta (va en los `-fill.png`), un fondo `repeat` más alto que su caja se desborda (`repeat-x`) y la clase `floating` es de libadwaita.

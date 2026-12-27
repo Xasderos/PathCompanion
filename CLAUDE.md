@@ -26,19 +26,13 @@ Solo `net.py` se conecta a internet, y solo a poe.ninja (precios e imágenes) y 
 - Python del sistema, GTK4, libadwaita, gtk4-layer-shell y libsoup, solo con paquetes de la distribución. Sin pip ni npm; añadir una dependencia requiere aprobación.
 - Entorno del usuario: CachyOS, niri (Wayland), cliente del juego en inglés (el único idioma que interpreta `item.py`). Los atajos los ejecuta niri: `shortcuts.py` lee toda su configuración, pero solo escribe `cfg/pathcompanion.kdl` (y su `include`). No edites los demás archivos de niri del usuario.
 - Qué hace cada módulo: `./scripts/outline`. Al crear uno, su docstring empieza con una línea que lo explique.
-- `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles: no dupliques su lógica. `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `progress.py`, `sources.py`, `runes.py`, `anoints.py`, `links.py`, `granted.py`, `craft.py`, `verdict.py` y `moment.py` solo calculan, sin interfaz ni archivos.
-- `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
+- Antes de cambiar un módulo, `./scripts/outline <módulo>`: enseña también sus reglas de `docs/DISENO.md`, tan obligatorias como estas. Una decisión nueva del usuario sobre un módulo se apunta allí, no aquí.
+- Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura).
 - La ventana nunca lee el portapapeles (GGG exige una pulsación de tecla por lectura): el usuario pega con Ctrl+V. No añadas botones que lo lean.
-- Prioridad máxima del plan, pedida por el usuario: en cada estado el personaje tiene que poder llevar su equipo (atributos y empuñadura). También con las piezas por venir (`Outfit.coming`) y al inspeccionar o equipar un objeto. Todo cambio que proponga `plan.py` o `upgrades.py` se comprueba con `Outfit.harm`.
-- «Compare with plan» responde a si el objeto se puede llevar en algún momento del plan y si compensa, aunque sea por un tiempo (`moment.py`): lo quiere así el usuario.
-- El plan deja lo más difícil para el final (únicos de tier 0 y 1, gemas de linaje, runas «Perfect», unciones de tier 0), propone mientras tanto varias opciones más fáciles y dice dónde se consigue cada cosa: lo quiere así el usuario.
-- Huecos de asistencia (`links.py`), con los niveles que dio el usuario: tres por gema desde el 30; cuatro desde el 70 y cinco desde el 85, solo en las 3 que más daño hacen; el resto, al final. Las habilidades que da un objeto o la ascendencia (`granted.py`) los abren con su nivel, y los vacíos de una exportación de PoB se dan por no tenidos. El verificador prohíbe la palabra «socket» suelta en el código: usa otro nombre.
-- Lo que se marca del plan son claves de `progress.keys` (cada pasiva, gema o runa por separado), para que valgan aunque el plan se reparta de otra forma: no cambies su formato sin convertir las guardadas.
-- PoB no exporta el DPS de las armas ni aplica catalizadores: `equip` sustituye una pieza por el texto exacto del juego.
+- El verificador prohíbe la palabra «socket» suelta en el código: usa otro nombre.
 - Las opciones nuevas o preferencias de comportamiento se hacen configurables: valor por defecto en `settings.py` y control en la pestaña «Settings».
-- Los datos de `assets/` (`.json` y `.tsv`) los generan los `scripts/build_*.py` a partir de archivos descargados a mano: no se editan. Cada script explica sus fuentes y qué genera; `build_craft.py` va después de `build_mods.py`, y `build_sources.py`, después de `build_tree.py`; su tabla de jefes se escribe a mano y se revisa con cada versión del juego. Tienen sus propias licencias.
-- Imágenes: `assets/look/*.png` son dibujos propios de `scripts/build_look.py`, y `assets/icons/`, de `scripts/build_icons.py` (aspecto pintado y gastado, como lo quiere el usuario: nada de vectores limpios; `art.py` elige la familia por el nombre de la base y el acabado por su nivel, y el símbolo de una gema por sus etiquetas); `assets/art/` y `assets/treemap.tsv`, de `scripts/build_art.py` con la exportación oficial del árbol. Las reales las descarga `pictures.py` a `data/pictures/`, nunca al repositorio: equipo y gemas, de repoe-fork con el índice `assets/pictures.tsv` (`scripts/build_pictures.py`, después de `build_tree.py`); divisas y materiales, de poe.ninja. Los dibujos propios son la reserva. No uses iconos del juego de otra procedencia, tampoco de `web.poecdn.com` (`docs/COMPLIANCE.md`).
-- CSS de GTK: el centro de un `border-image` no se pinta (va en los `-fill.png`), un fondo `repeat` más alto que su caja se desborda (`repeat-x`) y la clase `floating` es de libadwaita.
+- Los datos de `assets/` (`.json` y `.tsv`) los generan los `scripts/build_*.py` a partir de archivos descargados a mano: no se editan. Cada script explica sus fuentes. Tienen sus propias licencias.
+- No uses iconos del juego de otra procedencia que las de `docs/DISENO.md`, tampoco de `web.poecdn.com` (`docs/COMPLIANCE.md`).
 - Base de datos: `data/pathcompanion.db` (fuera de git).
 - Una migración ya aplicada no se edita: se crea otra. El migrador comprueba su hash.
 
@@ -57,15 +51,16 @@ Detalle en `docs/PENDIENTE.md`: léelo antes de tocar los `.build`, `pobgoal.py`
 
 - `./scripts/setup` activa el hook de git, crea la base de datos y añade la app al menú
 - `./scripts/test [test_plan | test_plan.PlanTest]` pasa el verificador y los tests, todos o los que se digan; solo detalla los fallos
-- `./scripts/outline [módulo ...]` enseña qué hace cada módulo, o las clases y funciones de los que se digan, con sus líneas
+- `./scripts/outline [plan | plan.make_plan ...]` enseña qué hace cada módulo, las reglas y funciones de uno, o el código de lo que se nombre
 - `./scripts/integrate` lleva la rama de la sesión a `main` y la sube
 - `./pathcompanion [open]|inspect|plan|equip|link|import|hide|quit|migrate`
 
 ## Uso eficiente del contexto
 
-Casi todo el gasto de las sesiones ha sido volcar archivos enteros: lo leído se vuelve a pagar en cada turno.
+Casi todo el gasto de las sesiones ha sido volcar código por rangos amplios: lo leído se vuelve a pagar en cada turno.
 
-- Antes de leer código, `./scripts/outline <módulo>` o `git grep -n`; después, solo las líneas necesarias (`sed -n 120,180p`). No hagas `cat` de un módulo de más de 200 líneas ni releas lo que ya está en la conversación.
+- Para leer código: `./scripts/outline <módulo>` o `git grep -n`, y después `./scripts/outline plan.make_plan plan._stages`, que saca justo esas funciones. `sed -n` solo para lo que no tenga nombre. No hagas `cat` de un módulo de más de 200 líneas ni releas lo que ya está en la conversación.
+- Pide de una vez solo lo que vas a usar (unos 10.000 caracteres por orden); limita lo de tamaño desconocido con `| head -c 6000` o `| cut -c1-200`.
 - No imprimas `assets/*.json` ni `assets/*.tsv`: tienen líneas enormes. Filtra con un script y limita la salida.
 - De `docs/GUIA.md`, tras `grep -n '^#'`, lee solo la sección que toque. Con `docs/COMPLIANCE.md` manda la regla principal.
 - Mientras editas, pasa los tests del módulo; el hook los pasa todos en cada commit.

@@ -1,48 +1,118 @@
 #!/usr/bin/env python3
 """Índice del código, para leer solo el trozo que hace falta en vez de archivos enteros.
 
-Uso: ./scripts/outline              cada módulo, con sus líneas y para qué sirve
-     ./scripts/outline plan craft   clases y funciones de esos módulos, con sus líneas
+Uso: ./scripts/outline                       cada módulo, con sus líneas y para qué sirve
+     ./scripts/outline plan craft            reglas (docs/DISENO.md), clases y funciones de esos módulos
+     ./scripts/outline plan.make_plan        el código de una función, un método o una constante
+     ./scripts/outline plan.Step plan._stages   varios a la vez; de una clase larga, solo su índice
 """
 import ast
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+RULES = ROOT / "docs/DISENO.md"
+LONG_CLASS = 120
 
 
 def summary(node):
     return (ast.get_docstring(node) or "").partition("\n")[0]
 
 
+def short(text, size):
+    return text if len(text) <= size else text[:size - 1].rstrip() + "…"
+
+
+def first_line(node):
+    return min([node.lineno, *(d.lineno for d in getattr(node, "decorator_list", ()))])
+
+
+def signature(node):
+    """Solo los nombres de los parámetros: los valores por defecto se ven al pedir la función."""
+    args = node.args
+    names = [a.arg for a in (*args.posonlyargs, *args.args)]
+    names += [f"*{args.vararg.arg}"] if args.vararg else []
+    names += [a.arg for a in args.kwonlyargs] + ([f"**{args.kwarg.arg}"] if args.kwarg else [])
+    return ", ".join(n for n in names if n != "self")
+
+
 def entries(body, depth=0):
     for node in body:
         if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             is_class = isinstance(node, ast.ClassDef)
-            name = f"class {node.name}" if is_class else f"{node.name}({ast.unparse(node.args)})"
-            text = summary(node)
-            yield f"{node.lineno}-{node.end_lineno} {'  ' * depth}{name}{f'  # {text}' if text else ''}"
+            name = f"class {node.name}" if is_class else f"{node.name}({short(signature(node), 80)})"
+            text = short(summary(node), 110)
+            yield f"{first_line(node)}-{node.end_lineno} {' ' * depth}{name}{f'  # {text}' if text else ''}"
             if is_class:
                 yield from entries(node.body, depth + 1)
+
+
+def rules(module):
+    """Las reglas de docs/DISENO.md que nombran el módulo."""
+    if not RULES.exists():
+        return []
+    return [line for line in RULES.read_text("utf-8").splitlines()
+            if line.startswith("- ") and re.search(rf"`{re.escape(module)}\.py`", line)]
+
+
+def find(body, path):
+    """Los nodos con ese nombre: Clase.método, o el método solo aunque no se diga su clase."""
+    name, *rest = path
+    found = []
+    for node in body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if not rest and any(isinstance(n, ast.Name) and n.id == name for t in targets for n in ast.walk(t)):
+                found.append(node)
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name == name:
+                found += find(node.body, rest) if rest else [node]
+            elif isinstance(node, ast.ClassDef):
+                found += find(node.body, path)
+    return found
+
+
+def show(file, source, node):
+    start = first_line(node)
+    if isinstance(node, ast.ClassDef) and node.end_lineno - start >= LONG_CLASS:
+        return [f"== {file.relative_to(ROOT)}:{start}-{node.end_lineno} (long class: ask for its methods)", *entries([node])]
+    return [f"== {file.relative_to(ROOT)}:{start}-{node.end_lineno}", *source.splitlines()[start - 1:node.end_lineno]]
 
 
 def main(wanted):
     files = [f for folder in ("src/pathcompanion", "scripts", "tests") for f in sorted((ROOT / folder).glob("*.py"))]
     if not wanted:
+        folder = None
         for file in files:
             source = file.read_text("utf-8")
             if source and file.parent.name != "tests":
-                print(f"{file.relative_to(ROOT)} ({source.count(chr(10))}): {summary(ast.parse(source))}")
+                if file.parent != folder:
+                    folder = file.parent
+                    print(f"== {folder.relative_to(ROOT)}/")
+                print(f"{file.name} ({source.count(chr(10))}): {short(summary(ast.parse(source)), 130)}")
         return 0
     by_name = {f.stem: f for f in files}
+    status = 0
     for name in wanted:
-        file = by_name.get(Path(name).stem)
+        module, *path = name.rpartition("/")[2].removesuffix(".py").split(".")
+        file = by_name.get(module)
         if not file:
             print(f"outline: unknown module {name}", file=sys.stderr)
-            return 1
-        tree = ast.parse(file.read_text("utf-8"))
-        print(f"== {file.relative_to(ROOT)}: {summary(tree)}", *entries(tree.body), sep="\n")
-    return 0
+            status = 1
+            continue
+        source = file.read_text("utf-8")
+        tree = ast.parse(source)
+        if not path:
+            print(f"== {file.relative_to(ROOT)}: {summary(tree)}", *rules(module), *entries(tree.body), sep="\n")
+            continue
+        nodes = find(tree.body, path)
+        if not nodes:
+            print(f"outline: {name} not found; see ./scripts/outline {module}", file=sys.stderr)
+            status = 1
+        for node in nodes:
+            print(*show(file, source, node), sep="\n")
+    return status
 
 
 if __name__ == "__main__":

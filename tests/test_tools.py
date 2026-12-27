@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 import tempfile
@@ -65,3 +66,18 @@ class OutlineTest(unittest.TestCase):
         result = self.outline("sync")
         self.assertRegex(result.stdout, r"(?m)^\d+-\d+ refresh\(db, character\)")
         self.assertEqual(self.outline("nope").returncode, 1)
+
+    def test_shows_the_code_of_a_name(self):
+        code = self.outline("plan._gold").stdout.splitlines()
+        self.assertRegex(code[0], r"^== src/pathcompanion/plan\.py:\d+-\d+$")
+        self.assertTrue(code[1].startswith("def _gold("))
+        self.assertIn("@dataclass", self.outline("plan.Step").stdout)
+        self.assertIn("def _stages(", self.outline("plan._stages").stdout)
+        self.assertIn("long class", self.outline("plan._Planner").stdout)
+        self.assertEqual(self.outline("plan.nope").returncode, 1)
+
+    def test_design_rules_name_real_modules_and_are_shown(self):
+        named = set(re.findall(r"`(\w+)\.py`", (ROOT / "docs/DISENO.md").read_text("utf-8")))
+        files = {f.stem for folder in ("src/pathcompanion", "scripts") for f in (ROOT / folder).glob("*.py")}
+        self.assertEqual(named - files, set())
+        self.assertIn("Outfit.harm", self.outline("upgrades").stdout)
