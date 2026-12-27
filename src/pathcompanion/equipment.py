@@ -148,9 +148,10 @@ def save_checks(db, character, build, steps, stamps=None):
 
 
 def load_stamps(db, character):
-    """{"tree", "gems" o hueco: huella de lo que se sabe del personaje}, para saber si ha cambiado desde que se marcó un paso."""
+    """{"tree", "attributes", "gems" o hueco: huella de lo que se sabe del personaje}, para saber si ha cambiado desde que se marcó un paso."""
     found = {slot: raw for slot, raw in db.execute("SELECT slot, raw_text FROM equipped_item WHERE character_id = ?", (character,))}
     found["tree"] = repr(db.execute("SELECT node, weapon_set FROM character_passive WHERE character_id = ? ORDER BY node", (character,)).fetchall())
+    found["attributes"] = repr(db.execute("SELECT node, attribute FROM character_passive WHERE character_id = ? ORDER BY node", (character,)).fetchall())
     found["gems"] = repr(db.execute("SELECT skill, position, gem FROM character_gem WHERE character_id = ? ORDER BY skill, position", (character,)).fetchall())
     return {area: sha1(text.encode()).hexdigest()[:12] for area, text in found.items()}
 

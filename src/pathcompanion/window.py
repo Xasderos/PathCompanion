@@ -607,6 +607,8 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
                 choice("hard_uniques", "Uniques to leave for last", ["None", "Tier 0", "Tiers 0 and 1", "Tiers 0 to 2"]),
                 number("unique_options", "Easier uniques to suggest", "Similar ones of lower rarity, until you get the one in the build. 0 hides them."),
+                switch("early_tree", "Change the tree first when it pays off",
+                       "When your passives can give the attributes your gear and gems need, now or later, those changes come before looking for them on gear."),
                 switch("plan_runes", "Include runes", "Cheap ones for the gear you wear now, and the ones in the build at the end."),
                 switch("plan_anoints", "Include anoints", "When to anoint your amulet and with what. If the one in the build is rare, two cheap ones until then."),
                 number("gear_match", "Match to count gear as done (%)",

@@ -35,6 +35,7 @@ DEFAULTS = {
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
     "hard_uniques": 2,   # cuántos tiers de únicos, desde el más raro (0), deja el plan para el final
     "unique_options": 5, # cuántos únicos más fáciles recomienda mientras no se consigue el de la build; 0 para ninguno
+    "early_tree": 1,     # adelantar en el plan los cambios del árbol que ahorren buscar atributos fuera, también cambiar el de las pasivas que ya tiene
     "plan_runes": 1,     # incluir en el plan las runas, con unas baratas mientras tanto
     "plan_anoints": 1,   # incluir en el plan la unción del amuleto, con unas baratas mientras tanto
     "gear_match": 90,    # qué parte (%) de cada modificador que pide la build basta para dar por conseguida una pieza rara

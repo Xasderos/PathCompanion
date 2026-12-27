@@ -7,7 +7,7 @@ from pathcompanion.plan import gem_name
 DONE, READY, WAITING, LATER, SPARE = "done", "ready", "waiting", "later", "spare"  # SPARE: ya no hace falta, por lo que se ha marcado
 MAX_NEXT = 3
 # Qué parte del personaje confirma cada clase de paso. En las que llevan un hueco, el hueco.
-_AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems",
+_AREAS = {"take": "tree", "give": "tree", "gem": "gems", "drop": "gems", "unused": "gems", "skill": "gems", "lineage": "gems", "swap": "attributes",
           "anoint": "Amulet", "anoint-now": "Amulet"}
 _SLOTTED = {"gear", "stand-in", "options", "resist", "resist-rune", "rune", "rune-now", "kept"}
 
@@ -18,7 +18,7 @@ def keys(step):
 
 
 def area(key):
-    """"tree", "gems", un hueco o "" si el personaje no lo puede confirmar."""
+    """"tree", "attributes", "gems", un hueco o "" si el personaje no lo puede confirmar."""
     kind, _, rest = key.partition(":")
     return rest.partition(":")[0] if kind in _SLOTTED else _AREAS.get(kind, "")
 
@@ -94,6 +94,7 @@ def _why(step, piece):
         name = step.title.removeprefix("Reach ")
         return next((detail for title, detail in step.lines if title == name), "")
     return {"out": "Frees the points for the next steps.", "shortage": "You cannot use them until then.",
+            "swap": "Costs half a refund, and the rest of your tree stays as it is.",
             "gem-attributes": "You cannot use those gems at that level until then.", "resist-quests": "Permanent, whatever you wear.",
             "unused": "They take up room for the ones in the build."}.get(kind, "")
 
@@ -167,6 +168,8 @@ def _achieved(key, me, plan):
         return me.passives.get(int(first)) == int(second)
     if kind == "give":
         return me.passives.get(int(first)) != int(second)
+    if kind == "swap":
+        return me.attributes.get(int(first)) == second
     if kind in ("gem", "lineage"):
         return second in supports.get(first, ())
     if kind == "drop":
@@ -206,6 +209,8 @@ def news(found, seen, me, plan):
         lines.append(f"{len(taken)} {'passive' if len(taken) == 1 else 'passives'} allocated{': ' if names else ''}{', '.join(names)}")
     if given := sum(key.startswith("give:") for key in found):
         lines.append(f"{given} {'passive' if given == 1 else 'passives'} refunded")
+    if swapped := sum(key.startswith("swap:") for key in found):
+        lines.append(f"{swapped} attribute {'passive' if swapped == 1 else 'passives'} changed")
     if dropped := sum(key.startswith(("drop:", "unused:")) for key in found):
         lines.append(f"{dropped} {'gem' if dropped == 1 else 'gems'} removed")
     return lines

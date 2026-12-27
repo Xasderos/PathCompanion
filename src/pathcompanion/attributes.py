@@ -161,7 +161,8 @@ class State:
 class Outfit:
     """El personaje a lo largo del plan. Lo que ya no cumple al empezar no se le exige: puede faltar algo por interpretar."""
 
-    def __init__(self, class_name, ascendancy, states, choices, worn, skills, options=None):
+    def __init__(self, class_name, ascendancy, states, choices, worn, skills, options=None, swaps=None):
+        """«swaps»: {pasiva que ya tiene: el atributo por el que lo va a cambiar antes que nada}."""
         self._tree = load_tree()
         self._owners = ascendancy, class_name
         self._base = self._tree.attributes.get(class_name, (0, 0, 0))
@@ -178,6 +179,11 @@ class Outfit:
         self._slack, self._baseline = {}, {}
         self._slack = {(number, i): lack for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
         self._loose_grip = {number for number in WEAPONS if not self._grips(0, number, self.worn)}
+        if swaps:
+            # Un cambio puede arreglar algo que ya faltaba, pero nunca se perdona lo que quite.
+            before, self._slack, self._effects = self._slack, {}, {}
+            self.choices |= swaps
+            self._slack = {(number, i): min(before[number, i], lack) for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
 
     def _passives(self, index, number):
         """(efecto de las pasivas, las que dan un atributo a elegir)"""
@@ -303,11 +309,14 @@ class Outfit:
                     worst["grip"] = 1
         return worst
 
-    def shortage(self):
-        """({atributo: lo que ya falta al empezar}, [piezas y gemas que lo exigen]). Descuenta las pasivas de atributo sin uno conocido."""
+    def shortage(self, index=0):
+        """({atributo: lo que ya falta al empezar}, [piezas y gemas que lo exigen]). Descuenta las pasivas de atributo sin uno conocido.
+
+        «index» es el estado del árbol en el que se mira, si el plan lo cambia antes de lo demás.
+        """
         slack, self._slack = self._slack, {}
-        lacking = {a: n for a, n in self.lack(self._first, 0, 0, True).items() if a != "grip"}
-        names = self.unmet(self._first) if lacking else []
+        lacking = {a: n for a, n in self.lack(self._first, index, index, True).items() if a != "grip"}
+        names = self.unmet(self._first, index) if lacking else []
         self._slack = slack
         return lacking, names
 
@@ -334,6 +343,22 @@ class Outfit:
                 amount = needed - max(have[i] + self._slack.get((number, i), 0), gear[i])
                 if amount > worst.get(attribute, 0):
                     worst[attribute] = amount
+        return worst
+
+    def margin(self, index, worn, skills, supports):
+        """[(lo que sobra de cada atributo o, en negativo, lo que falta; quién exige más)] en un estado, sin perdonar nada.
+
+        «skills» es [(nombre, los tres atributos)] y «supports», lo que suman todas las gemas de asistencia.
+        """
+        worst = [(float("inf"), "")] * 3
+        for number in self._numbers(index):
+            total = self._total(index, number, worn)
+            general, have = 1 + total.needs.get("all", 0) / 100, self._having(total)
+            asked = [*self._needing(total, number, worn), *((name, tuple(int(n * general) for n in needs)) for name, needs in skills),
+                     ("your support gems", supports)]
+            for i in range(3):
+                name, needs = max(asked, key=lambda a: a[1][i])
+                worst[i] = min(worst[i], (have[i] - needs[i], name))
         return worst
 
     def choose_for_gems(self, index, worn, skills, supports):

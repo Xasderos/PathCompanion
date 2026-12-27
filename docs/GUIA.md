@@ -13,6 +13,8 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
   - [Importar una build de Path of Building](#importar-una-build-de-path-of-building)
   - [Personalizar una build](#personalizar-una-build)
   - [Planificar el camino](#planificar-el-camino)
+  - [Cuándo conviene cambiar antes el árbol](#cuándo-conviene-cambiar-antes-el-árbol)
+  - [El plan como `.build`](#el-plan-como-build)
   - [Fabricar una pieza en vez de comprarla](#fabricar-una-pieza-en-vez-de-comprarla)
   - [Ver el plan sobre el juego](#ver-el-plan-sobre-el-juego)
   - [Saber si compensa llevar un objeto](#saber-si-compensa-llevar-un-objeto)
@@ -199,7 +201,7 @@ La prioridad máxima es que **puedas llevar siempre tu equipo**. En cada fase el
 - No propone runas, piezas intermedias ni cambios de resistencias que te impidan llevar el resto o una pieza que viene después.
 - Si un cambio te quita atributos que pedirá una pieza posterior, su paso avisa: «Later you will need +N Strength».
 - Si aun así falta algo, el paso empieza por «First get +N Strength»: consíguelo antes de hacer el cambio.
-- Cuenta también las gemas de la build, las que tienes y las que faltan: lo que exige cada habilidad al subir de nivel contigo y los 5 puntos que suma cada gema de asistencia, desde que toca engarzarla. Con eso elige las pasivas de atributo libres («Choose Intelligence: your gems need it»). Si aun así falta algo, un paso «Get +N Intelligence for your gems» dice qué gema lo exige, cuánto hará falta más adelante y si el propio plan lo cubre después. Las pasivas del árbol no se cambian solo por las gemas. «Skill gem level to plan for», en «Settings», es el nivel de gema hasta el que cuenta (20).
+- Cuenta también las gemas de la build, las que tienes y las que faltan: lo que exige cada habilidad al subir de nivel contigo y los 5 puntos que suma cada gema de asistencia, desde que toca engarzarla. Con eso elige las pasivas de atributo libres («Choose Intelligence: your gems need it»). Si aun así falta algo, un paso «Get +N Intelligence for your gems» dice qué gema lo exige, cuánto hará falta más adelante y si el propio plan lo cubre después. El árbol de la build no se cambia por las gemas, pero sí el orden y el atributo de las pasivas que ya tienes (ver «Cuándo conviene cambiar antes el árbol»). «Skill gem level to plan for», en «Settings», es el nivel de gema hasta el que cuenta (20).
 - Si ya te faltan atributos para algo que llevas, la primera fase es «Wear all your gear»: qué pieza o gema es y cuánto falta. Si el juego no la marca en rojo, es un efecto que la app no cuenta: marca el paso como hecho.
 
 Las fases son:
@@ -208,10 +210,31 @@ Las fases son:
 2. **Runas** baratas para los huecos libres de lo que llevas (ver «Runas»).
 3. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran. Van primero las que más daño hacen (ver «Huecos de las gemas»).
 4. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
-5. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
+5. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido. Va antes si compensa (ver abajo).
 6. **Resto del equipo**, de lo más fácil a lo más difícil, con los modificadores que pide la build, los que ya tiene tu pieza y las resistencias que perderías al cambiarla.
 7. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
 8. **Objetivos a largo plazo**, de menos a más raro: los únicos de tier 0 y 1, las mejores runas y las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia. Aquí van también los últimos huecos de las gemas secundarias.
+
+### Cuándo conviene cambiar antes el árbol
+
+El plan compara varios órdenes y adelanta los cambios del árbol si así te ahorras buscar atributos en el equipo, para lo que llevas ahora o para lo que vendrá:
+
+- **«Change attribute passives»**: cambia el atributo de pasivas que ya tienes y vas a conservar, por ejemplo de destreza a fuerza. Es la primera fase. Cada línea dice cerca de qué notable está la pasiva, y el paso, qué pieza o gema necesita ese atributo y desde qué nivel. Solo usa las que te sobran en todo el plan.
+- **«Reassign passives» antes que las gemas y las armas**: si los puntos que vas a reasignar dan lo que te falta. Se adelantan solo las fases necesarias, y su texto dice qué atributo cubren y para qué.
+
+Solo lo propone si cubre al menos la mitad de lo que falta; si algo va a faltar menos de cinco niveles más adelante, te hace esperar. El árbol tampoco se adelanta si antes tienes que superar una prueba de ascendencia. Se quita en «Settings», «Change the tree first when it pays off».
+
+Que el atributo se pueda cambiar sin devolver la pasiva, y por la mitad de oro, procede de guías de la comunidad, no de GGG: mira el precio en el juego antes de confirmar.
+
+### El plan como `.build`
+
+Al guardar el plan como `.build`, cada elemento dice en el planificador del juego qué hacer con él:
+
+- **Pasivas**: fase, paso y nivel en que se asignan («Phase 3, step 2: take it now»), hacia qué notable van, qué atributo elegir y, en rojo, cuál cambiar o a qué nivel devolverla. Las que conservas solo por tu equipo también lo dicen.
+- **Gemas y piezas**: cuándo conseguir cada habilidad, gema de asistencia, pieza, runa y unción, y en rojo los atributos que necesitas antes.
+- **Descripción**: los pasos de tu nivel actual, uno a uno. Lo que hay que devolver ahora solo aparece ahí, porque el formato no permite marcarlo en el árbol.
+
+Lo que no lleva fase ya lo tienes.
 
 ### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
 

@@ -10,6 +10,7 @@ from pathcompanion.item import Item, Modifier
 from pathcompanion.passives import Budget, ascendancy_order, Node, Tree, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
 from pathcompanion.plan import _Planner, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
+from pathcompanion.progress import achieved
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.sources import tier
 from pathcompanion.trade import can_search, prepare
@@ -695,6 +696,102 @@ class GemAttributesTest(unittest.TestCase):
         ring = {"inventory_id": "Ring1", "additional_text": "Iron Ring\n+90 to all Attributes", "level_interval": [70, 100]}
         step = self.found(self.plan([{"id": self.WINDS}], slots=[ring], gem_level=14))[0]
         self.assertIn("Your plan covers the Strength at level 70", [text for text, _ in step.lines])
+
+
+class EarlyTreeTest(unittest.TestCase):
+    """Cuándo compensa cambiar el árbol antes que lo demás."""
+    WINDS = GEMS + "SkillGemSlicingWinds"
+    START = TREE.starts["Ranger"]
+
+    def plan(self, attribute, goal, level=40, equipment=None, early=True, worn="+5 to Strength", skills=True):
+        current = grow(self.START, points_at(level), 1)
+        chosen = {n: attribute for n in current if "a" in TREE.nodes[n].flags}
+        amulet = Item("", "Rare", "Old Charm", "Jade Amulet", modifiers=[Modifier("", lines=[worn])])
+        self.me = Build("Ranger", "Deadeye", level, {"Amulet": amulet, **(equipment or {})}, current, [], chosen)
+        self.data = build(grow(self.START, 110, goal), skills=[{"id": self.WINDS, "support_skills": [{"id": GEMS + "SupportGemTwofold"}]}] if skills else [],
+                          inventory_slots=[{"inventory_id": "Helm1", "additional_text": "Decorated Helm\n+60 to maximum Life"}])
+        return make_plan(self.me, self.data, early_tree=early)
+
+    def lacking(self, plan):
+        found = [s for s in steps(plan) if s.key.startswith("gem-attributes:") and s.level <= plan.level]
+        return sum(int(word[1:]) for s in found for word in s.title.split() if word.startswith("+"))
+
+    def titles(self, plan):
+        return [p.title.partition(" (")[0] for p in plan.phases]
+
+    def test_changes_the_attribute_of_the_passives_it_keeps(self):
+        plan, before = self.plan("Dexterity", 1), self.plan("Dexterity", 1, early=False)
+        step = plan.phases[0].steps[0]
+        self.assertEqual(plan.phases[0].title, "Change attribute passives")
+        self.assertIn("to Strength", step.title)
+        self.assertIn("Slicing Winds", step.detail)
+        self.assertEqual(step.parts, [f"swap:{n}:Strength" for n in plan.swaps])
+        self.assertEqual(plan.phases[0].gold, len(plan.swaps) * TREE.respec[39] // 2)
+        self.assertLess(self.lacking(plan), self.lacking(before))
+        self.assertNotIn("Change attribute passives", self.titles(before))
+        # Al hacerlo se da por conseguido y no se vuelve a pedir.
+        done = Build(**{**vars(self.me), "attributes": self.me.attributes | plan.swaps})
+        again = make_plan(done, self.data, early_tree=True)
+        self.assertEqual(again.swaps, {})
+        self.assertEqual(achieved(set(step.parts), set(), done, again), set(step.parts))
+        self.assertEqual(achieved(set(step.parts), set(), self.me, plan), set())
+
+    def test_the_tree_goes_first_when_it_gives_what_is_missing(self):
+        plan, before = self.titles(self.plan("Dexterity", 2)), self.titles(self.plan("Dexterity", 2, early=False))
+        self.assertLess(plan.index("Reassign passives"), plan.index("Skills and weapons"))
+        self.assertGreater(before.index("Reassign passives"), before.index("Skills and weapons"))
+        plan = self.plan("Dexterity", 2)
+        self.assertIn("Strength for Slicing Winds", plan.phases[0].detail)
+        self.assertLessEqual(self.lacking(plan), self.lacking(self.plan("Dexterity", 2, early=False)))
+
+    def test_nothing_changes_when_nothing_is_missing(self):
+        for goal in (1, 2):
+            plan, before = (self.plan("Dexterity", goal, early=early, worn="+200 to all Attributes") for early in (True, False))
+            self.assertEqual(plan.phases, before.phases)
+
+    def test_what_is_worn_can_always_be_worn(self):
+        """Ningún cambio de atributo ni de orden quita lo que exige lo que ya lleva, en ningún estado del árbol."""
+        changed = 0
+        for attribute in ("Dexterity", "Strength", "Intelligence"):
+            self.plan(attribute, 1)
+            i = ("Strength", "Dexterity", "Intelligence").index(attribute)
+            have = Outfit("Ranger", "Ranger1", [State(40, self.me.passives, frozenset())], self.me.attributes,
+                          {"Amulet": wear("", "Amulets", "Jade Amulet", ["+5 to Strength"])}, []).has(0, 1)
+            # Un casco que exige justo lo que tiene ahora de ese atributo; lo demás lo pone él.
+            base = {"Strength": "Soldier Greathelm", "Dexterity": "Felt Cap", "Intelligence": "Beaded Circlet"}[attribute]
+            need = find_gear(base).needs[i]
+            helmet = Item("", "Rare", "Old Helm", base, modifiers=[Modifier("", lines=[f"{have[i] * 100 // need - 100}% increased Attribute Requirements"])])
+            for goal in (1, 2, 3):
+                plan = self.plan(attribute, goal, equipment={"Helmet": helmet})
+                worn = {slot: wear(x.name, *slot_base(slot, x), item_lines(x)) for slot, x in self.me.equipment.items()}
+                chosen = self.me.attributes | plan.choices
+                changed += bool(plan.swaps) or self.titles(plan)[0] == "Reassign passives"
+                for level, tree in ((40, plan.passives), *((m.level, m.taken) for p in plan.phases for m in p.moves)):
+                    outfit = Outfit("Ranger", "Ranger1", [State(40, self.me.passives, frozenset()), State(level, tree, frozenset())], self.me.attributes, worn, [])
+                    outfit.choices, outfit._effects = dict(chosen), {}
+                    self.assertEqual(outfit.lack(), {}, (attribute, goal, level))
+        self.assertGreater(changed, 0)
+
+    def test_the_build_says_what_to_do_with_each_thing(self):
+        plan = self.plan("Intelligence", 2)
+        result = parse(json.dumps(plan_build(plan, self.data)).encode())
+        notes = {}
+        for entry in result["passives"]:
+            notes.setdefault(TREE.by_id[entry["id"]], []).append(entry.get("additional_text", ""))
+        for node, attribute in plan.swaps.items():
+            self.assertIn(f"Change its attribute to {attribute} now", notes[node][0])
+        for number, phase in enumerate(plan.phases, 1):
+            for position, step in enumerate(phase.steps, 1):
+                for part in step.parts:
+                    kind, node, *_ = part.partition("#")[0].split(":")
+                    if kind == "take":
+                        self.assertIn(f"Phase {number}, step {position}: take it", " ".join(notes[int(node)]))
+                    elif kind == "give" and step.level:
+                        self.assertIn(f"Refund it at level {step.level}", " ".join(notes[int(node)]))
+        refund = next(s for s in steps(plan) if s.key.startswith("out:") and not s.level)
+        self.assertIn(f"{refund.title}: {refund.lines[0][0]}", result["description"])
+        self.assertIn("add it now", result["skills"][0]["support_skills"][0]["additional_text"])
+        self.assertRegex(result["inventory_slots"][0]["additional_text"], r"Phase \d+, step \d+: get it at level 54")
 
 
 class WearableTest(unittest.TestCase):
