@@ -212,7 +212,16 @@ Las **notables y claves van antes que las pasivas pequeñas**. El plan elige las
 
 Todo parte del nivel de tu personaje: lo que aún no puedes usar pasa a la fase del nivel que lo permite, y los puntos de ascendencia que te faltan, al nivel en que se suele superar cada prueba (22, 45, 65 y 75, orientativos). Si una fase devuelve pasivas, indica el oro aproximado al nivel que tendrás entonces.
 
-El plan se rehace cuando vuelves a importar y guardar el personaje en Path of Building. Mientras tanto puedes marcar los pasos hechos.
+El plan se rehace cuando equipas una pieza en la app (con «Equip» o su atajo) y cuando vuelves a importar y guardar el personaje en Path of Building. Los demás pasos puedes marcarlos tú mientras tanto.
+
+Al equipar una pieza:
+
+- Si es la de la build, o una rara con **todos los modificadores que pide**, su paso desaparece y cuenta en el progreso. No importa el nombre. Basta con el 90 % de cada valor; se cambia en «Settings», «Match to count gear as done (%)». Las runas no cuentan. Un arma tiene que ser además de la misma clase y de una base de nivel igual o superior.
+- Si solo tiene algunos, el paso dice cuántos («3 of 5 modifiers done») y los señala con «Done».
+- El aviso al equipar dice qué paso de ese hueco has completado o acercado, y el panel pasa a la siguiente fase pendiente si has terminado la que veías.
+- Si después te pones una peor, el paso vuelve.
+
+Si el texto de la build tiene líneas que no son modificadores, como un consejo del autor, el paso no se completa solo: márcalo tú.
 
 «Save .build» crea una sola build con todas las fases, para seguirlas en el planificador del juego. El formato separa por nivel, así que las pasivas, gemas y piezas aparecen al llegar al suyo. Lo que se hace a tu nivel actual aparece todo a la vez, y cada elemento lleva la nota de su fase. Las pasivas que hay que devolver ahora no salen; la descripción resume cuántas son y su coste, y la lista está en la app. Si el plan cambia, vuelve a guardarlo: se crea otro archivo. 
 En «Options», dentro del plan:

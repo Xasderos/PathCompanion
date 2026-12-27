@@ -571,6 +571,8 @@ class MainWindow(Adw.ApplicationWindow):
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
+                number("gear_match", "Match to count gear as done (%)",
+                       "A rare item completes its step when it has this much of every modifier the build asks for.", 5),
                 switch("crafting", "Explain how to craft gear", "Adds the crafting steps and their odds to the rare items in the plan."),
                 switch("craft_by_price", "Choose recipes by price",
                        "Uses poe.ninja to find the cheapest recipe and its cost. Otherwise recipes use the materials that are easiest to find yourself."),

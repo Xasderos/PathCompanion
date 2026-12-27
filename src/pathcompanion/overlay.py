@@ -232,14 +232,16 @@ class Companion(Adw.Application):
             if not slot:
                 return f"It can go in {' or '.join(options)}. Inspect it and press “Compare with equipped” to choose the slot."
             lines = self.plans.wear_checks(item).get(slot, [])  # antes de guardar: después ya sería su equipo
+            before = self.plans.gear_steps()
             equipment.equip(db, character, slot, raw)
         finally:
             db.close()
         if self._main:
             self._main.reload()
+            self._main.reload_plan()
         GLib.idle_add(self.refresh_plan)
         warnings = [f"{text}. {detail}." for text, detail, kind in lines if kind == "worse"]
-        return "\n".join([f"{item.name} saved as equipped in {slot}.", *warnings])
+        return "\n".join([f"{item.name} saved as equipped in {slot}.", *self.plans.advances(before, slot), *warnings])
 
     def show(self, content, open_window=None):
         """Con open_window es el panel de un objeto y acepta clics; los avisos los dejan pasar. Ninguno recibe el teclado."""

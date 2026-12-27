@@ -25,6 +25,7 @@ DEFAULTS = {
     "plan_horizontal": 0, # posición del panel del plan, como la del otro
     "plan_vertical": 0,
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
+    "gear_match": 90,    # qué parte (%) de cada modificador que pide la build basta para dar por conseguida una pieza rara
     "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade
     "import_goal": 1,    # al importar una build de Path of Building, marcarla como objetivo
     "import_stages": 1,  # juntar sus etapas para subir de nivel en el mismo archivo
@@ -33,7 +34,7 @@ DEFAULTS = {
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
 LIMITS = {"toggle": (0, 2), "compare_first": (0, 2), "horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
-          "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100)}
+          "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "resist_goal": (0, 75), "lineage_level": (1, 100), "gear_match": (50, 100)}
 
 
 def load_settings(db):

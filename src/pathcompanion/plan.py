@@ -1,15 +1,16 @@
 """Plan por fases para acercar el personaje a una build del planificador. Solo calcula: no lee ni escribe archivos."""
 from dataclasses import dataclass, field
 
-from pathcompanion.affixes import template
+from pathcompanion.affixes import base_name, template
 from pathcompanion.attributes import ATTRIBUTES, Coming, Outfit, State, put, wear
 from pathcompanion.builds import entry_title, field_text, plain_text
 from pathcompanion.craft import Recipe, craft
 from pathcompanion.gems import meta_lines, read_metas
+from pathcompanion.equipment import ONE_HAND, TWO_HAND
 from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.upgrades import (
-    CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
+    CAMPAIGN_END, ELEMENTS, add_up, amount_given, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, needed_tier,
     penalty, sample_unique, search_for, settle, slot_base, stand_in, without_mark)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
@@ -36,6 +37,8 @@ class Step:
     search: Item | None = None  # objeto de muestra para buscar parecidos en trade
     craft: Recipe | None = None  # cómo fabricarla
     until: int = 0  # en una pieza intermedia, último nivel antes de la definitiva
+    slot: str = ""  # hueco, si es cambiar una pieza
+    met: int = 0  # modificadores que pide y ya tiene la pieza que se lleva
 
 
 @dataclass
@@ -56,7 +59,7 @@ class Target:
     unique: str  # nombre, si es un objeto único
     item_class: str  # "" si no se sabe
     wants: list[str]
-    owned: bool
+    owned: bool  # si se lleva esa misma pieza, no otra que cumple lo que pide
 
 
 @dataclass
@@ -89,7 +92,9 @@ class _GearGoal:
     own: list[str]  # sin lo que dan las runas, que se ponen después
     stated: tuple | None  # (clase, base) si la build la dice
     base: tuple | None  # la misma o, si no, la de lo que se lleva
-    owned: bool
+    named: bool  # se lleva esa misma pieza
+    met: list[str]  # de «own», lo que ya da la que se lleva
+    owned: bool  # la misma u otra que da todo lo que pide
     weapon: bool
     level: int  # desde el que se puede llevar
     item_level: int
@@ -137,16 +142,18 @@ def gem_name(gem_id):
     return gem.name if gem else entry_title({"id": gem_id})
 
 
-def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, direct=False):
+def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, match=90, direct=False):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
     quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
     arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
-    piezas intermedias; direct, si va al árbol final sin pasar por los de las etapas de la build."""
-    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, direct).plan()
+    piezas intermedias; match, qué parte (%) de cada modificador pedido basta para dar por conseguida una
+    pieza rara; direct, si va al árbol final sin pasar por los de las etapas de la build."""
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct).plan()
 
 
 class _Planner:
-    def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, direct=False):
+    def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, match=90, direct=False):
+        self.match = match / 100
         self.direct, self.staged = direct, False
         self.goal, self.lineage, self.stand_ins, self.crafting = goal, lineage, stand_ins, crafting
         self.tree = load_tree()
@@ -228,8 +235,13 @@ class _Planner:
         ascendancy = self.wanted_ascendancy if self.same_class and self.wanted_ascendancy else self.ascendancy
         kept = sorted(current_ascendancy - self.returned_ascendancy)
         choices = {n: a for n, a in self.outfit.choices.items() if n not in self.me.attributes}
+        # Lo que ya cumple un objetivo de más adelante vuelve a hacer falta si se cambia por otra pieza.
+        kept_gear = [Coming(self._gear_key(g), g.slot, self._worn(g.slot, self.me.equipment[g.slot]), self._first_state(g.level, g.weapon), False)
+                     for g in self.wanted_gear if g.owned and not g.named and g.level > now]
+        levels = {self._gear_key(g): g.level for g in self.wanted_gear}
+        coming = sorted(self.placed + kept_gear, key=lambda c: (not c.soon, not c.soon and levels[c.key]))
         outfit = self._outfit(self.outfit.states)
-        outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, self.placed
+        outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, coming
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
                     [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit)
 
@@ -756,12 +768,12 @@ class _Planner:
                 steps.append((now, Step(f"resist-runes:{lines}", f"Add {_count(len(runes), 'resistance rune', 'resistance runes')}",
                                         "The cheapest fix", lines)))
             for piece in choose_pieces(
-                    self.me, need, self._owned(), lambda slot, *new: outfit.harm(slot, wear(slot, *new)), chosen):
+                    self.me, need, {g.slot for g in self.wanted_gear if g.owned}, lambda slot, *new: outfit.harm(slot, wear(slot, *new)), chosen):
                 change = ", ".join(f"{e} {value:+.0f}%" for e, value in piece.change.items() if round(value))
                 wearing = f"Wearing {piece.item.name}" if piece.item else "Empty slot"
                 steps.append((now, Step(f"resist:{piece.slot}:{piece.base}:{piece.wanted}", f"{piece.slot}: one with more resistances", f"{change} · {wearing}",
                                         piece.wanted, search=piece.search,
-                                        craft=self._craft(piece.search.item_class, piece.base, piece.lines, False))))
+                                        craft=self._craft(piece.search.item_class, piece.base, piece.lines, False), slot=piece.slot)))
             left = [f"{e} at {goal - value:.0f}%" for e, value in need.items() if value > 2]
             if steps and left:
                 self.notes.append(f"The resistance steps still leave {' and '.join(left)}: look for more in the pieces you replace later.")
@@ -879,10 +891,25 @@ class _Planner:
             if base and not unique and not slot.startswith(("Flask", "Charm")):
                 item_level = max((needed_tier(*base, row) for row in own), default=0)
                 level = max(level, item_level * 4 // 5)  # el juego exige el 80 % del nivel del modificador
+            named = bool(unique.casefold() in names if unique else titled)
+            own = [row for row in own if unique or not find_base(row)]
+            met = [] if unique else self._met(own, slot, stated, current)
             title = f"{slot}: {unique or (rows[0] if rows else 'no details given')}"
-            found.append(_GearGoal(item, slot, title, unique, rows, asked, wants, own, stated, base, bool(unique.casefold() in names if unique else titled),
-                                   place[0].startswith(("Weapon", "Offhand")), level, item_level))
+            found.append(_GearGoal(item, slot, title, unique, rows, asked, wants, own, stated, base, named, met,
+                                   named or bool(own) and len(met) == len(own), place[0].startswith(("Weapon", "Offhand")), level, item_level))
         return found
+
+    def _met(self, own, slot, stated, current):
+        """Lo que pide la build que ya da la pieza que se lleva, sin contar sus runas. Una rara nunca tendrá el nombre de la de la build."""
+        if not current or current.rarity == "Unique":
+            return []
+        if stated:
+            item_class, base = slot_base(slot, current) or (current.item_class, base_name(current))
+            # En un arma, los mismos modificadores en una base peor dan menos daño.
+            if item_class != stated[0] or item_class in ONE_HAND | TWO_HAND and gear_level(base) < gear_level(stated[1]):
+                return []
+        lines = [line for m in current.modifiers if "rune" not in m.kind.lower() for line in m.lines]
+        return [row for row in own if amount_given(row, lines)[1] >= self.match]
 
     @staticmethod
     def _gear_key(goal):
@@ -890,12 +917,12 @@ class _Planner:
 
     def _gear_steps(self):
         """[(nivel, paso, si es un arma)] de las piezas que no se sabe que estén conseguidas, de más fácil a más difícil."""
-        steps, owned = [], self._owned()
+        steps = []
         for goal in self.wanted_gear:
             item, slot, unique, rows, wants, own, stated, base = goal.item, goal.slot, goal.unique, goal.rows, goal.wants, goal.own, goal.stated, goal.base
             level, item_level, entry, current = goal.level, goal.item_level, item.entry, self.me.equipment.get(slot)
             current_target = slot not in self.targets
-            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), goal.owned))
+            self.targets.setdefault(slot, Target(unique or (rows[0] if rows else ""), unique, stated[0] if stated else "", add_up(wants), goal.named))
             if goal.owned:
                 continue
             wearing = f"Wearing {current.name}" if current else "Empty slot"
@@ -907,8 +934,9 @@ class _Planner:
                 search = search_for(*base, add_up(usable)) if usable else None
                 recipe = self._craft(*base, [settle(row) for row in own], bool(stated))
             step = Step(self._gear_key(goal), goal.title, " · ".join(filter(None, (
-                wearing, item_level > self.me.level and f"Needs item level {item_level}", item.until))),
-                self._lost_resistances(wants, current, level) + self._compare(goal.asked, current), entry, search=search, craft=recipe)
+                wearing, goal.met and f"{len(goal.met)} of {_count(len(goal.own), 'modifier', 'modifiers')} done",
+                item_level > self.me.level and f"Needs item level {item_level}", item.until))),
+                self._lost_resistances(wants, current, level) + self._compare(goal.asked, current, goal.met), entry, search=search, craft=recipe, slot=slot, met=len(goal.met))
             effort = max(level, item_level)
             change = slot, *(base or ("", "")), wants, item.end
             steps.append((effort, level, step, goal.weapon, change))
@@ -918,34 +946,22 @@ class _Planner:
                         *base, own, current, self.me.level, lambda *new: self.outfit.harm(slot, wear(slot, *new)))):
                 steps.append((0, self.me.level, Step(
                     f"stand-in:{slot}:{easier.wanted}", f"{slot}: rare stand-in for {unique or rows[0]}", f"{wearing} · Similar stats, much easier to find",
-                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
+                    easier.wanted, {k: entry[k] for k in ("inventory_id", "slot_x", "slot_y") if k in entry}, search=easier.search, craft=self._craft(base[0], easier.base, easier.lines, False), until=level - 1, slot=slot), goal.weapon, (slot, base[0], easier.base, easier.lines, MAX_LEVEL)))
         if self.wanted_gear:
-            self.progress.append(("Gear", len(owned), len(self.wanted_gear)))
+            self.progress.append(("Gear", sum(g.owned for g in self.wanted_gear), len(self.wanted_gear)))
         return self._fit_gear(steps)
 
     def _craft(self, item_class, base, lines, exact):
         return craft(item_class, base, lines, exact) if self.crafting else None
 
-    def _owned(self):
-        """Huecos que ya tienen la pieza de la build."""
-        found = set()
-        for item in wanted_entries(self.data.get("inventory_slots", []), self.me.level):
-            slot = SLOTS.get((item.entry["inventory_id"], item.entry.get("slot_x") or 0))
-            if current := self.me.equipment.get(slot):
-                unique = str(item.entry.get("unique_name") or "").strip()
-                rows = [line.strip().casefold() for line in plain_text(item.entry).splitlines() if line.strip()][:2]
-                if unique.casefold() in (current.name.casefold(), current.base.casefold()) if unique else \
-                        current.rarity in ("Rare", "Unique") and current.name.casefold() in rows:
-                    found.add(slot)
-        return found
-
     @staticmethod
-    def _compare(rows, current):
+    def _compare(rows, current, met=()):
         """Lo que pide la build y, si la pieza actual ya tiene ese modificador, su valor."""
         mine = {}  # un híbrido y uno simple pueden dar lo mismo en dos líneas
         for line in (line for m in current.modifiers for line in m.lines) if current else ():
             mine.setdefault(template(line), []).append(line)
-        return [(row, f"Now: {' and '.join(mine[form])}" if (form := template(without_mark(row))) in mine else "") for row in rows]
+        return [(row, " · ".join(filter(None, (row in met and "Done", (form := template(without_mark(row))) in mine and f"Now: {' and '.join(mine[form])}"))))
+                for row in rows]
 
 
 def _listed_text(words):

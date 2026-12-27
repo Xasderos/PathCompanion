@@ -37,9 +37,9 @@ class PlanPanel(Gtk.Box):
         phases = found.plan.phases
         if not self._shown or self._shown.build != found.build or self._phase is None:
             self._phase = self._first_pending(found)
-        elif self._shown.plan is not found.plan:  # al rehacer el plan, la fase que se veía puede haber cambiado de sitio
+        elif self._shown.plan is not found.plan:  # al rehacer el plan, la fase que se veía puede haber cambiado de sitio o estar ya completa
             title = self._shown.plan.phases[self._phase].title if self._shown.plan.phases else ""
-            self._phase = next((i for i, p in enumerate(phases) if p.title == title), self._first_pending(found))
+            self._phase = next((i for i, p in enumerate(phases) if p.title == title and any(s.key not in found.checks for s in p.steps)), self._first_pending(found))
         self._shown = found
         self._draw()
 

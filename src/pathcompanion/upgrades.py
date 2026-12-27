@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 
 from pathcompanion.affixes import load_data, base_name, load_pool, template, values
+from pathcompanion.attributes import effect_of
 from pathcompanion.equipment import OFF_HAND, SINGLE
 from pathcompanion.item import Item, Modifier, plain_line, resistances
 from pathcompanion.passives import QUEST_POINTS, best_rune, find_gear, gear_level, load_tree
@@ -58,6 +59,24 @@ def line_resistances(lines):
         for name, value in resistances(settle(line)).items():
             total[name] += value
     return total
+
+
+def amount_given(row, lines):
+    """(cuánto dan esas líneas de lo que pide una, qué parte de lo pedido es)"""
+    row = _RANGE.sub(lambda m: m[1], plain_line(row))
+    if wanted := resistances(row):
+        given = line_resistances(lines)
+        pairs = [(given[name], amount) for name, amount in wanted.items()]
+    elif any(flat := effect_of([row]).flat):
+        pairs = [(have, want) for have, want in zip(effect_of(lines).flat, flat) if want]
+    else:
+        form, numbers = template(row), values(row)
+        same = [line for line in map(settle, lines) if template(line) == form]
+        want = sum(v[1] for v in numbers) / len(numbers) if numbers else 0
+        if want <= 0:  # sin número, o un valor negativo: basta con tenerlo
+            return float(bool(same)), float(bool(same))
+        pairs = [(sum(sum(v[1] for v in values(line)) / len(numbers) for line in same), want)]
+    return min(have for have, _ in pairs), sum(min(1, max(0, have / want)) if want > 0 else 0 for have, want in pairs) / len(pairs)
 
 
 def item_lines(item):
