@@ -10,6 +10,7 @@ from pathcompanion.item import Item
 from pathcompanion.kept import Fit, View, place, worn_at
 from pathcompanion.passives import MAX_LEVEL, Budget, Move, Route, ascendancy_order, attribute_nodes, connected, find_gear, find_gem, gear_level, load_tree, path_to, plan_route, simpler_supports
 from pathcompanion.runes import Wanted, asked as asked_runes, cheaper, fitting, usual
+from pathcompanion.links import FREE, ORBS, Rules, assign, file_level, main_gems, rank
 from pathcompanion.sources import build_words, has_place, rarity, similar, tier, where
 from pathcompanion.upgrades import (
     CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, modifiers_met, needed_tier,
@@ -90,6 +91,7 @@ class Plan:
     staged: bool = False  # si la build cambia de árbol por el camino, se siga o no
     outfit: Outfit | None = None  # con el equipo que lleva ahora, para probar otras piezas en cada estado del árbol
     kept: list[Fit] = field(default_factory=list)  # dónde encaja cada objeto guardado
+    sockets: dict[int, int] = field(default_factory=dict)  # id() de una gema de asistencia de la build -> nivel desde el que tiene hueco
 
 
 @dataclass
@@ -158,20 +160,22 @@ def gem_name(gem_id):
 
 
 def make_plan(character, data, size=10, quests=None, goal=0, lineage=CAMPAIGN_END, stand_ins=False, crafting=False, match=90, direct=False, kept=None,
-              hard_uniques=2, options=0, runes=False):
+              hard_uniques=2, options=0, runes=False, sockets=None):
     """character es un pob.Build con el equipo interpretado; data, el contenido de un .build; size, pasivas nuevas por fase;
     quests, los puntos de pasivas conseguidos en misiones, o None para suponerlas hechas; goal, las resistencias elementales que se
     arreglan antes que nada, o 0 para no mirarlas; lineage, el nivel desde el que buscar gemas de linaje; stand_ins, si se proponen
     piezas intermedias; match, qué parte (%) de cada modificador pedido basta para dar por conseguida una
     pieza rara; direct, si va al árbol final sin pasar por los de las etapas de la build; kept, los objetos guardados, {texto: Item};
     hard_uniques, cuántos tiers de únicos, desde el 0, se dejan para el final; options, cuántos únicos más fáciles se recomiendan
-    mientras no se consigue el de la build; runes, si se incluyen las runas."""
-    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct, kept, hard_uniques, options, runes).plan()
+    mientras no se consigue el de la build; runes, si se incluyen las runas; sockets, los niveles
+    desde los que se cuenta con cada hueco de gema de asistencia (links.Rules)."""
+    return _Planner(character, data, size, quests, goal, lineage, stand_ins, crafting, match, direct, kept, hard_uniques, options, runes, sockets).plan()
 
 
 class _Planner:
     def __init__(self, character, data, size, quests, goal, lineage, stand_ins, crafting=False, match=90, direct=False, kept=None,
-                 hard_uniques=2, options=0, runes=False):
+                 hard_uniques=2, options=0, runes=False, sockets=None):
+        self.rules, self.sockets = sockets or Rules(), {}
         self.hard_uniques, self.options, self.runes = hard_uniques, options, runes
         self.resist_runes = {}  # hueco -> huecos de runa libres que ya ocupan las de resistencias
         self.kept, self.fits, self.start = kept or {}, [], character
@@ -273,7 +277,7 @@ class _Planner:
         outfit = self._outfit(self.outfit.states)
         outfit.choices, outfit.bonus, outfit.coming = dict(self.outfit.choices), self.outfit.bonus, coming
         return Plan([p for p in phases if p.steps], self.notes, self.progress, start_tree, self.warning, now, ascendancy, kept, choices,
-                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits)
+                    [w.entry["id"] for w in wanted_entries(self.data.get("skills", []), now)], self.targets, self.staged, outfit, self.fits, self.sockets)
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
@@ -898,18 +902,29 @@ class _Planner:
         return [g for g in simpler_supports(gem) if g.name not in taken] if gem else []
 
     def _skill_steps(self):
-        """([(nivel, paso)], [pasos con las gemas de linaje], [paso con lo que la build no usa])"""
+        """([(nivel, paso)], [pasos a largo plazo: gemas de linaje y últimos huecos], [paso con lo que la build no usa])"""
         mine = [(gem_name(s.gem), [gem_name(g) for g in s.supports]) for s in self.me.skills]
         steps, rare, used, have = [], [], set(), 0
-        wanted = wanted_entries([*self.data.get("skills", []), *self.metas], self.me.level)
+        now = self.me.level
+        wanted = wanted_entries([*self.data.get("skills", []), *self.metas], now)
+        ranking = rank(self.me, [w.entry for w in wanted])
+
+        def worth(item):
+            return ranking[item.entry["id"].rsplit("/", 1)[-1]]
+
+        def mains(level):
+            return main_gems(wanted, ranking, level, self.rules.main)
+
+        extended = []  # habilidades con más huecos de los que ya son viables
+        wanted.sort(key=lambda w: -worth(w))  # lo que más daño hace, antes
         for item in wanted:
             gem_id = item.entry["id"]
             name, gem = gem_name(gem_id), find_gem(gem_id)
-            supports = [(gem_name(s.entry["id"]), " · ".join(filter(None, (s.until, plain_text(s.entry)))), s.start)
-                        for s in wanted_entries(item.entry.get("support_skills", []), self.me.level)]
+            asked = wanted_entries(item.entry.get("support_skills", []), now)
+            supports = [(gem_name(s.entry["id"]), " · ".join(filter(None, (s.until, plain_text(s.entry)))), s.start) for s in asked]
             names = [s[0] for s in supports]
             hard = {}  # gema de linaje -> las que la sustituyen mientras tanto
-            for position, support in enumerate(wanted_entries(item.entry.get("support_skills", []), self.me.level)):
+            for position, support in enumerate(asked):
                 found, title = find_gem(support.entry["id"]), names[position]
                 easier = self._meanwhile(support.entry["id"], names)
                 if found and found.kind == "l":
@@ -929,8 +944,40 @@ class _Planner:
             have += bool(same)
             level = max(item.start, gem.level if gem else 0)
             detail = " · ".join(filter(None, (item.until, plain_text(item.entry).partition("\n")[0])))
-            key = f"skill:{name}:{','.join(names)}"
             gems = [*max(same)[1], *(n for n, _ in mine if n in inside)] if same else []
+            places = assign(item, asked, gems, max(now, level), self.rules, mains, worth(item) > 0)
+            self.sockets |= {id(s.entry): file_level(p, self.rules, now) for s, p in zip(asked, places)}
+            waiting = {}  # hueco que aún no es viable -> gemas que van en él
+            for support, title, place in zip(asked, names, places):
+                if place.level != 0:
+                    waiting.setdefault((place.number, place.level), []).append((title, support))
+            closed = {id(support) for group in waiting.values() for _, support in group}
+            opened = [s for s, support in zip(supports, asked) if id(support) not in closed]
+            room = max((p.number for p in places if p.level == 0), default=0)
+            orb = f"Needs {room} support sockets: {ORBS[min(room, 5)]}" if room > max(FREE, len(gems)) else ""
+            key = f"skill:{name}:{','.join(s for s, _, _ in opened)}"
+            if waiting:
+                extended.append(name)
+            notes = {title: note for title, note, _ in supports}
+            for (number, opens), group in sorted(waiting.items(), key=lambda w: w[0][0]):
+                lines, since = [], max(now, self.rules.level(5, True)) if opens is None else opens
+                for title, support in group:
+                    if support.end < since or title in gems:
+                        continue
+                    if title not in hard:
+                        lines.append((f"Add {title}", notes[title]))
+                    elif hard[title] and not {g.name for g in hard[title]} & set(gems):
+                        lines.append((f"Add {hard[title][-1].name}", f"In place of {title}, a lineage gem to leave for later"))
+                if not lines or item.end < since:
+                    continue
+                reason = "One of your main damage gems" if opens and number > 3 else "After your main damage gems" if opens is None else ""
+                step = Step(f"sockets:{name}:{number}:{','.join(title for title, _ in group)}", f"{name}: {number} support sockets",
+                            " · ".join(filter(None, (item.until, ORBS[min(number, 5)], reason))), lines)
+                if opens is None:
+                    step.late, step.rank = True, 3 if number == 4 else 2
+                    rare.append(step)
+                else:
+                    steps.append((opens, step))
             for title, easier in hard.items():
                 if title not in gems:
                     rare.append(Step(f"lineage:{name}:{title}", f"{name}: get {title}",
@@ -939,20 +986,25 @@ class _Planner:
                                      late=True, rank=tier(title), source=where(title)))
             if not same:
                 before = any(gem_name(w.entry["id"]) == name and w.start < item.start for w in wanted)
-                steps.append((level, Step(key, f"Change the support gems of {name}" if before else f"Get {name}", detail, [(s, note) for s, note, _ in supports], item.entry)))
+                steps.append((level, Step(key, f"Change the support gems of {name}" if before else f"Get {name}",
+                                          " · ".join(filter(None, (orb, detail))), [(s, note) for s, note, _ in opened], item.entry)))
                 continue
-            missing = [(f"Add {s}", " · ".join(filter(None, (start > self.me.level and f"From level {start}", note))))
-                       for s, note, start in supports if s not in gems and s not in hard]
+            missing = [(f"Add {s}", " · ".join(filter(None, (start > now and f"From level {start}", note))))
+                       for s, note, start in opened if s not in gems and s not in hard]
+            available = {s for s, _, _ in opened}
             standing = {g.name for easier in hard.values() for g in easier}
             missing += [(f"Add {easier[-1].name}", f"In place of {title}, a lineage gem to leave for later") for title, easier in hard.items()
-                        if title not in gems and easier and not {g.name for g in easier} & set(gems)]
+                        if title in available and title not in gems and easier and not {g.name for g in easier} & set(gems)]
             surplus = [(f"Remove {g}", "") for g in gems if g not in names and g not in standing] if missing else []
             if missing:
                 summary = f"{_count(len(missing), 'support gem', 'support gems')} to add"
-                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, detail))), missing + surplus, item.entry)))
+                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (summary, orb, detail))), missing + surplus, item.entry)))
         if not wanted:
             return steps, rare, []
         self.progress.append(("Skills", have, len(wanted)))
+        if extended and (first := mains(MAX_LEVEL)):
+            self.notes.append(f"The fourth and fifth support sockets go first to {', '.join(gem_name(g) for g in first)}: "
+                              "the gems in the build that seem to deal the most damage. It is an estimate.")
         if self.me.passives and not self.me.skills:
             self.notes.append("The imported character has no gems: every skill shows as pending.")
         extra = list(dict.fromkeys(n for n, _ in mine if n not in used))
@@ -1241,17 +1293,22 @@ def plan_build(plan, data, lineage=CAMPAIGN_END):
         """Las gemas de linaje, desde el nivel al que se dejan; antes, una más fácil de su familia."""
         found, names = [], {gem_name(e["id"]) for e in entries}
         for support in wanted_entries(entries, now):
-            gem = find_gem(support.entry["id"])
+            gem, opens = find_gem(support.entry["id"]), plan.sockets.get(id(support.entry), 0)
+            if opens > support.end:  # la build deja de usarla antes de que haya hueco
+                continue
+            start = max(support.start, opens)
             found.append(dict(support.entry))
+            if opens > max(now, support.start):
+                found[-1]["level_interval"] = [opens, support.end]
             if not gem or gem.kind != "l":
                 continue
             easier = next((g for g in reversed(simpler_supports(gem)) if g.name not in names), None)
             note = f"Lineage gem: get it last.{f' Meanwhile: {easier.name}.' if easier else ''} Where to find it: {where(gem.name)}"
             found[-1]["additional_text"] = "\n".join(filter(None, (field_text(support.entry, "additional_text"), note)))
-            if max(now, support.start) < lineage <= support.end:
+            if max(now, start) < lineage <= support.end:
                 found[-1]["level_interval"] = [lineage, support.end]
                 if easier:
-                    found.append({"id": easier.id, "level_interval": [max(1, support.start), lineage - 1], "additional_text": f"Until you get {gem.name}"})
+                    found.append({"id": easier.id, "level_interval": [max(1, start), lineage - 1], "additional_text": f"Until you get {gem.name}"})
         return found
 
     result = {"name": f"{data['name']} · plan", "description": "\n".join(("Plan created by PathCompanion.", *summary, *meta_lines(read_metas(data)))),

@@ -54,5 +54,5 @@ def describe(widget, gem_id, level=0, note="", problem=""):
 
 def describe_step(widget, step, text):
     """Lo mismo para una línea de un paso del plan, si trata de una gema."""
-    if step.key.startswith(("skill:", "lineage:", "unused:")) and (gem_id := gem_named(text)):
+    if step.key.startswith(("skill:", "lineage:", "unused:", "sockets:")) and (gem_id := gem_named(text)):
         describe(widget, gem_id)

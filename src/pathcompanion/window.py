@@ -598,7 +598,11 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("craft_by_price", "Choose recipes by price",
                        "Uses poe.ninja to find the cheapest recipe and its cost. Otherwise recipes use the materials that are easiest to find yourself."),
                 number("lineage_level", "Level for lineage support gems",
-                       "They cannot be engraved from uncut gems. The plan leaves them for last, from this level on."))),
+                       "They cannot be engraved from uncut gems. The plan leaves them for last, from this level on."),
+                number("third_socket", "Level for three support sockets", "From this level the plan counts on three support gems in every skill."),
+                number("fourth_socket", "Level for four support sockets", "Only in your main damage gems. The rest get theirs at the end."),
+                number("fifth_socket", "Level for five support sockets", "Also for your main damage gems first."),
+                number("main_gems", "Main damage gems", "How many get their fourth and fifth sockets before the rest."))),
             ("Prices", "Currency, similar items and crafting materials are looked up on poe.ninja. The item itself is not sent.", self._price_rows(switch)),
             ("Trade search", "“Search on trade” opens the official site in your browser. The app does not connect to it.", (
                 number("mark_best", "Modifiers ticked by default", "Starts with the best ones. Too many at once gives few results."),

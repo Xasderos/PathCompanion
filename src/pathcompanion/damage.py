@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 
 from pathcompanion.equipment import ONE_HAND, TWO_HAND
+from pathcompanion.gemtext import gem_text
 from pathcompanion.item import plain_line
 from pathcompanion.passives import find_gem, load_rows, load_tree
 from pathcompanion.upgrades import item_lines, slot_base
@@ -286,9 +287,27 @@ def _skills(me, wanted):
     return [(find_gem(gem).name if find_gem(gem) else gem, known[gem], level, planned, gem in wanted) for gem, level, planned in result]
 
 
+def _numbers(me):
+    """Los conjuntos de armas que usa el personaje."""
+    return [n for n, name in _SETS.items() if n == 1 or any(s.startswith("Weapon") and s.endswith(name) for s in me.equipment)]
+
+
+def power(me, wanted):
+    """{final del identificador: daño por segundo estimado, o None si no se puede usar con sus armas} de las gemas de la build que
+    hacen daño. Sirve para compararlas entre sí, sin gemas de asistencia."""
+    setups, known, found = [_setup(me, me.equipment, n) for n in _numbers(me)], _load()["skills"], {}
+    for gem in {g.rsplit("/", 1)[-1] for g in wanted} & known.keys():
+        info, text = find_gem(gem), gem_text(gem)
+        level = max(1, sum(needed <= me.level for needed in info.levels[:20])) if info else 1  # todas al nivel que podrían tener
+        cooldown = max((float(m[1]) for line in (text.effects if text else ()) if (m := re.match(rf"Cooldown: {_N} s", line))), default=1)
+        values = [v for setup in setups if (v := _estimate(known[gem], level, setup)) is not None]
+        found[gem] = max(values) / max(1, cooldown) if values else None
+    return found
+
+
 def compare(me, changed, slot, wanted=()):
     """[Change] de cada habilidad con el equipo «changed», que cambia ese hueco, de la que más cambia a la que menos. «wanted»: gemas de la build."""
-    numbers = [n for n, name in _SETS.items() if n == 1 or any(s.startswith("Weapon") and s.endswith(name) for s in me.equipment)]
+    numbers = _numbers(me)
     if slot.startswith("Weapon"):  # solo cambia su conjunto
         numbers = [next(n for n in (3, 2, 1) if slot.endswith(_SETS[n]))]
     setups = {n: (_setup(me, me.equipment, n), _setup(me, changed, n)) for n in numbers}

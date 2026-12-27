@@ -203,12 +203,12 @@ Las fases son:
 
 1. **Resistencias elementales**, si no llegan al objetivo: recompensas de misiones pendientes, runas y, si no basta, qué piezas cambiar y qué buscar en ellas.
 2. **Runas** baratas para los huecos libres de lo que llevas (ver «Runas»).
-3. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran.
+3. **Habilidades y armas** que ya puedes usar, con las gemas de asistencia que faltan o sobran. Van primero las que más daño hacen (ver «Huecos de las gemas»).
 4. **Ascendencia**, si quedan puntos por asignar. Si hay que cambiarla, la fase explica los pasos: prueba, devolver los puntos, altar y asignarlos.
 5. **Pasivas que puedes reasignar a tu nivel**: cuáles devolver y hasta dónde llegar con esos puntos. Cada fase deja un árbol válido.
 6. **Resto del equipo**, de lo más fácil a lo más difícil, con los modificadores que pide la build, los que ya tiene tu pieza y las resistencias que perderías al cambiarla.
 7. **Siguientes niveles**, con las pasivas, gemas y piezas de cada tramo.
-8. **Objetivos a largo plazo**, de menos a más raro: los únicos de tier 0 y 1, las mejores runas y las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia.
+8. **Objetivos a largo plazo**, de menos a más raro: los únicos de tier 0 y 1, las mejores runas y las gemas de linaje («lineage»), que no se graban con gemas sin tallar. Mientras tanto se propone una normal de su misma familia. Aquí van también los últimos huecos de las gemas secundarias.
 
 ### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
 
@@ -218,6 +218,25 @@ Cada único y cada gema de linaje tiene un tier, del 0 (rarísimo) al 3 (corrien
 - **«Where to find it»**: el jefe o lugar que lo suelta y cómo llegar a él. Si no se conoce ninguno, lo dice; en ese caso suele poder caer en cualquier parte o salir con un Orb of Chance.
 
 El tier no es un dato oficial: GGG no lo publica. Sale del filtro de NeverSink, que clasifica por base, y de las tablas de botín de los jefes en la versión 1.0. Los que solo suelta un jefe del final son como mínimo de tier 1. Si varios únicos comparten base, su tier es aproximado.
+
+### Huecos de las gemas
+
+El plan no pide desde el principio las cinco gemas de asistencia de cada habilidad, sino las que caben en los huecos viables a cada nivel:
+
+| Huecos | Desde el nivel | En qué gemas | Orbe |
+|---|---|---|---|
+| 2 | siempre | todas | ninguno |
+| 3 | 30 | todas | Lesser Jeweller's Orb |
+| 4 | 70 | las 3 que más daño hacen | Greater Jeweller's Orb |
+| 5 | 85 | las 3 que más daño hacen | Perfect Jeweller's Orb |
+| 4 y 5 | objetivos a largo plazo | las demás | los mismos |
+
+- **Qué gemas son las principales**: una nota del plan las nombra. Se estiman con tu equipo y pasivas, el tiempo de recuperación y cuántas gemas de asistencia de daño les dedica la build. El daño de los esbirros, y el de las habilidades que necesitan un arma que aún no llevas, no se puede calcular: cuentan como la mejor de las demás.
+- **Qué gemas de asistencia van antes**: las que ya llevas; después, en las habilidades de daño, las que parecen aumentarlo por su texto, y luego el orden de la build.
+- Si una habilidad ya lleva más gemas de asistencia, el plan cuenta con esos huecos. Los vacíos no los conoce, porque Path of Building no los exporta.
+- En el `.build`, cada gema de asistencia aparece al nivel de su hueco. Las del final salen a los niveles 90 y 95, orientativos.
+
+Los niveles son orientativos, no un requisito del juego. Se cambian en «Settings», igual que el número de gemas principales.
 
 ### Runas
 
@@ -251,7 +270,7 @@ En «Options», dentro del plan:
 - **Passives per phase**, también en «Settings».
 - **Follow the levelling stages** (activado): aparece si la build cambia de árbol según el nivel. El plan pasa por el árbol de cada etapa desde la que toca a tu nivel, y en cada cambio dice qué pasivas devolver y cuánto oro cuesta. Desactivado, las pasivas van directas al árbol final: se devuelven menos, pero las habilidades de una etapa pueden quedarse sin las pasivas que las apoyan. Se guarda para cada plan y personaje. Si la build tiene más de ocho cambios de árbol, sigue los mayores.
 
-En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) si se proponen piezas intermedias, cuántos únicos más fáciles se recomiendan (5; 0 para ninguno), qué tiers se dejan para el final y si se incluyen las runas.
+En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) si se proponen piezas intermedias, cuántos únicos más fáciles se recomiendan (5; 0 para ninguno), qué tiers se dejan para el final, si se incluyen las runas y los niveles de los huecos de las gemas.
 
 ### Fabricar una pieza en vez de comprarla
 
