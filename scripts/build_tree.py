@@ -1,4 +1,4 @@
-"""Genera assets/tree.tsv, gems.tsv, supports.tsv, gear.tsv, runes.tsv, augments.tsv y damage.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
+"""Genera assets/tree.tsv, anoints.tsv, gems.tsv, supports.tsv, gear.tsv, runes.tsv, augments.tsv y damage.tsv a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
 
 Uso: python3 -I scripts/build_tree.py <carpeta>, con estos archivos en la carpeta:
   data.json              exportación oficial del árbol: https://github.com/grindinggear/poe2-skilltree-export
@@ -49,6 +49,12 @@ def build_tree(data):
                      ",".join(sorted(near, key=int)), ",".join(map(str, needs)), node.get("grantedPassivePoints") or 0,
                      node.get("weaponPassivePointsGranted") or 0))
     return rows
+
+
+def build_anoints(data):
+    """Pasiva y sus tres emociones, en el orden en que se ponen."""
+    return [(key, *(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", emotion) for emotion in node["recipe"]))
+            for key, node in sorted(data["nodes"].items()) if node.get("recipe")]
 
 
 def build_gems(folder):
@@ -270,6 +276,7 @@ def level_rows(text):
 if __name__ == "__main__":
     source, assets = Path(sys.argv[1]), Path(__file__).resolve().parents[1] / "assets"
     for name, rows in (("tree.tsv", build_tree(json.loads((source / "data.json").read_text("utf-8"))) + build_respec(source)),
+                       ("anoints.tsv", build_anoints(json.loads((source / "data.json").read_text("utf-8")))),
                        ("gems.tsv", build_gems(source)), ("supports.tsv", build_supports(source)),
                        ("gear.tsv", build_gear(source)), ("runes.tsv", build_runes(source)), ("augments.tsv", build_augments(source)), ("damage.tsv", build_damage(source))):
         (assets / name).write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), "utf-8")

@@ -69,6 +69,9 @@ def _parse(line):
         found.grip = True
     elif line == "Ignore Attribute Requirements to equip Gloves":
         found.gloves = True
+    elif match := re.fullmatch(r"Allocates (.+)", line):  # la unción de un amuleto
+        same = [node for node in load_tree().nodes.values() if node.name == match[1] and "n" in node.flags]
+        return effect_of(same[0].stats.split("; ")) if len(same) == 1 else None
     else:
         return None
     return found

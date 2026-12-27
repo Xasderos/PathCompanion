@@ -227,6 +227,17 @@ El tier no es un dato oficial: GGG no lo publica. Sale del filtro de NeverSink, 
 
 El plan reconoce las runas de una build por las líneas que dan, como las guarda la app al importar de Path of Building, o por su nombre. Se quitan del plan en «Settings», «Include runes».
 
+### Unciones del amuleto
+
+Si la build pide una unción («Allocates …» en el amuleto, o una notable suelta que no se une al árbol), el plan dice cuándo ponerla, con sus tres Liquid Emotions en orden, porque el orden cambia el resultado. En la versión 1.0 se unge en el Decanter of Madness, que se abre en los mapas: nada se propone antes del nivel 65.
+
+- **Cuándo**: depende de su ingrediente más raro. Las de tier 2 y 3, en cuanto tengas el amuleto; las de tier 1, también, pero nunca antes del nivel de «Level for lineage support gems»; las de tier 0 y las de un amuleto difícil, en los objetivos a largo plazo.
+- **Mientras tanto**: si la de la build es rara y vas a cambiar de amuleto o aún no toca ponerla, propone dos baratas que sirvan a tus habilidades y que no estén en tu árbol ni en el de la build. Si la de la build ya es barata, propone ponerla también en el amuleto actual. No aparece si el que llevas ya tiene una.
+- Un amuleto corrupto, reflejado o santificado no se puede ungir: el paso avisa.
+- La unción no cuenta para dar por conseguido el amuleto de la build, porque se pone después.
+
+La rareza sale del filtro de NeverSink, no del precio. Se quitan del plan en «Settings», «Include anoints».
+
 Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Los pasos de equipo tienen su botón «Search on trade», también en el panel sobre el juego: despliega la base, los modificadores y sus rangos para que los ajustes, y «Open in browser» abre la búsqueda. El mínimo empieza en lo que recomienda el plan (▼), pero la barra llega hasta el mejor tier que puede salir en esa base, por si buscas algo mejor. En los únicos basta el nombre; marca un modificador solo si quieres pedir una tirada mejor.
 
 Las **notables y claves van antes que las pasivas pequeñas**. El plan elige las que salen a menos puntos cada una, contando las que tienen cerca; un hueco de joya vale la mitad. Las pequeñas que no llevan a ninguna quedan para el final y no gastan los puntos que se guardan para una notable. Solo van antes las que hacen falta para llevar tu equipo o si la build indica otro orden por niveles. En la ascendencia, los puntos van siempre a la notable más cercana, y el paso dice cuáles consigues.

@@ -1,4 +1,4 @@
-"""Genera assets/sources.tsv, con lo difícil que es conseguir cada único y cada gema de linaje y dónde, a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
+"""Genera assets/sources.tsv, con lo difícil que es conseguir cada único, cada gema de linaje y cada emoción de las unciones y dónde, a partir de archivos ya descargados. No se conecta a internet ni forma parte de la app.
 
 Uso: python3 -I scripts/build_sources.py <carpeta>, después de build_tree.py, con estos archivos en la carpeta:
   filter.filter     «NeverSink's filter 2 - 0-SOFT.filter» de https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2 (MIT)
@@ -71,6 +71,7 @@ BOSSES = [
 # Únicos que comparten base con otros corrientes: el filtro no los distingue, pero son de los más caros de la versión 1.0.
 CHASE = {"Headhunter": 0, "Mageblood": 0, "Kalandra's Touch": 0, "Rite of Passage": 0, "The Vertex": 1, "The Fallen Formation": 0}
 LINEAGE = {"s": 0, "a": 1, "b": 2, "c": 2, "d": 3}
+EMOTIONS = {"s": 0, "a": 1, "b": 2, "c": 3, "d": 3}
 UNIQUES = {"t1": 0, "sekhemaring": 0, "t2": 1, "multispecialhigh": 2, "multispecial": 2, "t3boss": 2, "earlyleague": 3, "t3": 3, "hideable": 3}
 
 
@@ -90,6 +91,7 @@ def read_filter(text, kind, tiers):
 def main(source):
     text = (source / "filter.filter").read_text("utf-8")
     bases, gems = read_filter(text, "uniques", UNIQUES), read_filter(text, "gems->lineage", LINEAGE)
+    emotions = read_filter(text, "currency->emotions", EMOTIONS)
     gone = set()
     for file in (source / "Uniques").rglob("*.lua"):
         gone |= {lines.split("\n")[0] for lines in re.findall(r"\[\[\n(.*?)\]\]", file.read_text("utf-8"), re.S) if "\nSource: No longer obtainable" in lines}
@@ -114,6 +116,8 @@ def main(source):
         rows.append((name, found[0] if found else tier, "-" if name in gone else found[1] if found else ""))
     # Los que faltan en gear.tsv y gems.tsv también se guardan: una build puede nombrarlos.
     rows += [(name, tier, place) for place, *lists in BOSSES for tier, names in enumerate(lists) for name in filter(None, names.split(", ")) if fold(name) not in used]
+    for name in sorted({name for line in (ASSETS / "anoints.tsv").read_text("utf-8").splitlines() for name in line.split("\t")[1:]}):
+        rows.append((name, emotions[fold(name)], "Bosses of Delirious maps" if name.startswith("Potent") else "Delirium in maps, and the Simulacrum"))
     rows.sort()
     (ASSETS / "sources.tsv").write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), "utf-8")
     print(f"sources.tsv: {len(rows)} filas; por tier, {[sum(r[1] == n for r in rows) for n in range(4)]}")

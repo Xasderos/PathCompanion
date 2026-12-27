@@ -13,7 +13,7 @@ from pathcompanion.pob import Build
 from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import judge, outfit_now, same_piece, wear_checks
 
-OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes")
+OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes", "plan_anoints")
 
 
 def price_recipe(market, recipe, done):
@@ -98,11 +98,12 @@ class Plans:
         data = library.load(path).data
         kept = kept if settings["kept_items"] else {}
         points, *others = (settings[key] for key in OPTIONS)
-        *basic, hard, options, runes = others
+        *basic, hard, options, runes, anoints = others
         source = me, points, others, quests, data, direct, kept
         made = self._made.get((active, name))
         if not made or made[0] != source:
-            plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes))
+            plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
+                             anoints=bool(anoints))
             made = self._made[active, name] = source, plan
             # Una marca de un paso que ya no está en el plan no debe valer si vuelve a aparecer.
             gone = checks - {step.key for phase in plan.phases for step in phase.steps}

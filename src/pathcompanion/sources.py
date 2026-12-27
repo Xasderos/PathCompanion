@@ -17,7 +17,7 @@ _WORD = re.compile(r"[a-z]{3,}")
 _COMMON = {"the", "you", "your", "with", "for", "and", "per", "from", "are", "have", "that", "this", "when", "increased", "reduced", "more", "less", "maximum",
            "chance", "gain", "while", "all", "every", "second", "seconds", "recently", "been", "has", "them", "their", "can", "cannot", "other", "each", "also", "against", "based", "would", "instead", "into", "used", "during",
            "effect", "level", "additional", "extra", "nearby", "allies", "allie", "presence", "last", "one", "only", "over", "than", "global", "rate", "rating"}
-_DOWNSIDE = re.compile(r"-\(?\d|.*\b(reduced|less|lose|no|can't|cannot use|enemies .*are increased)\b(?!.*\b(requirement|cost|charges used|duration on you))", re.IGNORECASE)
+DOWNSIDE = re.compile(r"-\(?\d|.*\b(reduced|less|lose|no|can't|cannot use|enemies .*are increased)\b(?!.*\b(requirement|cost|charges used|duration on you))", re.IGNORECASE)
 _ALWAYS_GOOD = {"life", "resistance"}
 # Lo que solo sirve a quien juega con ello: si la build no lo hace, el objeto no le interesa.
 _SPECIAL = {"minion", "totem", "companion", "warcry", "curse", "offering", "banner", "mark", "ballista", "attack", "spell", "projectile", "melee", "bow", "crossbow",
@@ -71,7 +71,7 @@ def where(name):
     return f"Not tied to a known boss. Can drop anywhere{chance}"
 
 
-def _words(text):
+def tokens(text):
     """Las palabras que dicen algo de un modificador, en singular."""
     return {w for w in (w[:-1] if w.endswith("s") and not w.endswith("ss") else w for w in _WORD.findall(text.lower())) if w not in _COMMON}
 
@@ -87,7 +87,7 @@ def _uniques():
         found, seen = {}, {}
         for name, level, base, modifiers, _ in load_rows("gear.tsv"):
             if place := base and find_base(base):
-                words = _words(modifiers)
+                words = tokens(modifiers)
                 _count(seen, words)
                 found.setdefault(place[0], []).append((name, base, int(level), modifiers.split(" | "), words))
         total = sum(map(len, found.values()))
@@ -102,13 +102,19 @@ def build_words(skills, passives):
     for skill in skills:
         gem = find_gem(skill)
         if gem and gem.kind != "s" and (text := gem_text(skill)):
-            _count(found, _words(text.tags), 4)
+            _count(found, tokens(text.tags), 4)
     for node in passives:
         info = tree.nodes.get(node)
         if info and set(info.flags) & {"n", "k"}:
-            _count(found, _words(info.stats))
+            _count(found, tokens(info.stats))
     best = sorted(found, key=lambda w: (-found[w] * weights.get(w, 0), w))[:30]
     return {word: min(1, found[word] / 4) for word in best if found[word] > 1}
+
+
+def worth(own, target, words):
+    """(cuánto sirven esas palabras, las que son de otra forma de jugar). «target»: las de lo que se sustituye; «words»: lo que hace la build."""
+    _, weights = _uniques()
+    return sum(weights.get(w, 0) * (2 * (w in target) + words.get(w, 0)) + (w in _ALWAYS_GOOD) for w in own), (own & _SPECIAL) - target - set(words)
 
 
 @dataclass
@@ -125,24 +131,24 @@ def similar(name, item_class, asked, words, level, usable, count):
 
     «words» es lo que hace la build; «level», el último en el que hacen falta; «usable(base, líneas)» dice si se podrían llevar.
     """
-    uniques, weights = _uniques()
+    uniques, _ = _uniques()
     known, mine = find_gear(name), max(1, tier(name))  # nada de lo que ya es un objetivo a largo plazo por sí mismo
-    target, found = _words(" ".join(asked)), []
+    target, found = tokens(" ".join(asked)), []
     for other, base, needs, modifiers, own in uniques.get(item_class, ()):
         # De lo corriente, lo que se pueda llevar antes.
         easier = tier(other) > mine or tier(other) == mine == 3 and known and needs < known.level
         if other == name or not easier or not obtainable(other) or needs > level:
             continue
-        foreign = (own & _SPECIAL) - target - set(words)
+        foreign = worth(own, target, words)[1]
 
         def value(texts):
-            return sum(weights.get(w, 0) * (2 * (w in target) + words.get(w, 0)) + (w in _ALWAYS_GOOD) for w in texts)
+            return worth(texts, target, words)[0]
 
-        good = [m for m in modifiers if not _DOWNSIDE.match(m)]
-        useful = set().union(*map(_words, good))
+        good = [m for m in modifiers if not DOWNSIDE.match(m)]
+        useful = set().union(*map(tokens, good))
         score = value(useful) / (len(own) + 4) ** 0.5 - 2 * len(foreign) + (tier(other) == 3) / 2
         if value(useful) > 0:
-            best = sorted((m for m in good if value(_words(m)) > 0), key=lambda m: -value(_words(m)) / (len(_words(m)) + 1) ** 0.5)[:2]
+            best = sorted((m for m in good if value(tokens(m)) > 0), key=lambda m: -value(tokens(m)) / (len(tokens(m)) + 1) ** 0.5)[:2]
             found.append((score, Option(other, base, needs, best, next((m for m in modifiers if m not in good), "")), modifiers))
     chosen = []
     for score, option, modifiers in sorted(found, key=lambda f: (-f[0], f[1].name)):
