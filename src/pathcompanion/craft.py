@@ -145,15 +145,24 @@ class _Odds:
     def __init__(self, item_class, base, level):
         self.level = level
         self.pool = load_pool(load_data()["bases"][item_class][base])
+        self._open, self._sums = {}, {}  # cada peso se consulta miles de veces al comparar recetas
 
     def _weights(self, tiers, floor):
         """[(posición, peso)] de los tiers que pueden salir."""
+        key = id(tiers), floor
+        if key not in self._open:
+            self._open[key] = tiers, self._find_weights(tiers, floor)  # con «tiers», para que su id() no se reutilice
+        return self._open[key][1]
+
+    def _find_weights(self, tiers, floor):
         open_tiers = [(i, t) for i, t in enumerate(tiers) if t.level <= self.level]
         # El nivel mínimo no excluye del todo ningún modificador: si no llega, queda su mejor tier.
         return [(i, t.weight or 0) for i, t in open_tiers if t.level >= floor] or [(i, t.weight or 0) for i, t in open_tiers[-1:]]
 
     def _total(self, side, floor):
-        return sum(w for tiers in getattr(self.pool, side) for _, w in self._weights(tiers, floor))
+        if (side, floor) not in self._sums:
+            self._sums[side, floor] = sum(w for tiers in getattr(self.pool, side) for _, w in self._weights(tiers, floor))
+        return self._sums[side, floor]
 
     def known(self, goals):
         return all(g.tiers and all(t.weight is not None for t in g.tiers[g.need:]) for g in goals)

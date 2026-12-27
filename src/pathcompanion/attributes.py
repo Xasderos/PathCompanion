@@ -163,7 +163,7 @@ class Outfit:
         self._supports = tuple(5 * sum(bool(w[i]) for w in supports) for i in range(3))
         self.coming = []  # [Coming]
         self.bonus = []  # [(estado, atributo, cantidad)] que se consigue fuera del árbol
-        self._cache, self._effects, self._nodes = {}, {}, {}
+        self._cache, self._effects, self._nodes, self._gem_needs = {}, {}, {}, {}
         self._slack, self._baseline = {}, {}
         self._slack = {(number, i): lack for number in WEAPONS for i, lack in enumerate(self._lack(0, number, self.worn))}
         self._loose_grip = {number for number in WEAPONS if not self._grips(0, number, self.worn)}
@@ -190,7 +190,7 @@ class Outfit:
         return self._nodes[node]
 
     def _tree_effect(self, index, number):
-        """Lo que da el árbol, con los atributos elegidos y lo conseguido fuera de él."""
+        """(lo que da el árbol, con los atributos elegidos y lo conseguido fuera de él; eso mismo como texto; pasivas de atributo sin elegir)"""
         version = len(self.choices), len(self.bonus)
         found = self._effects.get((index, number))
         if not found or found[0] != version:
@@ -203,7 +203,7 @@ class Outfit:
             for start, attribute, amount in self.bonus:
                 if start <= index:
                     total.flat[ATTRIBUTES.index(attribute)] += amount
-            found = self._effects[index, number] = version, total, repr(total)
+            found = self._effects[index, number] = version, total, repr(total), sum(n not in self.choices for n in open_nodes)
         return found[1:]
 
     def _total(self, index, number, worn):
@@ -227,7 +227,9 @@ class Outfit:
 
     def _needing(self, total, number, worn):
         general = 1 + total.needs.get("all", 0) / 100
-        found = [("skill gems", tuple(int(n * general) for n in gem)) for gem in self._gems] + [("support gems", self._supports)]
+        if general not in self._gem_needs:
+            self._gem_needs[general] = [("skill gems", tuple(int(n * general) for n in gem)) for gem in dict.fromkeys(self._gems)] + [("support gems", self._supports)]
+        found = [*self._gem_needs[general]]
         for slot, piece in worn.items():
             if slot in _ALL_WEAPONS and slot not in WEAPONS[number] or slot == "Gloves" and total.gloves:
                 continue
@@ -240,11 +242,22 @@ class Outfit:
     def _used(self, number):
         return number < 3 or any(slot in self.worn for slot in WEAPONS[3])
 
-    def _lack(self, index, number, worn):
-        total = self._total(index, number, worn)
+    def _lack(self, index, number, worn, known=None):
+        """«known» guarda lo que solo depende del equipo, para mirar muchos estados del árbol con las mismas piezas."""
+        known = {} if known is None else known
+        if number not in known:
+            known[number] = Effect()
+            for slot, piece in worn.items():
+                if (slot not in _ALL_WEAPONS or slot in WEAPONS[number]) and piece.effect != _NOTHING:
+                    known[number].add(piece.effect)
+        tree, gear = self._tree_effect(index, number)[0], known[number]
+        total = Effect(tree.flat, tree.increased, tree.more, dict(tree.needs), tree.triple, tree.grip, tree.gloves)
+        total.add(gear)
         have = self._having(total)
-        needs = [n for _, n in self._needing(total, number, worn)]
-        return [max(0, max(n[i] for n in needs) - have[i] - self._slack.get((number, i), 0)) for i in range(3)]
+        rules = number, total.needs.get("all", 0), total.needs.get("weapon", 0), total.triple, total.gloves
+        if rules not in known:
+            known[rules] = [max(column) for column in zip(*(n for _, n in self._needing(total, number, worn)))]
+        return [max(0, most - have[i] - self._slack.get((number, i), 0)) for i, most in enumerate(known[rules])]
 
     def _grips(self, index, number, worn):
         both = [worn.get(slot) for slot in WEAPONS[number]]
@@ -261,15 +274,16 @@ class Outfit:
         «spare»: descuenta lo que pueden dar las pasivas de atributo que aún no tienen uno elegido.
         """
         worn = self.worn if worn is None else worn
-        worst, seen = {}, set()
+        worst, seen, known = {}, set(), {}
         for index in range(first, len(self.states) if last is None else last + 1):
             for number in self._numbers(index):
-                free = sum(n not in self.choices for n in self._passives(index, number)[1]) if spare else 0
-                key = number, free, self._tree_effect(index, number)[1]
+                _, text, unchosen = self._tree_effect(index, number)
+                free = unchosen if spare else 0
+                key = number, free, text
                 if key in seen:  # el árbol ha cambiado, pero no en lo que importa aquí
                     continue
                 seen.add(key)
-                for attribute, amount in zip(ATTRIBUTES, self._lack(index, number, worn)):
+                for attribute, amount in zip(ATTRIBUTES, self._lack(index, number, worn, known)):
                     used = min(free, -(-amount // 5))
                     free, amount = free - used, max(0, amount - 5 * used)
                     if amount > worst.get(attribute, 0):

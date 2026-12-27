@@ -158,6 +158,19 @@ def _gold(amount):
     return f"{round(amount / step) * step:,}"
 
 
+_recipes = {}
+
+
+def _craft_once(*request):
+    """La receta sin precios depende solo de la pieza: al rehacer el plan casi todas se repiten."""
+    if request not in _recipes:
+        if len(_recipes) > 500:
+            _recipes.clear()
+        item_class, base, lines, exact = request
+        _recipes[request] = craft(item_class, base, list(lines), exact)
+    return _recipes[request]
+
+
 def gem_name(gem_id):
     gem = find_gem(gem_id)
     return gem.name if gem else entry_title({"id": gem_id})
@@ -1290,7 +1303,7 @@ class _Planner:
         return "Trial of Chaos" if "Soul Core" in rune.name else where(rune.name) if tier(rune.name) < 2 else ""
 
     def _craft(self, item_class, base, lines, exact):
-        return craft(item_class, base, lines, exact) if self.crafting else None
+        return _craft_once(item_class, base, tuple(lines), exact) if self.crafting else None
 
     @staticmethod
     def _compare(rows, current, met=()):
