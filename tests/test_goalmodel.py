@@ -141,6 +141,19 @@ class GearTest(unittest.TestCase):
         gear.remove("Belt")
         self.assertNotIn("Belt", GoalGear(data).pieces)
 
+    def test_reads_flasks_and_charms_from_every_site(self):
+        texts = ["Substantial Transcendent Life Flask of the Medic\n1. 60% increased Amount Recovered", "Ultimate Mana Flask", *["Ruby Charm"] * 6]
+        for inventory, first in (("Flask1", 2), ("Charm1", 0), ("Trinket1", 2)):
+            places = [("Flask1", 0), ("Flask1", 1), *((inventory, first + n) for n in range(6))]
+            data = build({}, inventory_slots=[{"inventory_id": i, "slot_x": x, "additional_text": text} for (i, x), text in zip(places, texts)])
+            pieces = GoalGear(data).pieces
+            self.assertEqual(list(pieces), ["Flask 1", "Flask 2", *(f"Charm {n}" for n in range(1, 7))])
+            self.assertEqual([p.base for p in pieces.values()], ["Transcendent Life Flask", "Ultimate Mana Flask", *["Ruby Charm"] * 6])
+            self.assertEqual(pieces["Flask 1"].name, "Substantial Transcendent Life Flask of the Medic")
+            data["inventory_slots"].pop()
+            gear = GoalGear(data)
+            self.assertEqual(gear.create("Charm 6").entry["inventory_id"], inventory)
+
     def test_copies_what_the_character_wears(self):
         item = parse_pob_item("Rarity: RARE\nDoom Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n+30% to Fire Resistance")
         data = {"name": "x"}

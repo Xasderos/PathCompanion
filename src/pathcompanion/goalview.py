@@ -1,7 +1,7 @@
 """Editor visual de la build objetivo: inventario, árbol de pasivas y gemas. Trabaja sobre una copia: el archivo solo cambia al guardar."""
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from pathcompanion.art import class_icon, gem_icon
+from pathcompanion.art import class_icon, gem_icon, slot_icon
 from pathcompanion.builds import field_text, parse, snapshot
 from pathcompanion.craft import craft
 from pathcompanion.gemtext import gem_text
@@ -382,7 +382,7 @@ class GoalEditor(Adw.Dialog):
         tiles = {}
         for slot, piece in self._gear.pieces.items():
             rarity = "unique" if piece.unique else "rare"
-            tiles[slot] = Tile(piece.name, rarity, class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb",
+            tiles[slot] = Tile(piece.name, rarity, class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else slot_icon(piece.slot),
                                f"+{self._gear.earlier[slot]}" if self._gear.earlier.get(slot) else "", bool(self._stray(piece)), art_name(piece.unique, piece.base))
         self._inventory.show_tiles(tiles, self._slot)
 
@@ -444,7 +444,7 @@ class GoalEditor(Adw.Dialog):
     def _piece_view(self, piece):
         box = column(12, "piece")
         head = Gtk.Box(spacing=14, css_classes=["piece-head", f"tile-{'unique' if piece.unique else 'rare'}"])
-        head.append(paint(Gtk.Image(icon_name=class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else "pc-orb", pixel_size=64),
+        head.append(paint(Gtk.Image(icon_name=class_icon(piece.item_class, piece.base, bool(piece.unique)) if piece.item_class else slot_icon(piece.slot), pixel_size=64),
                           art_name(piece.unique, piece.base)))
         texts = column(1)
         texts.set_hexpand(True)

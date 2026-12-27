@@ -5,10 +5,11 @@ Edita lo que la build lleva al final. Lo que solo sirve mientras se sube de nive
 import re
 from dataclasses import dataclass, field
 
-from pathcompanion.affixes import group_lines, load_data, load_pool, template, values
+from pathcompanion.affixes import base_name, group_lines, load_data, load_pool, template, values
 from pathcompanion.builds import plain_text
 from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND
 from pathcompanion.gems import MAX_SOCKETS
+from pathcompanion.item import Item
 from pathcompanion.passives import MAX_LEVEL, Budget, connected, find_gear, load_rows, load_tree, path_to
 from pathcompanion.plan import SLOTS, unnumbered, wanted_entries
 from pathcompanion.upgrades import find_base, marked_lines, slot_base
@@ -28,6 +29,12 @@ def slot_classes(slot):
         hands = [c for c in known if c in ONE_HAND | TWO_HAND]
         return [*_SHIELDS, *[c for c in hands if c in ONE_HAND]] if slot.startswith("Weapon 2") else hands
     return next((classes for key, classes in _SLOT_CLASSES.items() if slot.startswith(key)), [])
+
+
+def magic_base(slot, name):
+    """(clase, base) de una pieza mágica o normal, que la lleva dentro del nombre, o None."""
+    found = [(c, base) for c in slot_classes(slot) if (base := base_name(Item(c, "Magic", name, "")))]
+    return max(found, key=lambda place: len(place[1]), default=None)
 
 
 def slot_bases(slot):
@@ -241,6 +248,9 @@ def read_piece(slot, entry):
         piece.item_class, piece.base = find_base(known.base if known else "") or ("", "")
         return piece
     place = next(((i, found) for i, row in enumerate(rows[:3]) if (found := find_base(row))), None)
+    if not place and (named := magic_base(slot, rows[0] if rows else "")):
+        rows.insert(0, rows[0])  # el nombre se conserva como título
+        place = 1, named
     if place:
         index, (piece.item_class, piece.base) = place
         piece.title = rows[0] if index else ""
@@ -270,7 +280,7 @@ class GoalGear:
         """Pieza nueva para un hueco vacío. «item»: con lo que lleva el personaje."""
         same = [place for place, name in SLOTS.items() if name == slot]
         used = {entry["inventory_id"] for entry in self._data.get("inventory_slots", [])}
-        inventory, position = next((place for place in same if place[0] in used), same[0])
+        inventory, position = next((place for place in same[::-1] if place[0] in used), same[0])  # los charms, donde la build ya tenga otros
         entry = {"inventory_id": inventory} | ({"slot_x": position} if position else {})
         piece = Piece(slot, entry)
         if item:

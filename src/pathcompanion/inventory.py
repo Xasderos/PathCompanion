@@ -12,9 +12,11 @@ PLACES = {"Weapon 1": (0, 0.4, 2, 4), "Weapon 2": (7, 0.4, 2, 4), "Helmet": (3.5
           "Gloves": (1.25, 4.6, 2, 2), "Boots": (5.75, 4.6, 2, 2), "Belt": (3.5, 5.35, 2, 1), "Amulet": (5.75, 1.9, 1, 1),
           "Ring 3": (2.25, 1.9, 1, 1), "Ring 1": (2.25, 3.1, 1, 1), "Ring 2": (5.75, 3.1, 1, 1),
           "Flask 1": (1.6, 6.85, 1, 2), "Flask 2": (6.4, 6.85, 1, 2),
-          "Charm 1": (2.95, 7.35, 1, 1), "Charm 2": (4, 7.35, 1, 1), "Charm 3": (5.05, 7.35, 1, 1)}
+          "Charm 1": (2.95, 7.35, 1, 1), "Charm 2": (4, 7.35, 1, 1), "Charm 3": (5.05, 7.35, 1, 1),
+          "Charm 4": (2.95, 7.9, 1, 1), "Charm 5": (4, 7.9, 1, 1), "Charm 6": (5.05, 7.9, 1, 1)}
 SETS = {"I": "", "II": " Swap", "III": " Set 3"}
-OPTIONAL = {"Ring 3"}  # solo se dibuja si hay algo
+EXTRA_CHARMS = {"Charm 4", "Charm 5", "Charm 6"}  # segunda fila, que sube un poco la primera
+OPTIONAL = {"Ring 3"} | EXTRA_CHARMS  # solo se dibuja si hay algo
 
 
 @dataclass
@@ -63,7 +65,10 @@ class Inventory(Gtk.Box):
         for name, suffix in SETS.items():
             if self._chosen and self._chosen in (f"Weapon 1{suffix}", f"Weapon 2{suffix}"):
                 self._set = name
+        extra = not EXTRA_CHARMS.isdisjoint(self._tiles)
         for place, (x, y, wide, high) in PLACES.items():
+            if extra and place in ("Charm 1", "Charm 2", "Charm 3"):
+                y = 6.85
             slot = place + SETS[self._set] if place.startswith("Weapon") else place
             if place in OPTIONAL and slot not in self._tiles:
                 continue

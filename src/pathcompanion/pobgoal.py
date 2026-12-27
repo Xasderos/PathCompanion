@@ -6,11 +6,9 @@ Si GGG lo admite algún día, el cambio empieza en goal_data: ver docs/PENDIENTE
 import re
 from dataclasses import dataclass, field
 
-from pathcompanion.affixes import base_name
 from pathcompanion.attributes import ATTRIBUTES
 from pathcompanion.gems import is_meta, meta_lines
-from pathcompanion.goalmodel import rare_name, slot_classes
-from pathcompanion.item import Item
+from pathcompanion.goalmodel import magic_base, rare_name
 from pathcompanion.passives import MAX_LEVEL, find_gem, is_support, load_tree, points_at
 from pathcompanion.plan import SLOTS, gem_name
 from pathcompanion.pob import Build, PobError, parse_pob_item
@@ -255,13 +253,7 @@ def _gear(build):
 
 def _title(slot, item):
     """Nombre y base de una pieza que no es única."""
-    item_class, base = find_base(item.base) or _magic_base(slot, item) or ("", item.base)
+    item_class, base = find_base(item.base) or magic_base(slot, item.name) or ("", item.base)
     # Path of Building llama «New Item» a las piezas creadas en él.
     name = item.name if item.name != "New Item" else rare_name(item_class)
     return list(dict.fromkeys(filter(None, (name, base))))
-
-
-def _magic_base(slot, item):
-    """(clase, base) de una pieza mágica o normal, que la lleva dentro del nombre."""
-    found = [(c, base) for c in slot_classes(slot) if (base := base_name(Item(c, item.rarity, item.name, "")))]
-    return max(found, key=lambda place: len(place[1]), default=None)

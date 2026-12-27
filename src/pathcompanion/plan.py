@@ -17,12 +17,14 @@ from pathcompanion.upgrades import (
 TRIAL_LEVELS = (22, 45, 65, 75)
 MAX_STAGES = 8  # cambios de árbol que se siguen; más allá, solo los mayores
 MAX_ATTRIBUTE_NODES = 8  # pasivas que se añaden a la build solo por su atributo; si no bastan, se pide en el equipo
+# Cada web guarda los charms a su manera: Path of Building, tras los frascos; Mobalytics, en Charm1; Maxroll, en Trinket1 desde la 2.
 SLOTS = {("Weapon1", 0): "Weapon 1", ("Offhand1", 0): "Weapon 2", ("Weapon2", 0): "Weapon 1 Swap", ("Offhand2", 0): "Weapon 2 Swap",
          ("Weapon3", 0): "Weapon 1 Set 3", ("Offhand3", 0): "Weapon 2 Set 3", ("Helm1", 0): "Helmet", ("BodyArmour1", 0): "Body Armour",
          ("Gloves1", 0): "Gloves", ("Boots1", 0): "Boots", ("Amulet1", 0): "Amulet", ("Belt1", 0): "Belt",
          ("Ring1", 0): "Ring 1", ("Ring2", 0): "Ring 2", ("Ring3", 0): "Ring 3",
          ("Flask1", 0): "Flask 1", ("Flask1", 1): "Flask 2", **{("Flask1", n + 1): f"Charm {n}" for n in range(1, 7)},
-         **{("Charm1", n): f"Charm {n + 1}" for n in range(6)}}
+         **{("Charm1", n): f"Charm {n + 1}" for n in range(6)},
+         **{("Trinket1", n + 1): f"Charm {n}" for n in range(1, 7)}}
 
 
 @dataclass
