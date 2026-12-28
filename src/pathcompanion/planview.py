@@ -3,7 +3,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from pathcompanion.gemview import describe_step
 from pathcompanion.passives import MAX_QUEST_POINTS
-from pathcompanion.plan import orders
+from pathcompanion.plan import gold_text, orders
 from pathcompanion.itemview import material_icons
 from pathcompanion.progress import DONE, LATER, POSTPONED, SPARE, WAITING, doubtful, keys
 from pathcompanion.release import release, released, swap
@@ -29,14 +29,16 @@ def phase_tag(state):
 
 def ahead_text(step, some):
     """Esa parte de un paso, para la lista de los próximos niveles."""
-    found = orders(step, set(step.parts) - set(some)) if step.key.startswith(("in:", "ascend-in:")) else []
+    rest = set(step.parts) - set(some)
+    found = orders(step, rest) if step.key.startswith(("in:", "ascend-in:")) else []
     text = "; ".join(f"{verb} {names}" if not i else f"{verb.lower()} {names}" for i, (verb, names) in enumerate(found))
-    return f"{text}{f' (towards {step.goal})' if step.goal and step.goal not in text else ''}" if text else step.title
+    text = f"{text}{f' (towards {step.goal})' if step.goal and step.goal not in text else ''}" if text else step.title
+    return ". ".join([text, *gold_text(step, rest).splitlines()])
 
 
 def orders_text(step, checks):
-    """Lo que queda por hacer en un paso, una orden por línea."""
-    return "\n".join(f"{verb}: {names}" for verb, names in orders(step, checks))
+    """Lo que queda por hacer en un paso, una orden por línea, y el oro que cuesta."""
+    return "\n".join(filter(None, (*(f"{verb}: {names}" for verb, names in orders(step, checks)), gold_text(step, checks))))
 
 
 def finished_phases(before, after):

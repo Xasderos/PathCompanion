@@ -8,7 +8,7 @@ from pathcompanion.builds import parse
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier
 from pathcompanion.passives import Budget, ascendancy_order, Node, Tree, connected, find_gear, find_gem, gear_level, link_target, load_tree, plan_route, points_at
-from pathcompanion.plan import _Planner, make_plan, plan_build
+from pathcompanion.plan import _Planner, gold_left, gold_text, make_plan, plan_build
 from pathcompanion.pob import Build, Skill, parse_build, parse_pob_item
 from pathcompanion.progress import achieved, focus, keys, read
 from pathcompanion.settings import DEFAULTS
@@ -436,6 +436,47 @@ class PlanTest(unittest.TestCase):
             prices.append(sum(p.gold for p in plan.phases))
         self.assertGreater(prices[0], 0)
         self.assertEqual((TREE.respec[29], TREE.respec[89], len(TREE.respec)), (470, 5081, 100))
+
+    def test_steps_and_notes_say_the_gold_and_the_weapon_set(self):
+        start = TREE.starts["Ranger"]
+        common = grow(start, 111)
+        ends = [n for n in grow(start, 211) if n not in common and len(connected(TREE, start, common | {n: 1})) == 112][:4]
+        me = Build("Ranger", "", 90, {}, common | {ends[0]: 1, ends[1]: 1}, [Skill(GEMS + "SkillGemShroud", [GEMS + "SkillGemAcrimonySupport"])])
+        data = build(common | {ends[0]: 2, ends[2]: 1, ends[3]: 2}, skills=[{"id": GEMS + "SkillGemRendingDash"}])
+        plan = make_plan(me, data)
+        change = [s for s in steps(plan) if any(k.startswith("give:") for k in s.parts)]
+        self.assertTrue(change)
+        gives = {k for s in change for k in s.parts if k.startswith("give:")}
+        self.assertEqual(sum(gold_left(s) for s in change), len(gives) * TREE.respec[89])
+        # Pasar una pasiva a otro conjunto de armas también es devolverla.
+        moved = next(s for s in steps(plan) if s.moved)
+        self.assertEqual((moved.moved, gold_left(moved)), ({ends[0]: 1}, TREE.respec[89]))
+        self.assertIn("(weapon set 2, now in weapon set 1", " ".join(line for line, _ in moved.lines))
+        self.assertEqual(sum(gold_left(s, gives) for s in change), 0)
+        unused = next(s for s in steps(plan) if s.key.startswith("unused:"))
+        self.assertEqual((gold_left(unused), unused.reshape), (0, TREE.respec[89]))  # opcional: no se suma
+        self.assertIn("very roughly 5,080 gold", gold_text(unused))
+        self.assertEqual(gold_text(unused, set(unused.parts)), "")
+        for only_next in (False, True):
+            result = plan_build(plan, data, focus=focus(plan, set()), only_next=only_next)
+            text = result["description"]
+            for part in ("GOLD: about ", "WEAPON SETS in ", "Weapon set 1 (1 passive): ", "Weapon set 2 (2 passives): ", "Costs about 5,080 gold"):
+                self.assertIn(part, text)
+            self.assertRegex(text, r"(?i)refund from WEAPON SET 1: ")
+            for entry in result["passives"]:
+                if entry.get("weapon_set"):
+                    self.assertIn(f"WEAPON SET {entry['weapon_set']}", entry["additional_text"])
+        notes = [e["additional_text"] for e in result["passives"]]
+        done = {k for s in change for k in s.parts}
+        later = plan_build(plan, data, focus=focus(plan, done), only_next=True)
+        self.assertTrue(any("MOVE this passive from WEAPON SET 1 to WEAPON SET 2" in e["additional_text"] for e in later["passives"]))
+        self.assertTrue(any("REFUND this passive from WEAPON SET 1" in n and "Costs about 5,080 gold" in n for n in notes))
+        # Sin conjuntos de armas no se nombran.
+        me.passives, data = grow(start, 60, 2), build(grow(start, 60, 1))
+        plan = make_plan(me, data)
+        result = plan_build(plan, data, focus=focus(plan, set()), only_next=True)
+        self.assertNotIn("WEAPON SET", json.dumps(result))
+        self.assertNotIn("SHARED", json.dumps(result))
 
     def test_ascendancy_points_wait_for_their_trial(self):
         every = {n for n, i in TREE.nodes.items() if i.ascendancy == "Ranger1" and not any(f in i.flags for f in "sf")}

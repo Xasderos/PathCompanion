@@ -231,6 +231,18 @@ Solo lo propone si cubre al menos la mitad de lo que falta; si algo va a faltar 
 
 Que el atributo se pueda cambiar sin devolver la pasiva, y por la mitad de oro, procede de guías de la comunidad, no de GGG: mira el precio en el juego antes de confirmar.
 
+### Lo que cuesta en oro
+
+Cada paso dice el oro aproximado de lo que te queda por hacer en él («Costs about 5,080 gold»), y cada fase y las notas del plan, el total:
+
+- **Devolver una pasiva**: su precio al nivel en que toca hacerlo. Un punto de ascendencia cuesta cinco veces más.
+- **Pasar una pasiva a otro conjunto de armas**: lo mismo, porque hay que devolverla y volver a cogerla. Pone en cuál está («now in weapon set 1»).
+- **Cambiar el atributo de una pasiva**: la mitad.
+- **Cambiar la opción de una pasiva de ascendencia**: se estima como devolver ese punto.
+- **Rehacer las gemas que quitas** («reshape», con The Hooded One): es opcional y no se suma al total. GGG no publica el precio, solo adelantó que se parecería al de devolver una pasiva a tu nivel, así que es muy orientativo: el juego enseña el exacto antes de confirmar. La gema pierde la calidad y los huecos añadidos. Las de linaje no se pueden rehacer.
+
+No se cuenta el oro que cobra el juego por comprar a otros jugadores o cambiar divisas.
+
 ### El plan como `.build`
 
 Al guardar el plan como `.build`, cada elemento dice en el planificador del juego qué hacer con él:
@@ -239,9 +251,11 @@ Al guardar el plan como `.build`, cada elemento dice en el planificador del jueg
 - **Gemas y piezas**: cuándo conseguir cada habilidad, gema de asistencia, pieza, runa y unción, y en rojo los atributos que necesitas antes.
 - **Descripción**: qué tramo del plan es y qué hacer, paso a paso.
 
-Lo que no lleva ninguna de esas notas ya lo tienes.
+Lo que no lleva ninguna de esas notas, o solo su conjunto de armas, ya lo tienes.
 
-**La descripción dice qué tramo es y qué hacer.** Empieza por «YOU ARE IN» (tu fase), «THIS FILE COVERS» (los niveles que abarca) y «ITS TREE SHOWS» (de qué fase es lo que se ve en el árbol). Después, «DO NOW», separado en pasivas, gemas y equipo; «NEXT LEVELS», en qué gastar cada nivel; cómo leer el árbol, y «AFTER THAT», lo que viene luego.
+**La descripción dice qué tramo es y qué hacer.** Empieza por «YOU ARE IN» (tu fase), «THIS FILE COVERS» (los niveles que abarca) y «ITS TREE SHOWS» (de qué fase es lo que se ve en el árbol). Después, «DO NOW», separado en pasivas, gemas y equipo; «NEXT LEVELS», en qué gastar cada nivel; cómo leer el árbol, y «AFTER THAT», lo que viene luego. «GOLD» dice cuánto oro queda por gastar en el plan.
+
+**Dice a qué conjunto de armas va cada pasiva**, si tu árbol los usa. Cada nota lo pone («TAKE this passive for WEAPON SET 1», «REFUND this passive from WEAPON SET 2», «MOVE this passive from WEAPON SET 1 to WEAPON SET 2», o «SHARED» si vale con todos). En la descripción, los cambios van separados por conjunto, y «WEAPON SETS» enumera las pasivas que acabará teniendo cada uno a tu nivel, con el arma que pide la build.
 
 **Solo enciende lo que toca.** El planificador ilumina igual lo que ya tienes y lo que te falta, así que el archivo no lleva las pasivas que ya tienes. Lo que veas encendido es lo siguiente que hacer:
 

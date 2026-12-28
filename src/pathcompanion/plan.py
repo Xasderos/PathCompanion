@@ -62,6 +62,10 @@ class Step:
     when: list[int] = field(default_factory=list)  # desde qué nivel se puede hacer cada parte, si no esperan todas a «level»
 
     goal: str = ""  # notable a la que lleva un cambio del árbol
+    costs: list[int] = field(default_factory=list)  # oro aproximado de cada parte o, si no las tiene, del paso
+    moved: dict[int, int] = field(default_factory=dict)  # pasiva que cambia de conjunto de armas -> en cuál está: hay que devolverla y volver a cogerla
+    reshape: int = 0  # oro aproximado de convertir en gema sin tallar cada una de las que quita y lo admiten; 0 si ninguna
+    reshaped: list[str] = field(default_factory=list)  # las partes que quitan esas gemas
     safe: bool = True  # si, al cambiar el árbol, se puede seguir llevando lo que se lleva ahora sin esperar a otras piezas
 
     @property
@@ -78,7 +82,7 @@ class Phase:
     level: int
     passives: dict[int, int]  # árbol al terminar la fase
     moves: list[Move] = field(default_factory=list)
-    gold: int = 0  # coste aproximado de lo que se devuelve
+    gold: int = 0  # coste aproximado de lo que se devuelve o se cambia
 
 
 @dataclass
@@ -228,6 +232,20 @@ def _craft_once(*request):
 _VERBS = {"unused": "Remove", "swap": "Change", "runes-now": "Runes", "ascend-in": "Take", "ascend-out": "Refund", "ascend-clear": "Refund"}
 
 
+def gold_left(step, done=frozenset()):
+    """Oro aproximado de lo que queda por hacer de un paso."""
+    return sum(cost for key, cost in zip(step.parts or [step.key], step.costs) if key not in done)
+
+
+def gold_text(step, done=frozenset()):
+    """Lo que cuesta en oro lo que queda de un paso, o "" si nada. Rehacer una gema es opcional y su precio, solo orientativo."""
+    left, gems = gold_left(step, done), sum(key not in done for key in step.reshaped)
+    return "\n".join(filter(None, (
+        left and f"Costs about {_gold(left)} gold",
+        gems and f"Optional: The Hooded One can reshape {'the removed gem into an uncut one' if gems == 1 else 'each removed gem into an uncut one'} "
+                 f"for very roughly {_gold(step.reshape)} gold{'' if gems == 1 else ' each'}. It loses its quality and extra sockets")))
+
+
 def orders(step, done=frozenset()):
     """[(verbo, lo que toca)] de lo que queda de un paso: qué devolver, asignar, quitar o añadir. Vacío si su título ya lo dice todo."""
     found = {}
@@ -359,14 +377,12 @@ class _Planner:
             return [step for level, step in steps if level <= now]
 
         respec, later = [m for m in moves if m.level <= now], [m for m in moves if m.level > now]
-        price = self._respec_price(now)
-        lost = self.tree.ascendancy_factor * self._cost(self.returned_ascendancy) + len(current) - len(start_tree)
         title, detail = self._ascendancy_title()
         # Primero, poder llevarlo todo; después lo que más protege y menos cuesta; lo más difícil, al final.
         self.tree_moves = chunks = self._chunks(respec)
         # Cambiar de ascendencia exige una prueba, que se hace mejor ya equipado.
         self.trial_first = any(step.key.startswith("trial:") for step in ready(ascending))
-        ascend = Phase(title, detail, ready(ascending), now, start_tree, gold=lost * price)
+        ascend = Phase(title, detail, ready(ascending), now, start_tree)
 
         def tree_phases(first, last):
             return [self._tree_phase(f"Reassign passives{f' ({n} of {len(chunks)})' if len(chunks) > 1 else ''}", chunk,
@@ -376,7 +392,7 @@ class _Planner:
         before = next((n for n, chunk in enumerate(chunks, 1) if self.early and chunk[-1].taken is self.outfit.states[self.early].passives), 0)
         early = [ascend, *tree_phases(1, before)] if before else []
         phases = [Phase("Change attribute passives", "Do this first: it is cheaper than a refund and saves looking for these attributes on gear.",
-                        self._swap_steps(), now, start_tree, gold=len(self.swaps) * price // 2),
+                        self._swap_steps(), now, start_tree),
                   *early,
                   Phase("Wear all your gear", "Everything after this counts on it.", self._shortage_steps(), now, start_tree),
                   Phase("Equip what you kept", "You can wear them now. Everything after this counts on them.", kept_now, now, start_tree),
@@ -401,11 +417,12 @@ class _Planner:
         last = phases[-1] if long_term else last
         phases.append(Phase("Finishing touches", "", unused, last.level, last.passives))
         for phase in phases:
+            phase.gold = sum(gold_left(step) for step in phase.steps)
             if phase.gold:
                 place = self._levels(phase.moves[0].level, phase.level).lower() if phase.moves else f"level {now}"
                 phase.detail = f"{phase.detail} {'Refunds' if phase.moves or phase is ascend else 'It will'} cost about {_gold(phase.gold)} gold ({place}).".strip()
         if total := sum(p.gold for p in phases):
-            self.notes.append(f"Refunding passives will cost about {_gold(total)} gold in total. The price of each one rises with level, "
+            self.notes.append(f"Refunding and changing passives will cost about {_gold(total)} gold in total. The price of each one rises with level, "
                               f"and each ascendancy point costs {self.tree.ascendancy_factor} times as much.")
         ascendancy = self.wanted_ascendancy if self.same_class and self.wanted_ascendancy else self.ascendancy
         kept = sorted(current_ascendancy - self.returned_ascendancy)
@@ -439,6 +456,18 @@ class _Planner:
 
     def _respec_price(self, level):
         return self.tree.respec[level - 1]
+
+    def _ascendancy_price(self, node, level):
+        return self.tree.ascendancy_factor * self._cost([node]) * self._respec_price(level)
+
+    def _reshaping(self, names, parts, level):
+        """Los campos de Step con lo que costaría rehacer las gemas que se quitan. Las de linaje no salen de una sin tallar.
+
+        GGG no publica el precio: solo dijo que se parecería al de devolver una pasiva a tu nivel.
+        """
+        lineage = {gem.name for s in self.me.skills for g in (s.gem, *s.supports) if (gem := find_gem(g)) and gem.kind == "l"}
+        found = [part for name, part in zip(names, parts) if name not in lineage]
+        return {"reshape": self._respec_price(max(level, self.me.level)), "reshaped": found} if found else {}
 
     # Pasivas
 
@@ -552,7 +581,8 @@ class _Planner:
                     steps.append((now, Step(
                         f"ascend-clear:{sorted(current)}", f"Refund {_count(points, 'point', 'points')} of {self.me.ascendancy}",
                         "All of them. Do it after the trial, with the NPC next to the altar, so you do not run it without your bonuses.",
-                        [self._line(n) for n in sorted(current)], parts=[f"give:{n}:0" for n in sorted(current)])))
+                        [self._line(n) for n in sorted(current)], parts=[f"give:{n}:0" for n in sorted(current)],
+                        costs=[self._ascendancy_price(n, now) for n in sorted(current)])))
                 steps.append((now, Step(f"ascend:{new}", f"Choose {name} at the altar",
                                         "“Change” appears once no points are allocated. You keep the points you earned.")))
             else:
@@ -561,7 +591,8 @@ class _Planner:
         elif target and (surplus := sorted(current - target)):
             self.returned_ascendancy = set(surplus)
             steps.append((now, Step(f"ascend-out:{surplus}", f"Refund {_count(self._cost(surplus), 'ascendancy point', 'ascendancy points')}", "",
-                                    [self._line(n) for n in surplus], parts=[f"give:{n}:0" for n in surplus])))
+                                    [self._line(n) for n in surplus], parts=[f"give:{n}:0" for n in surplus],
+                                    costs=[self._ascendancy_price(n, now) for n in surplus])))
         if target - current:
             groups, spent = {}, self._cost(current & target)
             for node in ascendancy_order(self.tree, self.tree.starts[new], current & target, target):
@@ -593,7 +624,8 @@ class _Planner:
             current = {n: s for n, s in current.items() if n not in lost}
             ascending.insert(min(1, len(ascending)), (now, Step(
                 f"out:{sorted(lost)}", f"Refund {len(lost)} {_pool(3)} {'passive' if len(lost) == 1 else 'passives'}", "That set only exists with the ascendancy points you are about to change.",
-                [self._line(n, s) for n, s in lost.items()], parts=[f"give:{n}:{s}" for n, s in lost.items()])))
+                [self._line(n, s) for n, s in lost.items()], parts=[f"give:{n}:{s}" for n, s in lost.items()],
+                costs=[self._respec_price(now)] * len(lost))))
         if over := sum(s > budget.sets for s in target.values()):
             self.notes.append(f"The build has {_count(over, 'passive', 'passives')} in a third weapon set, which its ascendancy does not give.")
         gained = {n: level for level, step in ascending for n in step.ascending}
@@ -926,6 +958,12 @@ class _Planner:
             if lacking := self.help.get(position.get(id(move.taken))):
                 steps.append(self._attribute_step(lacking))
         now = self.me.level
+
+        def moving(move):
+            """Las que ya tiene, pero en otro conjunto de armas."""
+            before = self.outfit.states[position[id(move.taken)] - 1].passives if id(move.taken) in position else {}
+            return {n: before[n] for n in move.added if n in before and n not in move.removed}
+
         for move in moves:  # cada cambio es un paso entero: lo que se devuelve y lo que se asigna con esos puntos
             big = self.tree.nodes[move.goal].is_goal
             if not big and not move.removed:  # las pequeñas sueltas van juntas al final de la fase
@@ -933,6 +971,7 @@ class _Planner:
                 continue
             goal = self._line(move.goal)[0] if big else ""
             # Cada conjunto de armas tiene sus puntos. Las comunes se devuelven las últimas, porque pueden sostener a las otras.
+            moved = moving(move)
             given = sorted(move.removed.items(), key=lambda found: (not found[1], found[1]))
             count = _count(len(move.added), "passive", "passives")
             if given:
@@ -940,24 +979,27 @@ class _Planner:
             else:
                 title = f"Take {goal}" if len(move.added) == 1 else f"Take {count} to reach {goal}"
             steps.append(Step(f"in:{move.goal}:{move.added[move.goal]}{f':{move.level}' if given else ''}", title, "",
-                              [self._refund_line(n, s) for n, s in given] + [self._take_line(n, s, move) for n, s in move.added.items()],
+                              [self._refund_line(n, s) for n, s in given] + [self._take_line(n, s, move, moved=moved) for n, s in move.added.items()],
                               level=move.level if move.level > now else 0, goal=goal, safe=self._still_wears(position.get(id(move.taken))),
                               parts=[f"give:{n}:{s}" for n, s in given] + [f"take:{n}:{s}" for n, s in move.added.items()],
+                              costs=[self._respec_price(move.level)] * len(given) + [self._respec_price(move.level) if n in moved else 0 for n in move.added], moved=moved,
                               when=[move.level] * len(given) + [move.since.get(n, move.level) for n in move.added]))
         if loose:
             found = [(n, s, m) for m in loose for n, s in m.added.items()]
-            since = loose[0].level
+            since, moved = loose[0].level, {n: s for m in loose for n, s in moving(m).items()}
             steps.append(Step(f"in:{sorted(n for n, _, _ in found)}", f"Take {_count(len(found), 'small passive', 'small passives')}", "",
-                              [self._take_line(*one, near=True) for one in found], level=since if since > now else 0,
+                              [self._take_line(*one, near=True, moved=moved) for one in found], moved=moved,
+                              costs=[self._respec_price(m.level) if n in moved else 0 for n, _, m in found], level=since if since > now else 0,
                               safe=all(self._still_wears(position.get(id(m.taken))) for m in loose),
                               parts=[f"take:{n}:{s}" for n, s, _ in found], when=[m.since.get(n, m.level) for n, _, m in found]))
         first, last = min([moves[0].level, *moves[0].since.values()]), moves[-1].level
-        gold = sum(len(m.removed) * self._respec_price(m.level) for m in moves)
-        return Phase(title_of or self._levels(first, last), detail, steps, last, moves[-1].taken, moves, gold)
+        return Phase(title_of or self._levels(first, last), detail, steps, last, moves[-1].taken, moves)
 
-    def _placed(self, node, weapon_set, near):
+    def _placed(self, node, weapon_set, near, moved=None):
         """Entre paréntesis, cómo encontrar una pasiva: muchas pequeñas se llaman igual."""
         where = [f"weapon set {weapon_set}"] if weapon_set else []
+        if moved and node in moved:
+            where.append(f"now in {_pool(moved[node])}" if moved[node] else "now shared")
         if near and not self.tree.nodes[node].is_goal and (place := self._landmark(node)):
             where.append(place[0].lower() + place[1:])
         return f" ({', '.join(where)})" if where else ""
@@ -966,11 +1008,11 @@ class _Planner:
         name, text = self._line(node)
         return f"Refund {name}{self._placed(node, weapon_set, True)}", text
 
-    def _take_line(self, node, weapon_set, move, near=False):
+    def _take_line(self, node, weapon_set, move, near=False, moved=None):
         """Una pasiva por asignar, con el nivel que da su punto si hay que esperarlo."""
         name, text = self._line(node)
         level = move.since.get(node, move.level)
-        return f"Take {name}{self._placed(node, weapon_set, near)}", " · ".join(filter(None, (f"Level {level}" if level > self.me.level else "", text)))
+        return f"Take {name}{self._placed(node, weapon_set, near, moved)}", " · ".join(filter(None, (f"Level {level}" if level > self.me.level else "", moved and node in moved and "Refund it first, then take it again", text)))
 
     def _still_wears(self, index):
         """Si hasta ese estado del árbol se puede seguir llevando todo lo que se lleva ahora, sin esperar a las piezas del plan."""
@@ -1086,7 +1128,8 @@ class _Planner:
                 if goal.choice != before:
                     old = self.tree.text(node, before)[0] if before else ""
                     steps.append((goal.level, Step(f"option:{node}:{goal.choice}", f"Change {place} to {goal.title}" if old else f"Choose {goal.title} in {place}",
-                                                   f"{f'In place of {old}. ' if old else ''}The build uses {goal.skill}, which this option grants")))
+                                                   f"{f'In place of {old}. ' if old else ''}The build uses {goal.skill}, which this option grants",
+                                                   costs=[self.tree.ascendancy_factor * self._respec_price(max(goal.level, self.me.level))] if old else [])))
                 before = goal.choice
         for skill, (node, goal) in self.option_clash.items():
             self.notes.append(f"The build lists both {goal.skill} and {skill}, but {self.tree.nodes[node].name} only grants one of them. "
@@ -1205,8 +1248,9 @@ class _Planner:
                         if title in available and title not in gems and easier and not {g.name for g in easier} & set(gems)]
             surplus = [(f"Remove {g}", "") for g in gems if g not in names and g not in standing] if missing else []
             if missing:
-                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (orb, detail))), missing + surplus, item.entry,
-                                          parts=[f"{'gem' if row.startswith('Add ') else 'drop'}:{name}:{row.split(' ', 1)[1]}" for row, _ in missing + surplus])))
+                parts = [f"{'gem' if row.startswith('Add ') else 'drop'}:{name}:{row.split(' ', 1)[1]}" for row, _ in missing + surplus]
+                steps.append((level, Step(key, f"Adjust {name}", " · ".join(filter(None, (orb, detail))), missing + surplus, item.entry, parts=parts,
+                                          **self._reshaping([row.removeprefix("Remove ") for row, _ in surplus], parts[len(missing):], level))))
         if not wanted:
             return steps, rare, []
         self.progress.append(("Skills", have, len(wanted)))
@@ -1220,7 +1264,7 @@ class _Planner:
             return steps, rare, []
         return steps, rare, [Step(f"unused:{','.join(extra)}", "Remove the skills the build does not use",
                             "The .build format does not support meta gems. If the build uses one, add it under “Customise” so that the plan knows.", [(n, "") for n in extra],
-                                  parts=[f"unused:{n}" for n in extra])]
+                                  parts=[f"unused:{n}" for n in extra], **self._reshaping(extra, [f"unused:{n}" for n in extra], now))]
 
     # Equipo
 
@@ -1521,7 +1565,7 @@ class _Planner:
             steps.append(Step(f"swap:{attribute}:{sorted(nodes)}", f"Change {count} to {attribute}",
                               " · ".join(filter(None, (f"Needed for {_listed_text(reasons[:3])}" if reasons else "",
                                                        "You keep the passives: refund mode at the NPC lets you pick another attribute"))),
-                              lines, parts=[f"swap:{n}:{attribute}" for n in nodes]))
+                              lines, parts=[f"swap:{n}:{attribute}" for n in nodes], costs=[self._respec_price(self.me.level) // 2] * len(nodes)))
         return steps
 
     def _landmark(self, node):
@@ -1875,6 +1919,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
     """
     tree = load_tree()
     now = plan.level
+    split = _split_sets(plan)
     passives, steps, summary, stand_ins, extra = [], {}, [], [], {}
     marks = {}  # (id() del elemento de la build o None, clave de lo que se marca) -> _Mark
     done = focus.done if focus else frozenset()
@@ -1905,7 +1950,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                  "DO NOW" if mark.level <= now else f"AT LEVEL {mark.level}")
         return f"{start}: {verb}\n{_segment(plan, mark.phase)}"
 
-    def add(node, weapon_set, start, end, note):
+    def add(node, weapon_set, start, end, note, placed=False):  # placed: si la nota ya dice el conjunto de armas
         info = tree.nodes[node]
         if not info.id or weapon_set > 2 or end < start:  # el formato solo admite dos conjuntos de armas
             return
@@ -1920,7 +1965,10 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
             if not swap or swap.key not in done:
                 chosen = _red(f"DO NOW: CHANGE its attribute to {plan.swaps[node]}" if focus and not (swap and waits(swap)) else
                               f"Change its attribute to {plan.swaps[node]} {when(swap) if swap else 'now'}")
-        if text := "\n".join(filter(None, (note, chosen, _authored(authored.get((node, weapon_set)))))):
+            if swap and swap.key not in done:
+                chosen += f"\nCosts about {_gold(tree.respec[now - 1] // 2)} gold"
+        where = split and not info.ascendancy and (weapon_set or note or chosen) and not placed and _set_name(weapon_set)
+        if text := "\n".join(filter(None, (note, chosen, where, _authored(authored.get((node, weapon_set)))))):
             entry["additional_text"] = text
         passives.append(entry)
 
@@ -1937,6 +1985,7 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
             if step.slot and step.entry and not step.until:
                 finals.setdefault(step.slot, _Mark(number, f"Phase {number}, step {position}", step.key, step.level or now))
     for number, phase in enumerate(plan.phases, 1):
+        moved = {node: old for step in phase.steps for node, old in step.moved.items()}
         reached, returned_at = {}, {}  # pasiva -> (su _Mark, hacia dónde va); pasiva -> su _Mark
         for position, step in enumerate(phase.steps, 1):
             for raw in step.parts or [step.key]:
@@ -1962,12 +2011,15 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                     # Lo que se devuelve ahora no se muestra; lo que se devuelve después, hasta ese nivel.
                     if starts(mark) > now:
                         leave = f"{when(mark)} (phase {number})" if move.level > now else when(mark)
-                        leave = _red(f"Refund it {leave}") if node in move.removed else ""
+                        leave = _red(f"Refund it {leave}") if node in move.removed else _red(f"Move it to {_set_name(move.added[node]).partition(':')[0]} {leave}: refund it and take it again")
+                        leave += f"\nCosts about {_gold(tree.respec[move.level - 1])} gold"
                         add(node, weapon_set, start, starts(mark) - 1, "\n".join(filter(None, (note, leave))))
             for node, weapon_set in move.added.items():
                 mark, way = reached.get(node, (loose, ""))
                 mark = _Mark(number, mark.place, mark.key, move.since.get(node, move.level))
-                taken[node] = weapon_set, starts(mark), "\n".join(filter(None, (todo(mark, "take it"), mark.key not in done and way, node in plan.held and held)))
+                verb = f"refund it from {_set_name(moved[node]).partition(':')[0]} and take it again" if node in moved else "take it"
+                price = node in moved and mark.key not in done and f"Costs about {_gold(tree.respec[move.level - 1])} gold"
+                taken[node] = weapon_set, starts(mark), "\n".join(filter(None, (todo(mark, verb), price, mark.key not in done and way, node in plan.held and held)))
         for position, step in enumerate(phase.steps, 1):
             place = f"Phase {number}, step {position}"
             mark = _Mark(number, place, step.key, step.level or now)
@@ -1999,20 +2051,22 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
                     extra.setdefault(id(step.entry), []).extend(_red(text) for text, _ in step.lines if text.startswith(_WARNINGS))
                 elif not focus and (drop := [text.removeprefix("Remove ") for text, _ in step.lines if text.startswith("Remove ") and f"drop:{gem_name(step.entry.get('id', ''))}:{text.removeprefix('Remove ')}" not in done]):
                     extra.setdefault(id(step.entry), []).append(f"Take out {_listed_text(drop)}")
-        summary += _phase_lines(number, phase, now)
+        summary += _phase_lines(number, phase, now, split)
     if only_next and focus:
         passives.clear()
         for node, weapon_set, start, note in _next_passives(plan, focus):
-            add(node, weapon_set, start, MAX_LEVEL, note)
+            add(node, weapon_set, start, MAX_LEVEL, note, True)
         for node in plan.swaps:
             if f"swap:{node}:{plan.swaps[node]}" not in focus.done | focus.postponed and node in plan.passives:
                 add(node, plan.passives[node], now, MAX_LEVEL, "")
         for node, start, note in ascended:
             if note:
                 add(node, 0, start, MAX_LEVEL, note)
-        drawn = {}  # una pasiva que se devuelve y se vuelve a coger en otro conjunto solo se dibuja una vez
+        drawn = {}  # una pasiva que se devuelve y se vuelve a coger en otro conjunto solo se dibuja una vez, con las dos órdenes
         for entry in passives:
-            drawn.setdefault(entry["id"], entry)
+            first = drawn.setdefault(entry["id"], entry)
+            if first is not entry and (again := entry.get("additional_text", "").partition("\n")[0]):
+                first["additional_text"] = f"{first.get('additional_text', '')}\nThen, {again}".lstrip()
         passives[:] = drawn.values()
     else:
         for node, (weapon_set, start, note) in taken.items():
@@ -2117,7 +2171,8 @@ def plan_build(plan, data, lineage=CAMPAIGN_END, focus=None, only_next=False):
         text = _now_text(plan, focus, only_next)
     else:
         text = [f"THIS FILE COVERS: the whole plan, from level {now} to {MAX_LEVEL}, in {len(plan.phases)} phases. It does not change as you go.",
-                "Each passive, gem and item says its phase and step. If it does not, you already have it.", *summary]
+                "Each passive, gem and item says its phase and step. If it does not, you already have it.",
+                *_sets_text(plan, plan.phases[-1].passives if plan.phases else plan.passives, "the final tree"), *summary]
     result = {"name": f"{data['name']}{PLAN_SUFFIX}", "description": "\n".join((f"{PLAN_MARK} for level {now}.", *text, *meta_lines(read_metas(data)))),
               "passives": sorted(passives, key=lambda p: p["id"])}
     if plan.ascendancy:
@@ -2133,8 +2188,62 @@ def _authored(text):
     return f"Build note: {text}" if text else ""
 
 
-def _instruction(step, done):
-    """Un paso en una línea, con todo lo que hay que hacer."""
+def _split_sets(plan):
+    """Si el árbol reparte pasivas entre conjuntos de armas en algún momento. Si no, no hace falta nombrarlos."""
+    return any(any(tree.values()) for tree in (plan.passives, *(phase.passives for phase in plan.phases)))
+
+
+def _set_name(weapon_set):
+    return f"WEAPON SET {weapon_set}" if weapon_set else "SHARED: works with every weapon set"
+
+
+def _sets_text(plan, passives, when):
+    """Qué pasivas lleva cada conjunto de armas en ese árbol: primero las notables."""
+    if not _split_sets(plan):
+        return []
+    tree, lines = load_tree(), ["", f"WEAPON SETS in {when}"]
+    for number, slots in enumerate((("Weapon 1", "Weapon 2"), ("Weapon 1 Swap", "Weapon 2 Swap"), ("Weapon 1 Set 3", "Weapon 2 Set 3")), 1):
+        nodes = [n for n, s in passives.items() if s == number]
+        if not nodes:
+            continue
+        weapons = " and ".join(plan.targets[slot].title.partition(": ")[2] for slot in slots if slot in plan.targets)
+        # Las notables, primero.
+        names = sorted((tree.nodes[n].name for n in nodes), key=lambda name: (not any(tree.nodes[n].is_goal and tree.nodes[n].name == name for n in nodes), name))
+        lines.append(f"Weapon set {number}{f', {weapons}' if weapons else ''} ({_count(len(nodes), 'passive', 'passives')}): "
+                     + ", ".join(n if names.count(n) == 1 else f"{n} ×{names.count(n)}" for n in dict.fromkeys(names))
+                     + (". The planner cannot draw this set" if number == 3 else ""))
+    if len(lines) == 2:
+        lines.append("None: every passive is shared")
+    else:
+        lines.append("The rest are shared: they work with every weapon set.")
+    return [*lines, ""]
+
+
+def _set_orders(step, done):
+    """Un cambio del árbol, con lo que se devuelve y se asigna separado por conjunto de armas."""
+    found = {}
+    for (title, _), key in zip(step.lines, step.parts):
+        verb, _, name = title.partition(" ")
+        if key not in done:
+            weapon_set = int(key.partition("#")[0].split(":")[2])
+            found.setdefault((verb, weapon_set), []).append(re.sub(r" \(weapon set \d\)|(?<= \()weapon set \d, ", "", name))
+    groups = [f"{verb} {'from' if verb == 'Refund' else 'for'} {f'WEAPON SET {s}' if s else 'SHARED'}: "
+              + ", ".join(n if names.count(n) == 1 else f"{n} ×{names.count(n)}" for n in dict.fromkeys(names))
+              for (verb, s), names in found.items()]
+    return "; ".join(text if not i else text[0].lower() + text[1:] for i, text in enumerate(groups))
+
+
+def _instruction(step, done, split=False):
+    """Un paso en una línea, con todo lo que hay que hacer y el oro que cuesta. «split»: si el árbol usa conjuntos de armas."""
+    if split and step.key.startswith("in:") and (text := _set_orders(step, done)):
+        text += f", towards {step.goal}" if step.goal and step.goal not in text else ""
+    else:
+        text = _order_line(step, done)
+    return ". ".join([text, *gold_text(step, done).splitlines()])
+
+
+def _order_line(step, done):
+    """Lo que hay que hacer en un paso, en una línea."""
     found = orders(step, done)
     if not found:
         return _build_line(step, done)
@@ -2162,16 +2271,24 @@ def _now_text(plan, focus, only_next):
     last = max((level for level, _ in focus.ahead), default=plan.level)
     span = f"level {plan.level}, where you are, and what to add up to level {last}" if last > plan.level else f"level {plan.level}, where you are"
     tree = next((number for number, phase in enumerate(plan.phases, 1) if any(step.key in focus.tree for step in phase.steps)), 0)
+    split = _split_sets(plan)
     lines = [f"YOU ARE IN: {_segment(plan, focus.phase)}", f"THIS FILE COVERS: {span}. It is not the final build: it moves on with you."]
     if only_next:
         lines.append(f"ITS TREE SHOWS: only the next change, from {_segment(plan, tree)}" if tree else "ITS TREE SHOWS: nothing to change for now")
     else:
         lines.append(f"ITS TREE SHOWS: your passives as they should be in {_segment(plan, focus.phase)}")
+    left = [sum(gold_left(step, focus.done) for step in phase.steps) for phase in plan.phases]
+    if any(left):
+        here = left[focus.phase - 1]
+        lines.append(f"GOLD: about {_gold(sum(left))} left to spend in the whole plan{f', {_gold(here)} of it in this phase' if here else ''}")
+    # Las pasivas no esperan a su fase: se enseña adónde se llega con todos los cambios de este nivel.
+    tree_now = next((phase.passives for phase in reversed(plan.phases) if phase.level <= plan.level), plan.passives)
+    lines += _sets_text(plan, tree_now, f"your tree at level {plan.level}, with every change done")[:-1]
     groups = {"PASSIVES": [], "GEMS": [], "GEAR AND THE REST": []}
     for key in focus.now:
         kind = key.partition(":")[0]
         groups["PASSIVES" if kind in ("in", "swap", "option", "trial") or kind.startswith("ascend") else
-               "GEMS" if kind in ("skill", "sockets", "lineage", "gem-attributes", "unused") else "GEAR AND THE REST"].append(_instruction(by_key[key], focus.done))
+               "GEMS" if kind in ("skill", "sockets", "lineage", "gem-attributes", "unused") else "GEAR AND THE REST"].append(_instruction(by_key[key], focus.done, split))
     for title, some in groups.items():
         if some:
             lines += ["", f"DO NOW: {title}", *(f"{number}. {text}" for number, text in enumerate(some, 1))]
@@ -2180,11 +2297,11 @@ def _now_text(plan, focus, only_next):
     if focus.ahead:
         lines += ["", "NEXT LEVELS"]
         for level, found in focus.ahead:
-            things = [_instruction(step, focus.done | set(step.parts) - set(some)) for _, step, some in found]
+            things = [_instruction(step, focus.done | set(step.parts) - set(some), split) for _, step, some in found]
             lines.append(f"Level {level}: {'. '.join(things)}")
     lines += ["", "HOW TO READ THE TREE"]
     lines += ["Only what to do next is lit.", "Lit and you do not have it: take it.", "Lit and you already have it: refund it or change it. Its note says which."] if only_next else [
-        "It shows the tree of the phase you are in. Each note says what to do. No note: you already have it."]
+        "It shows the tree of the phase you are in. Each note says what to do. No note, or only its weapon set: you already have it."]
     lines.append("Tick what you do in PathCompanion and this file moves on to the next thing.")
     later = [phase.title for number, phase in enumerate(plan.phases, 1) if number > focus.phase and number not in focus.finished]
     return [*lines, *(("", f"AFTER THAT: {', '.join(dict.fromkeys(re.sub(r' [(][0-9]+ of [0-9]+[)]', '', t) for t in later))}") if later else ()), ""]
@@ -2192,7 +2309,7 @@ def _now_text(plan, focus, only_next):
 
 def _next_passives(plan, focus):
     """[(pasiva, conjunto, nivel desde el que se enseña, nota)]: el siguiente cambio del árbol y, si no queda nada por reasignar, un punto por nivel."""
-    now, found = plan.level, []
+    now, found, split = plan.level, [], _split_sets(plan)
     hidden = focus.done | focus.postponed
     phases = {step.key: number for number, phase in enumerate(plan.phases, 1) for step in phase.steps}
     left = [(step, key) for phase in plan.phases for step in phase.steps if step.key.startswith("in:") for key in step.parts if key not in hidden]
@@ -2206,17 +2323,23 @@ def _next_passives(plan, focus):
         turn = [k for s, k in first if s is step].index(key) + 1 if step.key in focus.tree else 0
         order = f" ({turn} of {sum(s is step for s, _ in first)})" if turn and level <= now and len(step.parts) > 1 else ""
         away = step.goal and load_tree().nodes[int(node)].name != step.goal
+        where = f" {'from' if kind == 'give' else 'for'} WEAPON SET {weapon_set}" if weapon_set != "0" else f" ({_set_name(0)})" if split else ""
         if kind == "give":
             taken = next((names for verb, names in orders(step, focus.done) if verb == "Take"), "")
-            note = _red(f"{start}{order}: REFUND this passive") + f"\nIts point goes to: {step.goal or taken}"
+            note = _red(f"{start}{order}: REFUND this passive{where}") + f"\nIts point goes to: {step.goal or taken}" + (
+                f"\nCosts about {_gold(step.costs[step.parts.index(key)])} gold")
+        elif int(node) in step.moved:
+            old = _set_name(step.moved[int(node)]).partition(":")[0]
+            note = (_red(f"{start}{order}: MOVE this passive from {old} to {_set_name(int(weapon_set)).partition(':')[0]}") + "\nRefund it and take it again"
+                    + f"\nCosts about {_gold(step.costs[step.parts.index(key)])} gold")
         else:
-            note = f"{start}{order}: TAKE this passive" + (f"\nIt leads to {step.goal}" if away else "")
+            note = f"{start}{order}: TAKE this passive{where}" + (f"\nIt leads to {step.goal}" if away else "")
         note += f"\n{_segment(plan, phases[step.key])}"
         found.append((int(node), int(weapon_set), level if (step, key) in later and level > now else now, note))
     return found
 
 
-def _phase_lines(number, phase, now):
+def _phase_lines(number, phase, now, split=False):
     """Una fase en la descripción del .build que enseña el plan entero: resumida o, si es de ahora, paso a paso."""
     label, level = f"Phase {number}: {phase.title}", phase.level
     returned = sum(len(m.removed) for m in phase.moves)
@@ -2224,5 +2347,5 @@ def _phase_lines(number, phase, now):
     details = ", ".join(filter(None, details))
     lines = [f"{label} ({details})" if details else label]
     if level <= now:  # lo de ahora, paso a paso; lo demás lo dice cada elemento
-        lines += [f"  {position}. {_instruction(step, frozenset())}" for position, step in enumerate(phase.steps, 1)]
+        lines += [f"  {position}. {_instruction(step, frozenset(), split)}" for position, step in enumerate(phase.steps, 1)]
     return lines
