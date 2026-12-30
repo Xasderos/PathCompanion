@@ -39,6 +39,40 @@ class DatabaseTest(unittest.TestCase):
         numbers = [int(file.name.split("_")[0]) for file in sorted(MIGRATIONS.glob("*.sql"))]
         self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
 
+    def test_saves_a_copy_before_changing_what_there_is(self):
+        folder, copies = self.dir / "migrations", self.dir / "backups"
+        folder.mkdir()
+        (folder / "001.sql").write_text("CREATE TABLE a (id INTEGER);")
+        db = open_database(self.path, folder)
+        db.execute("INSERT INTO a VALUES (7)")
+        db.close()
+        self.assertFalse(copies.exists())  # al crearla no hay nada que guardar
+        (folder / "002.sql").write_text("DROP TABLE a;")
+        open_database(self.path, folder).close()
+        copy = copies / "x-before-002.db"
+        saved = sqlite3.connect(copy)
+        self.addCleanup(saved.close)
+        self.assertEqual(saved.execute("SELECT id FROM a").fetchall(), [(7,)])
+        self.assertEqual(copy.stat().st_mode & 0o777, 0o600)
+        (copies / "mine.db").touch()
+        for number in range(3, 7):
+            (folder / f"{number:03}.sql").write_text(f"CREATE TABLE t{number} (id INTEGER);")
+            open_database(self.path, folder).close()
+        self.assertEqual(sorted(f.name for f in copies.iterdir()), ["mine.db", "x-before-004.db", "x-before-005.db", "x-before-006.db"])
+
+    def test_without_a_copy_nothing_changes(self):
+        folder = self.dir / "migrations"
+        folder.mkdir()
+        (folder / "001.sql").write_text("CREATE TABLE a (id INTEGER);")
+        open_database(self.path, folder).close()
+        (self.dir / "backups").touch()  # no se puede crear la carpeta
+        (folder / "002.sql").write_text("DROP TABLE a;")
+        with self.assertRaises(OSError):
+            open_database(self.path, folder)
+        db = sqlite3.connect(self.path)
+        self.addCleanup(db.close)
+        self.assertEqual(db.execute("SELECT count(*) FROM a").fetchone()[0], 0)
+
     def test_rejects_mixed_games_and_unknown_sources(self):
         db = open_database(":memory:")
         self.addCleanup(db.close)

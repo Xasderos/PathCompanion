@@ -9,6 +9,7 @@ MIGRATIONS = ROOT / "db" / "migrations"
 DEFAULT_PATH = ROOT / "data" / "pathcompanion.db"
 # En un worktree de git, «.git» es un archivo: es una copia de desarrollo, no la app instalada del usuario.
 IS_WORKTREE = (ROOT / ".git").is_file()
+KEPT_BACKUPS = 3
 _checked = {}  # base de datos -> (el archivo, las migraciones) que ya se han comprobado: se abre varias veces en cada consulta
 
 
@@ -43,6 +44,7 @@ def _state(path, directory):
 def _migrate(db, directory):
     # Una sola transacción: o se aplican todas las pendientes o ninguna.
     db.execute("BEGIN IMMEDIATE")
+    saved = False
     try:
         db.execute("""CREATE TABLE IF NOT EXISTS schema_migration (
             name TEXT PRIMARY KEY, sha256 TEXT NOT NULL,
@@ -56,6 +58,9 @@ def _migrate(db, directory):
                 if row[0] != digest:
                     raise RuntimeError(f"Migration {file.name} changed after it was applied; create a new one.")
                 continue
+            if not saved:
+                _back_up(db, file.stem)
+                saved = True
             for statement in _statements(sql):
                 db.execute(statement)
             db.execute("INSERT INTO schema_migration (name, sha256) VALUES (?, ?)", (file.name, digest))
@@ -64,6 +69,29 @@ def _migrate(db, directory):
         if db.in_transaction:
             db.execute("ROLLBACK")
         raise
+
+
+def _back_up(db, migration):
+    """Copia lo que hay en el archivo antes de que cambie, en «backups», a su lado. Sin copia no se migra. Conserva las últimas."""
+    path = Path(db.execute("SELECT file FROM pragma_database_list WHERE name = 'main'").fetchone()[0])
+    if path.name == "" or not path.stat().st_size:  # en memoria o recién creada: no hay nada que guardar
+        return
+    folder = path.parent / "backups"
+    folder.mkdir(exist_ok=True, mode=0o700)
+    target = folder / f"{path.stem}-before-{migration}.db"
+    partial = target.with_suffix(".tmp")
+    partial.unlink(missing_ok=True)
+    # Otra conexión, porque esta tiene la transacción abierta: solo ve lo ya guardado.
+    source, copy = sqlite3.connect(path, timeout=5), sqlite3.connect(partial)
+    try:
+        os.chmod(partial, 0o600)
+        source.backup(copy)
+    finally:
+        copy.close()
+        source.close()
+    os.replace(partial, target)
+    for old in sorted(folder.glob(f"{path.stem}-before-*.db"), key=lambda f: f.stat().st_mtime_ns)[:-KEPT_BACKUPS]:
+        old.unlink()
 
 
 def _statements(sql):
