@@ -9,7 +9,7 @@ from pathcompanion.attributes import ATTRIBUTES, effect_of
 from pathcompanion.damage import compare, counts, ignored, weapon_dps, weapon_parts
 from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND
 from pathcompanion.item import Item, Modifier
-from pathcompanion.upgrades import ELEMENTS, affix_ladder, line_resistances, settle, slot_base
+from pathcompanion.upgrades import ELEMENTS, affix_ladder, line_resistances, maximum_resistances, settle, slot_base
 
 SIDE_LIMIT = 3  # prefijos, igual que sufijos, de una pieza rara
 _NOTICED = 0.5  # % de daño: con menos, es el mismo
@@ -127,10 +127,16 @@ class _Damage:
         return any(not c.usable or c.percent is not None and c.percent < -_NOTICED for c in compare(self.me, gone, self.slot, self.skills) if c.wanted or not self.skills)
 
 
+def _less_maximum(own, new):
+    """La resistencia máxima que se perdería. No se pide en la pieza nueva: es rara, y sin ella tampoco hace falta tanta resistencia."""
+    before, after = maximum_resistances(own), maximum_resistances(new)
+    return [f"{before[name] - after[name]}% maximum {name} Resistance" for name in before if before[name] > after[name]]
+
+
 def preserve(me, slot, item_class, base, lines, level, need=None, skills=(), extra=None, given=()):
     """Kept con lo que hay que pedirle a una pieza con esas líneas, de esa clase y base, para el hueco.
 
-    «need» es {elemento o "Chaos": puntos que faltan ahora para el objetivo, en negativo si sobran}; sin él no se miran las
+    «need» es {elemento o "Chaos": puntos que faltan para lo que conviene tener a ese nivel, en negativo si sobran}; sin él no se miran las
     resistencias. Solo se conserva lo que haga falta para llegar a él. «extra» son los atributos que hay que ganar además, y
     «given», lo que ya da el implícito de la base.
     """
@@ -165,6 +171,7 @@ def preserve(me, slot, item_class, base, lines, level, need=None, skills=(), ext
     attributes([a for a in ATTRIBUTES if extra.get(a)])  # lo que se busca, lo primero
     if need is not None:
         resistances(ELEMENTS)
+        found.lost += _less_maximum(own, ask.lines)
     if current:
         damage = _Damage(me, slot, current, own, skills, item_class, base, given)
         same_kind = damage.martial == (item_class in ONE_HAND | TWO_HAND and weapon_parts(slot, Item(item_class, "Rare", "", base))[0])
@@ -198,6 +205,8 @@ def losses(me, slot, item, need=None, skills=()):
         change = before[name] - after[name]
         if (lost := min(change, need[name] + change)) >= 1:
             found.append(f"{lost:.0f}% {name} Resistance")
+    if need is not None:
+        found += _less_maximum(own, new)
     # Lo que hacen muchos únicos no se sabe contar: sin contarlo todo, no se dice nada del daño.
     if not ignored(item) and (item.item_class not in OFF_HAND):
         change = _change(me, item, slot, skills)

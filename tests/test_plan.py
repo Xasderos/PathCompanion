@@ -14,7 +14,7 @@ from pathcompanion.progress import achieved, focus, keys, read
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.sources import tier
 from pathcompanion.trade import can_search, prepare
-from pathcompanion.upgrades import character_resistances, goal_at, item_lines, line_resistances, penalty, slot_base
+from pathcompanion.upgrades import character_resistances, goal_at, item_lines, line_resistances, maximum_resistances, penalty, slot_base
 from test_equipment import XML
 
 GEMS = "Metadata/Items/Gems/"
@@ -521,7 +521,28 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual(character_resistances(self.me).quests, [])
         self.assertEqual(len(character_resistances(self.me, 0).quests), 3)
         self.assertEqual([penalty(n) for n in (1, 16, 64, 65)], [0, 10, 50, 60])
-        self.assertEqual([goal_at(75, n) for n in (1, 40, 65, 90)], [25, 55, 75, 75])
+        self.assertEqual([goal_at(75, n) for n in (1, 40, 65, 90)], [0, 36, 75, 75])
+        steps = [goal_at(75, n) - goal_at(75, n - 1) for n in range(2, 67)]
+        self.assertTrue(0 <= min(steps) and max(steps) <= 2)  # sin saltos
+
+    def test_the_goal_follows_the_maximum_resistance(self):
+        self.assertEqual(maximum_resistances(["+5(3-5)% to Maximum Fire Resistance", "+1% to all Maximum Elemental Resistances", "-(6-4)% to Maximum Cold Resistance",
+                                              "+2% to Maximum Cold Resistance while Shapeshifted", "+40% to maximum Lightning Resistance", "+9% to Fire Resistance"]),
+                         {"Fire": 81, "Cold": 71, "Lightning": 90, "Chaos": 75})
+        self.assertEqual([goal_at(75, 70, 80), goal_at(60, 70, 80), goal_at(75, 70, 70)], [80, 60, 70])
+        belt = Item("", "Rare", "Old Cord", "Long Belt", modifiers=[Modifier("", lines=["+5% to Maximum Fire Resistance"])])
+
+        def detail(**slots):
+            return next(p.detail for p in make_plan(self.me, build(self.passives, **slots), goal=75).phases if p.title == "Elemental resistances")
+
+        self.assertIn("Aim for 75% each at your level", detail())
+        # La que dará la build se busca cuando se tenga lo que la sube.
+        self.assertIn("aim for 80% Fire, 75% Cold and 75% Lightning once", detail(inventory_slots=[
+            {"inventory_id": "Belt1", "additional_text": "Long Belt\n+5% to Maximum Fire Resistance"}]))
+        self.me.equipment["Belt"] = belt
+        self.assertIn("Aim for 80% Fire, 75% Cold and 75% Lightning at your level", detail())
+        self.me.level = 40
+        self.assertIn("51% at level 50, 67% at level 60", detail())
 
     def test_resistances_come_first_and_lineage_gems_last(self):
         plan = make_plan(self.me, build(self.passives, skills=self.lineage), goal=75, gem_level=1)

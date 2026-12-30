@@ -20,7 +20,7 @@ DEFAULTS = {
     "check_others": 0,   # marcar de entrada implícitos, runas y encantamientos
     "trade_status": 1,   # 0 compra inmediata, 1 también en persona, 2 todos
     "phase_points": 10,  # pasivas nuevas por fase del plan
-    "resist_goal": 75,   # resistencias elementales que el plan intenta alcanzar antes que nada; 0 para no mirarlas
+    "resist_goal": 75,   # resistencias elementales que el plan intenta alcanzar antes que nada, poco a poco hasta el nivel 65; 75 es la máxima que se tenga, aunque sea otra, y 0, no mirarlas
     "lineage_level": 65, # nivel desde el que el plan propone las gemas de linaje, que no se graban
     "third_socket": 30,  # nivel desde el que el plan cuenta con tres huecos de asistencia en cada gema
     "fourth_socket": 70, # con cuatro, solo en las gemas que más daño hacen

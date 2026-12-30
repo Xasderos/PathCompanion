@@ -308,11 +308,23 @@ Límites:
 - El juego no deja distinguir un único por su nombre: se destacan todos los que comparten base con el tuyo.
 - No mira los modificadores de los objetos ni destaca joyas.
 
+### Cuánta resistencia buscar
+
+El plan no pide el máximo desde el principio, cuando hay pocos recursos. El objetivo sube en una curva suave con tu nivel, ya contada la penalización de la campaña:
+
+| Nivel | 10 | 20 | 30 | 40 | 50 | 60 | 65 |
+|---|---|---|---|---|---|---|---|
+| Objetivo | 5 % | 13 % | 24 % | 36 % | 51 % | 67 % | 75 % |
+
+Desde el nivel 65 es tu **resistencia máxima**: 75 %, más o menos lo que le sumen o resten tu equipo, joyas y pasivas («+5% to Maximum Fire Resistance»), en cada elemento y sin pasar de 90 %. Si la build la va a subir y aún no tienes lo que la sube, el plan dice a cuánto llegar entonces, pero no lo pide antes.
+
+Lo mismo vale para «Compare with plan» y para lo que se conserva al cambiar una pieza.
+
 ### No perder lo que ya tienes al cambiar una pieza
 
 Cuando el plan pide cambiar una pieza, mira qué da la que llevas y se lo pide también a la nueva, en la búsqueda de trade y en la receta:
 
-- **Resistencias**: lo que necesites para no bajar del 75 %. Lo que te sobra por encima no se pide.
+- **Resistencias**: lo que necesites para no bajar de lo que conviene a tu nivel, que crece hasta tu máxima (ver «[Cuánta resistencia buscar](#cuánta-resistencia-buscar)»). Lo que te sobra por encima no se pide. Si pierdes resistencia máxima, se avisa.
 - **Daño**: en un arma, su DPS como mínimo («At least 360 DPS»). En lo demás, los modificadores que suben el daño de las habilidades de la build.
 - **Atributos**: todos los que da.
 
@@ -398,7 +410,7 @@ En «Options», dentro del plan:
 - **Passives per phase**, también en «Settings».
 - **Follow the levelling stages** (activado): aparece si la build cambia de árbol según el nivel. El plan pasa por el árbol de cada etapa desde la que toca a tu nivel, y en cada cambio dice qué pasivas devolver y cuánto oro cuesta. Desactivado, las pasivas van directas al árbol final: se devuelven menos, pero las habilidades de una etapa pueden quedarse sin las pasivas que las apoyan. Se guarda para cada plan y personaje. Si la build tiene más de ocho cambios de árbol, sigue los mayores.
 
-En «Settings» se cambian además el objetivo de resistencias (75%; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) si se proponen piezas intermedias, cuántos únicos más fáciles se recomiendan (5; 0 para ninguno), qué tiers se dejan para el final, si se incluyen las runas y los niveles de los huecos de las gemas.
+En «Settings» se cambian además el objetivo de resistencias (75, que es tu máxima aunque sea otra; 0 para no mirarlas), el nivel desde el que buscar gemas de linaje (65) si se proponen piezas intermedias, cuántos únicos más fáciles se recomiendan (5; 0 para ninguno), qué tiers se dejan para el final, si se incluyen las runas y los niveles de los huecos de las gemas.
 
 ### Fabricar una pieza en vez de comprarla
 
@@ -524,7 +536,7 @@ Límites:
 - La clase no se puede cambiar: si la build es de otra, un aviso lo indica y el plan solo se acerca a su árbol, sin la ascendencia.
 - El coste en oro sale de los datos de Path of Building y es aproximado: cuenta todas las pasivas al mismo precio, también las de cada conjunto de armas.
 - Los pasos para cambiar de ascendencia, los actos de las recompensas de resistencia y que una runa se pueda sustituir proceden de guías de la comunidad, no de GGG.
-- Las resistencias son aproximadas: suman equipo, joyas, pasivas y misiones con el primer conjunto de armas, y restan la penalización de la campaña según tu nivel. No cuentan auras ni efectos condicionales. Hasta el nivel 65 el objetivo es menor, con una escala propia de la app.
+- Las resistencias son aproximadas: suman equipo, joyas, pasivas y misiones con el primer conjunto de armas, y restan la penalización de la campaña según tu nivel. No cuentan auras ni efectos condicionales. Tampoco lo que cambia la máxima solo a veces («while Shapeshifted»). La curva hasta el nivel 65 es propia de la app.
 - La dificultad se mide por el nivel de objeto y el tier, no por el precio: un único de nivel bajo puede ser caro.
 - Los requisitos de atributos siguen las reglas de Path of Building. No cuentan efectos condicionales ni joyas con radio. Lo que según ese cálculo ya no cumples al empezar se avisa en la primera fase, pero no condiciona los demás pasos. Al inspeccionar o equipar un objeto solo cuentan las gemas que llevas, a su nivel actual, no las que pide la build.
 - El equipo se compara por el nombre de la pieza y los modificadores escritos en la build. El plan no calcula daño ni otras defensas, ni sabe qué piezas son mejores.

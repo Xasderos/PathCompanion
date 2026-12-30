@@ -72,11 +72,11 @@ def _advise(now, item, me, plan, goal, quests):
         missing = outfit.lack(put(stage.worn, slot, piece), stage.index, stage.index, spare)
         return {a: n for a, n in missing.items() if n > had.get(a, 0)}
 
-    lacking, judged = [lack(stage) for stage in stages], {(goal_at(goal, me.level), penalty(me.level)): now}
+    lacking, judged = [lack(stage) for stage in stages], {(goal_at(goal, me.level) // 5, penalty(me.level)): now}
 
     def judge_at(level):
         """Con el nivel solo cambian las resistencias que hacen falta."""
-        key = goal_at(goal, level), penalty(level)
+        key = goal_at(goal, level) // 5, penalty(level)  # de cinco en cinco puntos: con menos, la respuesta no cambia
         if key not in judged:
             judged[key] = judge_in(item, slot, replace(me, level=level), plan, goal, quests)
         return judged[key]

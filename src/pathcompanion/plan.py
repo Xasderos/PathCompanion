@@ -17,7 +17,7 @@ from pathcompanion.runes import Wanted, asked as asked_runes, cheaper, fitting, 
 from pathcompanion.links import FREE, ORBS, Rules, assign, file_level, main_gems, rank
 from pathcompanion.sources import build_words, has_place, rarity, similar, tier, where
 from pathcompanion.upgrades import (
-    CAMPAIGN_END, ELEMENTS, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, modifiers_met, needed_tier,
+    CAMPAIGN_END, ELEMENTS, MAX_RESISTANCE, add_up, character_resistances, choose_pieces, choose_runes, easy_tier, find_base, goal_at, item_lines, line_resistances, maximum_resistances, modifiers_met, needed_tier,
     penalty, sample_unique, search_for, settle, slot_base, stand_in, without_mark)
 
 # Nivel orientativo para superar cada prueba, que da dos puntos de ascendencia. El juego exige nivel a la zona, no al personaje.
@@ -27,7 +27,6 @@ PLAN_SUFFIX = " · plan"  # y así acaba su nombre
 CHEAP_ANOINTS = 2  # las que se proponen hasta poner la de la build
 MAX_STAGES = 8  # cambios de árbol que se siguen; más allá, solo los mayores
 WORTH_CHANGING = 0.5  # parte de lo que falta de un atributo que tiene que dar el árbol para que compense cambiarlo antes o pagar por ello
-MAX_RESISTANCE = 75  # más no protege
 SHORT_WAIT = 5  # niveles: si un atributo falta más adelante durante menos, se espera en vez de gastar oro
 MAX_ATTRIBUTE_NODES = 8  # pasivas que se añaden a la build solo por su atributo; si no bastan, se pide en el equipo
 # Cada web guarda los charms a su manera: Path of Building, tras los frascos; Mobalytics, en Charm1; Maxroll, en Trinket1 desde la 2.
@@ -349,6 +348,7 @@ class _Planner:
         current, current_ascendancy = self._split(self.me.passives)
         *earlier, (_, final, starts) = self._stages()
         target, target_ascendancy = self._split(final, True)
+        self.final_passives = final
         stages = [*((until, self._split(passives)[0], begin) for until, passives, begin in earlier), (MAX_LEVEL, target, starts)]
         if not self.me.passives and target:
             self.notes.append("The character's passives are unknown, so the plan starts from scratch. Import it again from Path of Building.")
@@ -855,14 +855,16 @@ class _Planner:
     # Lo que no se debe perder al cambiar una pieza
 
     def _need(self, slot, level):
-        """{resistencia: puntos que faltan a ese nivel para el máximo, en negativo si sobran}. No depende del objetivo del plan, que en la
-        campaña es menor: lo que ya se tiene no se pierde. None en los otros conjuntos de armas, que no se cuentan."""
+        """{resistencia: puntos que faltan para lo que conviene tener a ese nivel, en negativo si sobran}. Sigue la curva de goal_at hasta la
+        máxima, contada sin la pieza del hueco, aunque el plan busque menos. None en los otros conjuntos de armas, que no se cuentan."""
         if slot.endswith(("Swap", "Set 3")):
             return None
         if not self.worn_resists or self.worn_resists[0] is not self.me:
-            self.worn_resists = self.me, character_resistances(self.me, self.quests).values
-        have, grows = self.worn_resists[1], penalty(level) - penalty(self.me.level)
-        return {e: MAX_RESISTANCE + grows - have[e] for e in ELEMENTS} | {"Chaos": MAX_RESISTANCE - have["Chaos"]}
+            self.worn_resists = self.me, character_resistances(self.me, self.quests)
+        worn, grows = self.worn_resists[1], penalty(level) - penalty(self.me.level)
+        given = maximum_resistances(item_lines(self.me.equipment.get(slot)))
+        return {name: goal_at(MAX_RESISTANCE, level, cap - given[name] + MAX_RESISTANCE) + (0 if name == "Chaos" else grows) - worn.values[name]
+                for name, cap in worn.caps.items()}
 
     def _preserve(self, slot, item_class, base, lines, level, need=None, extra=None, given=()):
         level = max(level, self.me.level)
@@ -1107,10 +1109,10 @@ class _Planner:
         if not self.resists:
             return [], ""
         now, have = self.me.level, self.resists.values
-        goal = goal_at(self.goal, now)
+        goals = {e: goal_at(self.goal, now, self.resists.caps[e]) for e in ELEMENTS}
         worn = have if self.me is self.start else character_resistances(self.start, self.quests).values
-        self.progress.append(("Elemental resistances", round(sum(min(goal, max(0, worn[e])) for e in ELEMENTS)), 3 * goal))
-        need = {e: goal - have[e] for e in ELEMENTS}
+        self.progress.append(("Elemental resistances", round(sum(min(goals[e], max(0, worn[e])) for e in ELEMENTS)), max(1, sum(goals.values()))))
+        need = {e: goals[e] - have[e] for e in ELEMENTS}
         steps = []
         if max(need.values()) > 0:
             if self.resists.quests:
@@ -1149,8 +1151,9 @@ class _Planner:
                 steps.append((now, Step(f"resist-runes:{lines}", f"Add {_count(len(runes), 'resistance rune', 'resistance runes')}",
                                         "The cheapest fix", lines, parts=[f"resist-rune:{r.slot}:{r.name}" for r in runes])))
             def kept(slot, item_class, base, lines, need, given):
-                missing = {e: n + MAX_RESISTANCE - goal for e, n in need.items()}  # con lo ya elegido en esta fase
-                return self._preserve(slot, item_class, base, lines, now, missing | {"Chaos": MAX_RESISTANCE - have["Chaos"]}, given=given)
+                chosen_yet = {e: goals[e] - n - have[e] for e, n in need.items()}  # lo que ya dan los cambios anteriores de esta fase
+                missing = {e: n - chosen_yet.get(e, 0) for e, n in self._need(slot, now).items()}
+                return self._preserve(slot, item_class, base, lines, now, missing, given=given)
 
             for piece in choose_pieces(
                     self.me, need, {g.slot for g in self.wanted_gear if g.owned}, lambda slot, *new: outfit.harm(slot, wear(slot, *new)), chosen,
@@ -1163,15 +1166,30 @@ class _Planner:
                                         craft=self._craft(piece.search.item_class, piece.base, piece.lines, False), slot=piece.slot)))
                 self.passing.append(Coming(steps[-1][1].key, piece.slot, wear(piece.slot, piece.search.item_class, piece.base, piece.lines),
                                            self._first_state(now, False), True, now))
-            left = [f"{e} at {goal - value:.0f}%" for e, value in need.items() if value > 2]
+            left = [f"{e} at {goals[e] - value:.0f}%" for e, value in need.items() if value > 2]
             if steps and left:
                 self.notes.append(f"The resistance steps still leave {' and '.join(left)}: look for more in the pieces you replace later.")
+        final = self._final_caps()
+        ends = {e: goal_at(self.goal, CAMPAIGN_END, max(final[e], self.resists.caps[e])) for e in ELEMENTS}
+        slowly = ""
         if now < CAMPAIGN_END:
-            steps.append((CAMPAIGN_END, Step("resist-endgame", f"Raise elemental resistances to {self.goal}%",
+            steps.append((CAMPAIGN_END, Step("resist-endgame", f"Raise elemental resistances to {_each(ends)}",
                                              f"The campaign penalty grows from -{penalty(now)}% to -{penalty(CAMPAIGN_END)}% by then")))
+            later = [level for level in range(now // 10 * 10 + 10, CAMPAIGN_END, 10)]
+            marks = [f"{goal_at(self.goal, level)}% at level {level}" for level in later]
+            slowly = f" It rises slowly while you level up: {', '.join([*marks, f'{_each(ends)} at level {CAMPAIGN_END}'])}."
+        elif ends != goals:
+            slowly = f" Your build raises the maximum: aim for {_each(ends)} once you have what gives it."
         current = ", ".join(f"{e} {have[e]:.0f}%" for e in ELEMENTS)
-        return steps, (f"{'You have' if self.me is self.start else 'With the items you kept you have'} {current}. Aim for {goal}% each at your level before chasing damage or rare gems. "
+        return steps, (f"{'You have' if self.me is self.start else 'With the items you kept you have'} {current}. Aim for {_each(goals)} at your level before chasing damage or rare gems.{slowly} "
                        f"Chaos is at {have['Chaos']:.0f}% and can wait.")
+
+    def _final_caps(self):
+        """La resistencia máxima de cada elemento con las pasivas y las piezas del final de la build."""
+        lines = [line for node, number in self.final_passives.items() if node in self.tree.nodes and number in (0, 1)
+                 for line in self.tree.text(node)[1].split("; ")]
+        last = {g.slot: g for g in sorted(self.wanted_gear, key=lambda g: g.item.end) if not g.slot.endswith(("Swap", "Set 3"))}
+        return maximum_resistances([*lines, *(line for g in last.values() for line in g.wants)])
 
     def _lost_resistances(self, rows, current, level):
         """Aviso si la pieza de la build quita resistencias que hacen falta."""
@@ -1179,8 +1197,8 @@ class _Planner:
             return []
         new, old = line_resistances(rows), line_resistances(line for m in current.modifiers for line in m.lines)
         level = max(level, self.me.level)
-        goal = goal_at(self.goal, level) + penalty(level) - penalty(self.me.level)
-        lost = [f"{old[e] - new[e]:.0f}% {e}" for e in ELEMENTS if old[e] - new[e] > 0 and self.resists.values[e] - old[e] + new[e] < goal]
+        grows = penalty(level) - penalty(self.me.level)
+        lost = [f"{old[e] - new[e]:.0f}% {e}" for e in ELEMENTS if old[e] - new[e] > 0 and self.resists.values[e] - old[e] + new[e] < goal_at(self.goal, level, self.resists.caps[e]) + grows]
         return [(f"You would lose {', '.join(lost)} Resistance", "Make up for it in another piece before swapping.")] if lost else []
 
     # Habilidades
@@ -1753,7 +1771,7 @@ class _Planner:
             elif base and not slot.startswith(("Flask", "Charm")):
                 usable, asking = [settle(row) for row in own if needed_tier(*base, row)], [settle(row) for row in own]
                 if preserving:
-                    kept = self._preserve(slot, *base, asking, max(level, item_level))
+                    kept = self._preserve(slot, *base, asking, max(level, item_level), self._need(slot, max(level, self.me.level)))  # el nivel de objeto no es el del personaje
                     losing, extra = self._kept_rows([], kept)
                     usable, asking = [row for row in kept.lines if needed_tier(*base, row)], kept.lines
                 least = kept.least_dps if kept else 0
@@ -1963,6 +1981,13 @@ class _Planner:
 
 def _listed_text(words):
     return f"{', '.join(words[:-1])} and {words[-1]}" if len(words) > 1 else words[0]
+
+
+def _each(goals):
+    """«75% each» o, si no son iguales, cada uno con su nombre."""
+    if len(set(goals.values())) == 1:
+        return f"{next(iter(goals.values()))}% each"
+    return _listed_text([f"{value}% {name}" for name, value in goals.items()])
 
 
 def _losing(lost):

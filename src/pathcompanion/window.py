@@ -722,7 +722,8 @@ class MainWindow(Adw.ApplicationWindow):
                 self._phase_row,
                 number("plan_ahead", "Levels to plan ahead", "What to spend each of your next levels on, whatever phase you are in. 0 hides it."),
                 number("resist_goal", "Elemental resistance goal (%)",
-                       "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
+                       "The plan fixes these before anything else. 75 means your maximum, higher or lower if your gear or passives change it. "
+                       "Until level 65 it asks for less and rises slowly. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
                 switch("keep_stats", "Do not lose what you have",
                        "When the plan asks you to replace a piece, its search and recipe also ask for the resistances, damage and attributes the old one gives, as long as they fit."),

@@ -3,7 +3,7 @@
 Solo calcula. Los tiers y el nivel de objeto desde el que salen vienen de assets/mods.json; lo demás, de passives.py.
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pathcompanion.affixes import load_data, base_name, load_pool, template, values
 from pathcompanion.attributes import effect_of
@@ -13,6 +13,8 @@ from pathcompanion.passives import QUEST_POINTS, best_rune, find_gear, gear_leve
 
 ELEMENTS = ("Fire", "Cold", "Lightning")
 CAMPAIGN_END = QUEST_POINTS[0][0]
+MAX_RESISTANCE = 75  # la máxima, si nada la cambia
+TOP_RESISTANCE = 90  # el juego no deja subirla más
 MAX_PIECES = 4  # piezas que se propone cambiar solo por las resistencias
 _CLASSES = {slot: item_class for item_class, slot in SINGLE.items()} | {f"Ring {n}": "Rings" for n in (1, 2, 3)}
 _ARMOUR = ("Helmet", "Body Armour", "Gloves", "Boots")
@@ -20,6 +22,7 @@ _ARMOUR = ("Helmet", "Body Armour", "Gloves", "Boots")
 _RINGS = {"Fire": "Ruby Ring", "Cold": "Sapphire Ring", "Lightning": "Topaz Ring"}
 # Elemento -> (acto que da +10%, nivel al que se suele empezar, nivel al que se suele acabar)
 _QUESTS = {"Cold": ("Act 1", 1, 16), "Lightning": ("Act 2", 16, 33), "Fire": ("Act 3", 33, 46)}
+_MAXIMUM = re.compile(r"([+-]\d+)% to (all maximum(?: elemental)?|maximum (?:fire|cold|lightning|chaos)) resistances?", re.IGNORECASE)
 _RANGE = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 
 
@@ -28,9 +31,24 @@ def penalty(level):
     return 10 * sum(level >= start for start, _ in QUEST_POINTS)
 
 
-def goal_at(goal, level):
-    """Durante la campaña basta con menos: sube poco a poco hasta el objetivo."""
-    return goal if level >= CAMPAIGN_END else 5 * round(goal * (0.35 + 0.65 * level / CAMPAIGN_END) / 5)
+def goal_at(goal, level, cap=MAX_RESISTANCE):
+    """El objetivo a un nivel. «cap» es la resistencia máxima, y un objetivo de 75 la pide entera, sea la que sea.
+
+    Durante la campaña sube en una curva suave, despacio al principio, cuando hay pocos recursos: 9 al nivel 16, 36 al 40, 57 al 54.
+    """
+    full = cap if goal >= MAX_RESISTANCE else min(goal, cap)
+    return full if level >= CAMPAIGN_END else round(full * (level / CAMPAIGN_END) ** 1.5)
+
+
+def maximum_resistances(lines):
+    """{resistencia: su máximo} con lo que esas líneas le suman o le quitan, sin contar las condicionales."""
+    total = dict.fromkeys((*ELEMENTS, "Chaos"), MAX_RESISTANCE)
+    for line in lines:
+        if match := _MAXIMUM.fullmatch(settle(line)):
+            names = {"all maximum elemental": ELEMENTS, "all maximum": total}.get(match[2].lower()) or (match[2].split()[-1].capitalize(),)
+            for name in names:
+                total[name] += int(match[1])
+    return {name: min(value, TOP_RESISTANCE) for name, value in total.items()}
 
 
 def settle(line):
@@ -100,6 +118,7 @@ def without_mark(line):
 class Resistances:
     values: dict[str, float]  # con la penalización ya restada
     quests: list[str]  # elementos cuya misión falta
+    caps: dict[str, int] = field(default_factory=lambda: maximum_resistances(()))  # la máxima de cada una
 
 
 def character_resistances(character, quests=None):
@@ -128,7 +147,7 @@ def character_resistances(character, quests=None):
     total = line_resistances(lines)
     for element in ELEMENTS:
         total[element] -= penalty(character.level)
-    return Resistances(total, missing)
+    return Resistances(total, missing, maximum_resistances(lines))
 
 
 # Modificadores que se pueden conseguir

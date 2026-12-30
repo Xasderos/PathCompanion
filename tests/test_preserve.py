@@ -67,6 +67,10 @@ class PreserveTest(unittest.TestCase):
         # A un arma a una mano no se le puede pedir lo mismo.
         self.assertEqual(preserve(person({"Weapon 1": sword}), "Weapon 1", "One Hand Swords", "Shortsword", [], 70, SHORT, [SWORD]).least_dps, 0)
 
+    def test_the_maximum_resistance_is_only_mentioned(self):
+        found = self.ring("+3% to Maximum Fire Resistance")
+        self.assertEqual((found.lines, found.lost), ([], ["3% maximum Fire Resistance"]))
+
     def test_empty_slot_and_uniques(self):
         self.assertEqual(preserve(person({}), "Ring 1", "Rings", "Iron Ring", ["+20 to Intelligence"], 70, SHORT).added, [])
         me = person({"Ring 1": rare("Rings", "Iron Ring", "+30% to Fire Resistance", "+12 to Strength")})
@@ -84,6 +88,12 @@ class PlanTest(unittest.TestCase):
         me = person({"Ring 1": rare("Rings", "Iron Ring", "+30% to Fire Resistance")})
         asked = [[m.lines[0] for m in next(s for s in self.steps(me, ring, keep_stats=keep) if s.key.startswith("gear:")).search.modifiers] for keep in (False, True)]
         self.assertEqual(asked, [["+20 to Intelligence"], ["+20 to Intelligence", "+30% to Fire Resistance"]])
+
+    def test_low_levels_do_not_have_to_keep_it_all(self):
+        ring = {"inventory_id": "Ring1", "additional_text": "Iron Ring\n+8 to Intelligence"}
+        me = person({"Ring 1": rare("Rings", "Iron Ring", "+40% to Fire Resistance")}, level=10)  # a este nivel basta con 5
+        step = next(s for s in self.steps(me, ring) if s.key.startswith("gear:"))
+        self.assertEqual([m.lines[0] for m in step.search.modifiers], ["+8 to Intelligence", "+5% to Fire Resistance"])
 
     def test_attribute_steps_say_which_piece_to_change(self):
         # Le falta destreza para el casco: cambiar el anillo vacío no quita nada.

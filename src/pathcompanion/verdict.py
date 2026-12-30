@@ -267,16 +267,18 @@ def _resistances(changed, me, goal, quests):
     """(puntos ganados de los que faltaban para el objetivo, líneas)"""
     if not goal:
         return 0, []
-    goal = goal_at(goal, me.level)
-    before = character_resistances(me, quests).values
-    after = character_resistances(replace(me, equipment=changed), quests).values
+    before, after = character_resistances(me, quests), character_resistances(replace(me, equipment=changed), quests)
     lines, gained = [], 0
     for element in ELEMENTS:
-        useful = max(0, goal - before[element]) - max(0, goal - after[element])
+        old, new = before.values[element], after.values[element]
+        goals = [goal_at(goal, me.level, found.caps[element]) for found in (before, after)]
+        useful = min(new, goals[1]) - min(old, goals[0])  # lo que cuenta, también si cambia la máxima
         gained += useful
-        if round(after[element]) != round(before[element]):
-            kind = "better" if useful > 0 else "worse" if useful < 0 else ""
-            lines.append((f"{element} Resistance {before[element]:.0f}% → {after[element]:.0f}%", f"Goal {goal}%", kind))
+        kind = "better" if useful > 0 else "worse" if useful < 0 else ""
+        if before.caps[element] != after.caps[element]:
+            lines.append((f"Maximum {element} Resistance {before.caps[element]}% → {after.caps[element]}%", "", kind))
+        if round(new) != round(old):
+            lines.append((f"{element} Resistance {old:.0f}% → {new:.0f}%", f"Goal {goals[1]}%", kind))
     return gained, lines
 
 
