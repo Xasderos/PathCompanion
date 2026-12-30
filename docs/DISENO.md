@@ -43,7 +43,7 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 
 ## Datos e imágenes
 
-- `assets/filters/` son los siete filtros normales de NeverSink, sin tocar, con su licencia. Con cada liga o versión, se sustituyen por los de su repositorio.
+- `assets/filters/` son los siete filtros normales de NeverSink, sin tocar, con su licencia. Son la reserva: `filterupdate.py` descarga los nuevos a `data/filters/`, pedido por el usuario, sin temporizadores. Conviene sustituirlos con cada versión de la app.
 
 - `build_craft.py` va después de `build_mods.py`; `build_sources.py` y `build_pictures.py`, después de `build_tree.py`. La tabla de jefes de `build_sources.py` se escribe a mano y se revisa con cada versión del juego.
 - `build_look.py` dibuja `assets/look/*.png` y `build_icons.py`, `assets/icons/`: aspecto pintado y gastado, como lo quiere el usuario, nada de vectores limpios. `art.py` elige la familia por el nombre de la base y el acabado por su nivel, y el símbolo de una gema por sus etiquetas.

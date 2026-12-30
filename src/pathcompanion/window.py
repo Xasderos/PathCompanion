@@ -117,6 +117,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._reload_shortcuts()
         if self._plan:
             self._plan.reload()
+        self.get_application().filter_updates.check()
 
     @staticmethod
     def _menu():
@@ -468,7 +469,12 @@ class MainWindow(Adw.ApplicationWindow):
             self.toast(str(error))
             return
         self.toast(done)
+        self.get_application().filter_updates.check()
         GLib.idle_add(self._reload_builds)  # fuera de la señal: sustituye el propio botón
+
+    def filter_updated(self, text):
+        self.toast(text, 8)
+        self._reload_builds()
 
     def _reload_builds(self):
         self._builds_page.reload()
@@ -726,6 +732,8 @@ class MainWindow(Adw.ApplicationWindow):
                        "In that .build, the tree shows the next passives to take and to refund, instead of also lighting the ones you already have."),
                 switch("filter_follow", "Item filter follows the plan",
                        "The filter you create under “Builds” is updated as you get what your build needs. Reload it in the game to see the changes."),
+                switch("filter_updates", "Keep NeverSink's filter up to date",
+                       "Once you have created your item filter, looks for a new version on GitHub at most once a day while you use the app."),
                 switch("early_tree", "Change the tree first when it pays off",
                        "When your passives can give the attributes your gear and gems need, now or later, those changes come before looking for them on gear."),
                 switch("plan_runes", "Include runes", "Cheap ones for the gear you wear now, and the ones in the build at the end."),

@@ -19,6 +19,7 @@ from pathcompanion import equipment, pictures
 from pathcompanion.builds import BuildError
 from pathcompanion.clipboard import CopyWatcher, KeyPressGate, read_once
 from pathcompanion.db import IS_WORKTREE, ROOT, open_database
+from pathcompanion.filterupdate import FilterUpdates
 from pathcompanion.goal import Plans, price_recipe
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import comparison_view, item_view, message_view, price_view, sample_search, trade_button
@@ -48,6 +49,7 @@ class Companion(Adw.Application):
         self.pictures = pictures.Pictures(open_db, self.market, client) if not market else None
         pictures.use(self.pictures)
         self.plans = Plans(open_db)
+        self.filter_updates = FilterUpdates(open_db, client, lambda: self.plans.filter_state()[0] == "own", self._filter_updated)
         self._gates = {command: KeyPressGate() for command in ("inspect", "equip", "plan")}
         self._watcher = CopyWatcher(self.copied)
         self._build_watcher = BuildWatcher(self.build_saved)
@@ -75,6 +77,7 @@ class Companion(Adw.Application):
             show_tray_icon(connection, self.activate, self._tray_entries())
         self.watch_copies()
         self.watch_build()
+        self.filter_updates.check()
 
     def do_shutdown(self):
         self._watcher.stop()
@@ -277,7 +280,13 @@ class Companion(Adw.Application):
         """Pone al día el .build del plan tras algo que ha hecho el usuario."""
         if (problem := self.plans.follow(build, character)) and (main := self._shown_main()):
             main.toast(problem)
+        self.filter_updates.check()
         return GLib.SOURCE_REMOVE
+
+    def _filter_updated(self, version):
+        problem = self.plans.follow_filter(True)
+        if main := self._shown_main():
+            main.filter_updated(problem or f"Item filter updated to NeverSink's {version}. Reload it in the game's options")
 
     def _update_plan(self):
         self.refresh_plan()

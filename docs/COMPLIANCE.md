@@ -124,12 +124,16 @@ Condiciones:
 - Escribe un único archivo, `PathCompanion.filter`, en la carpeta que contiene `BuildPlanner`, con un temporal, `.pathcompanion.tmp`. No crea esa carpeta.
 - Solo se crea si el usuario pulsa el botón. Después se pone al día con las mismas acciones que el `.build` del plan, y solo si sigue como lo dejó la app: la primera línea lleva su huella. Uno cambiado no se toca; sustituirlo o borrarlo exige pulsar el botón y lo mueve a la papelera.
 - De los demás archivos de esa carpeta solo lee los de NeverSink, por su nombre exacto, por si son más recientes que los de la app. Nunca la configuración del juego ni los filtros en línea, ni sigue enlaces simbólicos.
-- No descarga nada: los filtros van con la app (MIT). No recarga el filtro en el juego: lo hace el usuario.
+- **Actualización automática** (pedida por el usuario el 2026-12-30, porque cada liga trae objetos nuevos): descarga el filtro de NeverSink de su [repositorio público](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (MIT), en `raw.githubusercontent.com`. No contacta con GGG ni con FilterBlade.
+  - Solo si el usuario ha creado el filtro, y solo el nivel elegido: como mucho una vez al día por nivel, al usar la app, sin temporizadores. Tras un error se espera una hora o lo que pida `Retry-After`.
+  - No envía nada del usuario ni su contacto. Se desactiva en «Settings», y con las consultas a internet desactivadas tampoco se descarga.
+  - Lo descargado se guarda en `data/filters/` y no es de fiar: se rechaza si es demasiado grande, está incompleto, no lleva la cabecera de NeverSink o carga otros archivos.
+- No recarga el filtro en el juego: lo hace el usuario.
 - Si GGG se pronuncia en contra, se retira.
 
 ## Precios: conexión a poe.ninja
 
-El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones, y con repoe-fork para las imágenes (ver «Imágenes del juego»). Las direcciones están en `net.py` y en el verificador.
+El usuario aprobó el 2026-12-25 que la app se conecte a internet para consultar precios. La app **no contacta con GGG**: solo con [poe.ninja](https://poe.ninja/docs/api), que documenta una API para otras aplicaciones, con repoe-fork para las imágenes (ver «Imágenes del juego») y con GitHub para el filtro de NeverSink (ver «Filtro de objetos»). Las direcciones están en `net.py` y en el verificador.
 
 - Solo para divisas y similares, para los materiales de las recetas (aprobado el 2026-12-26) y para la lista de ligas. Solo los endpoints de economía. Una descarga por lista y hora como máximo; se respeta `Retry-After`.
 - No se envía el objeto. La app se identifica; el usuario puede añadir un contacto.

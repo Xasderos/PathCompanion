@@ -131,7 +131,7 @@ class ShortcutTest(unittest.TestCase):
         sync.link(db, "Prueba", file)
         self.app.watch_build()
         self.assertEqual(self.app._build_watcher._path, str(file))
-        self.app.plans = unittest.mock.Mock(**{"follow.return_value": ""})
+        self.app.plans = unittest.mock.Mock(**{"follow.return_value": "", "filter_state.return_value": ("", "")})
         file.write_text(XML[:300])
         self.app.build_saved()  # a medio escribir: no se toca nada
         self.app.plans.load.assert_not_called()

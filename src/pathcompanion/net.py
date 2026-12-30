@@ -10,8 +10,10 @@ from gi.repository import Gio, GLib, Soup
 NINJA = "https://poe.ninja/poe2/api/economy/"
 PICTURES = "https://assets.poe.ninja/poe2/items/"
 ART = "https://repoe-fork.github.io/poe2/"
+FILTERS = "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/"
 MAX_BYTES, MAX_PICTURE = 8_000_000, 500_000
 _PICTURE = re.compile(r"[a-z0-9_-]+(/[a-z0-9_-]+)*\.webp")
+_FILTER = re.compile(r"NeverSink's filter 2 - [0-6]-[A-Z-]+\.filter")
 _ART = re.compile(r"Art(/([A-Za-z0-9_-]|%20)+)+\.webp")
 
 
@@ -48,6 +50,12 @@ class Client:
         else:
             raise ValueError("Address not allowed")
         self._send(url, lambda status, data, wait: done(status, data if len(data) <= MAX_PICTURE else b"", wait), contact)
+
+    def filter(self, name, done):
+        """Llama a done(estado HTTP, contenido, segundos de Retry-After) con un filtro del repositorio de NeverSink."""
+        if not _FILTER.fullmatch(name):
+            raise ValueError("Address not allowed")
+        self._send(FILTERS + GLib.uri_escape_string(name, None, False), lambda status, data, wait: done(status, data if len(data) <= MAX_BYTES else b"", wait), "")
 
     def _send(self, url, done, contact):
         message = Soup.Message.new("GET", url)

@@ -19,7 +19,7 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 ## Estado: fase 1
 
 App de escritorio independiente (no web) con un overlay para inspeccionar objetos copiados con Ctrl+C y compararlos con el equipo del personaje.
-Solo `net.py` se conecta a internet, y solo a poe.ninja (precios e imágenes) y a repoe-fork (imágenes), aprobado por el usuario; nunca a GGG. `trade.py` abre el navegador en la web oficial de trade cuando el usuario pulsa el botón, sin hacer peticiones. Sin lectura de logs. El verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
+Solo `net.py` se conecta a internet, y solo a poe.ninja (precios e imágenes), a repoe-fork (imágenes) y al repositorio de NeverSink en GitHub (filtro de objetos), aprobado por el usuario; nunca a GGG. `trade.py` abre el navegador en la web oficial de trade cuando el usuario pulsa el botón, sin hacer peticiones. Sin lectura de logs. El verificador lo impide. Condiciones del overlay en `docs/COMPLIANCE.md`.
 
 ## Técnica
 

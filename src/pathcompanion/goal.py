@@ -285,10 +285,13 @@ class Plans:
     def remove_filter(self):
         lootfilter.FilterFile(self._database(load_folder) or default_folder()).remove()
 
-    def follow_filter(self):
-        """Pone al día el filtro si el usuario lo ha creado y nadie más lo ha cambiado. Devuelve el motivo si no se puede, o ""."""
+    def follow_filter(self, renewed=False):
+        """Pone al día el filtro si el usuario lo ha creado y nadie más lo ha cambiado. Devuelve el motivo si no se puede, o "".
+
+        «renewed»: ha llegado otra versión del de NeverSink, y se usa aunque el filtro no siga al plan.
+        """
         folder, follows = self._database(lambda db: (load_folder(db) or default_folder(), load_settings(db)["filter_follow"]))
-        if not folder or not follows or lootfilter.FilterFile(folder).state() != "own":
+        if not folder or not (follows or renewed) or lootfilter.FilterFile(folder).state() != "own":
             return ""
         try:
             if not self.goal():

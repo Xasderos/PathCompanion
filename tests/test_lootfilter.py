@@ -6,8 +6,9 @@ from pathlib import Path
 from pathcompanion import equipment
 from pathcompanion.builds import BuildError
 from pathcompanion.db import open_database
+from pathcompanion.filterupdate import DAY, PAUSE_SECONDS, FilterUpdates
 from pathcompanion.goal import Plans
-from pathcompanion.lootfilter import BUNDLED, FILE, LEVELS, FilterFile, Source, Wishes, make, rules, source, wishes
+from pathcompanion.lootfilter import BUNDLED, FILE, LEVELS, FilterFile, Source, Wishes, file_name, make, parse, rules, source, wishes
 from pathcompanion.plan import Phase, Plan, Step, Target
 from pathcompanion.pob import parse_build
 from pathcompanion.settings import save_folder, save_setting
@@ -168,9 +169,91 @@ class FileTest(unittest.TestCase):
         save_setting(db, "filter_follow", 0)
         plans.follow()
         self.assertIn("# Build: one", path.read_text("utf-8")[:400])
+        plans.follow_filter(True)  # otra versión del de NeverSink sí se usa
+        self.assertIn("# Build: two", path.read_text("utf-8")[:400])
+        equipment.save_goal(db, character, "one.build")
         save_setting(db, "filter_follow", 1)
+        plans.follow()
+        self.assertIn("# Build: one", path.read_text("utf-8")[:400])
+        equipment.save_goal(db, character, "two.build")
         plans.follow()
         self.assertIn("# Build: two", path.read_text("utf-8")[:400])
         path.write_text("mine")
         self.assertEqual(plans.follow(), "")  # no se toca ni se insiste
         self.assertEqual(path.read_text(), "mine")
+
+
+class UpdateTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name) / "filters"
+        self.db = open_database(Path(folder.name) / "test.db")
+        self.addCleanup(self.db.close)
+        self.now, self.created, self.asked, self.versions = 1_000_000_000, True, [], []
+        self.updates = FilterUpdates(lambda: open_database(Path(folder.name) / "test.db"), self, lambda: self.created, self.versions.append, self.folder, lambda: self.now)
+        self.raw = (BUNDLED / file_name(1)).read_bytes()
+
+    def filter(self, name, done):  # hace de net.Client
+        self.asked.append((name, done))
+
+    def answer(self, status, data=b"", wait=0):
+        self.asked[-1][1](status, data, wait)
+
+    def newer(self, version):
+        return self.raw.replace(source(1, downloaded=None).version.encode(), version.encode(), 1)
+
+    def test_looks_once_a_day_and_uses_what_arrives(self):
+        self.updates.check()
+        self.updates.check()  # aún sin respuesta
+        self.assertEqual([name for name, _ in self.asked], [file_name(1)])
+        self.answer(200, self.newer("99.0.0"))
+        self.assertEqual(self.versions, ["99.0.0"])
+        self.assertEqual(source(1, downloaded=self.folder).version, "99.0.0")
+        self.now += DAY - 1
+        self.updates.check()
+        self.assertEqual(len(self.asked), 1)
+        self.now += 1
+        self.updates.check()
+        self.answer(200, self.newer("99.0.0"))  # la misma: no se avisa, y vale otro día
+        self.updates.check()
+        self.assertEqual((len(self.asked), self.versions), (2, ["99.0.0"]))
+        save_setting(self.db, "filter_level", 4)  # el otro nivel aún no se ha mirado
+        self.updates.check()
+        self.assertEqual(self.asked[-1][0], file_name(4))
+
+    def test_waits_after_an_error_and_keeps_what_there_was(self):
+        for status, data, wait in ((0, b"", 0), (429, b"", 2 * PAUSE_SECONDS), (200, b"<html>", 0), (200, self.raw[:5000], 0), (200, self.raw + b"\nImport \"x.filter\"\n", 0)):
+            asked = len(self.asked)
+            self.updates.check()
+            self.assertEqual(len(self.asked), asked + 1)
+            self.answer(status, data, wait)
+            self.now += max(wait, PAUSE_SECONDS) - 1
+            self.updates.check()
+            self.assertEqual(len(self.asked), asked + 1)
+            self.now += 1
+        self.assertEqual((self.versions, self.folder.exists()), ([], False))
+
+    def test_asks_nothing_unless_it_is_wanted(self):
+        self.created = False
+        self.updates.check()
+        self.created = True
+        for key in ("online", "filter_updates"):
+            save_setting(self.db, key, 0)
+            self.updates.check()
+            save_setting(self.db, key, 1)
+        self.assertEqual(self.asked, [])
+
+    def test_says_nothing_if_it_is_the_one_that_comes_with_the_app(self):
+        self.updates.check()
+        self.answer(200, self.raw)
+        self.assertEqual((self.versions, (self.folder / file_name(1)).exists()), ([], True))
+
+    def test_the_app_keeps_working_with_an_older_download(self):
+        self.folder.mkdir()
+        (self.folder / file_name(1)).write_bytes(self.newer("0.1.0"))
+        self.assertEqual(source(1, downloaded=self.folder).version, source(1, downloaded=None).version)
+
+    def test_every_bundled_filter_is_valid(self):
+        for level in range(len(LEVELS)):
+            self.assertTrue(parse((BUNDLED / file_name(level)).read_bytes()))

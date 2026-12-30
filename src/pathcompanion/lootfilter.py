@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pathcompanion.anoints import all_anoints
 from pathcompanion.builds import BuildError, plain_text, trash
-from pathcompanion.db import ROOT
+from pathcompanion.db import DEFAULT_PATH, ROOT
 from pathcompanion.market import plain_name
 from pathcompanion.passives import find_gear
 from pathcompanion.progress import keys
@@ -20,6 +20,7 @@ from pathcompanion.upgrades import find_base
 LEVELS = ["Soft", "Regular", "Semi-strict", "Strict", "Very strict", "Uber strict", "Uber plus strict"]
 FILE = "PathCompanion.filter"  # siempre el mismo, para que siga elegido en el juego
 BUNDLED = ROOT / "assets" / "filters"
+DOWNLOADED = DEFAULT_PATH.parent / "filters"  # los que trae filterupdate.py
 MAX_SIZE = 3_000_000
 _MARK = "# PathCompanion item filter "
 _ARMOUR = {"Body Armours", "Boots", "Gloves", "Helmets"}
@@ -80,19 +81,32 @@ def _number(version):
 def _read(path):
     """El filtro de NeverSink de ese archivo, o None si no lo es."""
     try:
-        if path.is_symlink() or path.stat().st_size > MAX_SIZE:
-            return None
-        text = path.read_bytes().decode("utf-8-sig")
-    except (OSError, UnicodeDecodeError):
+        return None if path.is_symlink() or path.stat().st_size > MAX_SIZE else parse(path.read_bytes())
+    except OSError:
         return None
+
+
+def parse(raw):
+    """El filtro de NeverSink con ese contenido, o None si no lo parece: no es de fiar, porque acaba en el juego."""
+    try:
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n") if len(raw) <= MAX_SIZE else ""
+    except UnicodeDecodeError:
+        return None
+    if any(c < " " and c not in "\n\t" for c in text) or len(re.findall(r"^(?:Show|Hide)\b", text, re.MULTILINE)) < 100:
+        return None  # a medias o de otra cosa
+    if re.search(r"^\s*(?:Import|CustomAlertSound\w*)\b", text, re.MULTILINE):
+        return None  # los normales no cargan otros archivos
     version = re.search(r"^# VERSION:\s*(\S+)", text[:4000], re.MULTILINE)
     return Source(text, version[1]) if version and _number(version[1]) and "# AUTHOR:   NeverSink" in text[:4000] else None
 
 
-def source(level, folder=None):
-    """El de ese nivel: el que trae la app o, si el usuario tiene en su carpeta uno más reciente, ese."""
-    name = f"NeverSink's filter 2 - {level}-{LEVELS[level].upper().replace(' ', '-')}.filter"
-    found = [s for s in (_read(place / name) for place in (BUNDLED, folder) if place) if s]
+def file_name(level):
+    return f"NeverSink's filter 2 - {level}-{LEVELS[level].upper().replace(' ', '-')}.filter"
+
+
+def source(level, folder=None, downloaded=DOWNLOADED):
+    """El más reciente de ese nivel: el descargado, el que trae la app o el que tenga el usuario en su carpeta."""
+    found = [s for s in (_read(place / file_name(level)) for place in (downloaded, BUNDLED, folder) if place) if s]
     if not found:
         raise BuildError("The NeverSink filter that comes with the app is missing.")
     return max(found, key=lambda s: _number(s.version))

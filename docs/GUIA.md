@@ -299,11 +299,12 @@ Lo demás se ve y se oculta como en el filtro original, y sus avisos de objetos 
 
 El filtro se pone al día a la vez que el `.build` del plan. Se desactiva en «Settings», «Item filter follows the plan». Si lo editas a mano, la app deja de tocarlo.
 
+**Versiones nuevas:** cuando NeverSink publica otra, por ejemplo con los objetos de una liga, la app la descarga de su repositorio de GitHub y rehace tu filtro. Lo mira como mucho una vez al día, al usar la app; se desactiva en «Settings», «Keep NeverSink's filter up to date». Sin conexión usa la última que tenga, y recargarlo en el juego sigue siendo cosa tuya.
+
 Límites:
 
 - El juego no deja distinguir un único por su nombre: se destacan todos los que comparten base con el tuyo.
 - No mira los modificadores de los objetos ni destaca joyas.
-- Trae los filtros de NeverSink de cuando se publicó la app. Para usar otros más recientes, descarga los suyos y ponlos, sin cambiarles el nombre, en la misma carpeta que `PathCompanion.filter`: la app usa el más nuevo.
 
 ### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
 

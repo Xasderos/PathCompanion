@@ -12,8 +12,9 @@ EXTRA_MODULES = {"clipboard.py": {"subprocess"}, "copied.py": {"json", "subproce
                  "trade.py": {"base64", "functools", "json", "zlib"}}
 EXTRA_GI = {"net.py": {"Soup"}}
 # net.py: únicos servicios a los que se conecta la app. trade.py: página que abre el navegador del usuario, nunca la app.
-# Ver «Precios», «Imágenes del juego» y «Enlace a la web de trade» en docs/COMPLIANCE.md.
-ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/", "https://assets.poe.ninja/poe2/items/", "https://repoe-fork.github.io/poe2/"}, "trade.py": {"https://pathofexile2.com/trade/search/poe2/"}}
+# Ver «Precios», «Imágenes del juego», «Filtro de objetos» y «Enlace a la web de trade» en docs/COMPLIANCE.md.
+ALLOWED_URLS = {"net.py": {"https://poe.ninja/poe2/api/economy/", "https://assets.poe.ninja/poe2/items/", "https://repoe-fork.github.io/poe2/",
+                           "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/"}, "trade.py": {"https://pathofexile2.com/trade/search/poe2/"}}
 # builds.py: lista de bibliotecas de Steam y carpeta BuildPlanner, como textos completos. Ver «Archivos .build».
 ALLOWED_PATHS = {"builds.py": (
     "steamapps/libraryfolders.vdf",
