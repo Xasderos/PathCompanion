@@ -32,6 +32,7 @@ from pathcompanion.sync import BuildWatcher, linked_version, refresh
 from pathcompanion.theme import Theme
 from pathcompanion.trade import Search, can_search, prepare
 from pathcompanion.tray import show_tray_icon
+from pathcompanion.verdict import displaced
 from pathcompanion.window import TABS, MainWindow
 
 APPLICATION_ID = "io.github.pathcompanion"
@@ -350,7 +351,9 @@ class Companion(Adw.Application):
                 return f"It can go in {' or '.join(options)}. Inspect it and press “Compare with equipped” to choose the slot."
             lines = self.plans.wear_checks(item).get(slot, [])  # antes de guardar: después ya sería su equipo
             before = self.plans.gear_steps()
-            equipment.equip(db, character, slot, raw)
+            me = equipment.load_character(db, character)[1]
+            emptied = displaced(item, slot, me)
+            equipment.equip(db, character, slot, raw, emptied)
         finally:
             db.close()
         self.plans.keep(item, raw, False)  # ya no está por poner
@@ -359,6 +362,8 @@ class Companion(Adw.Application):
             main.reload_plan()
         GLib.idle_add(self._update_plan)
         warnings = [f"{text}. {detail}." for text, detail, kind in lines if kind == "worse"]
+        if emptied:
+            warnings.insert(0, f"{me.equipment[emptied].name} taken off: you cannot hold both.")
         return "\n".join([f"{item.name} saved as equipped in {slot}.", *self.plans.advances(before, slot), *warnings])
 
     def show(self, content, open_window=None):

@@ -1,6 +1,7 @@
 import re
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from pathcompanion import equipment
@@ -8,6 +9,7 @@ from pathcompanion.builds import BuildError
 from pathcompanion.db import open_database
 from pathcompanion.filterupdate import DAY, PAUSE_SECONDS, FilterUpdates
 from pathcompanion.goal import Plans
+from pathcompanion.item import Item
 from pathcompanion.lootfilter import BUNDLED, FILE, LEVELS, FilterFile, Source, Wishes, file_name, make, parse, rules, source, wishes
 from pathcompanion.plan import Phase, Plan, Step, Target
 from pathcompanion.pob import parse_build
@@ -42,6 +44,24 @@ class WishesTest(unittest.TestCase):
         found = wishes(plan({"Helmet": target("Goldrim")}, *steps), {"gear:Helmet:0:Goldrim", "rune:Boots:0:2× Iron Rune", "lineage:Comet:Dialla's Desire"})
         self.assertEqual(found.uniques["Felt Cap"], "have")
         self.assertEqual(set(found.small), {"Storm Rune", "Desert Rune"})
+
+
+    def test_the_bases_on_the_way_follow_the_level_of_the_area(self):
+        made = plan({"Boots": target("", ("Boots", "Ornate Greaves")), "Helmet": target("", ("Helmets", "Paragon Greathelm"), True),
+                     "Ring 1": target("", ("Rings", "Prismatic Ring"))})
+        made.level = 30
+        found = wishes(made)
+        self.assertEqual(found.ladder[(26, 30)], {"Bronze Greaves", "Trimmed Greaves"})  # lo que ya se tiene y los anillos, no
+        self.assertEqual(min(found.ladder)[0], 21)  # las zonas que ya quedan atrás, tampoco
+        self.assertFalse(any("Ornate Greaves" in names for names in found.ladder.values()))
+        text = "".join(rules(found, 0, source(0).text).values())
+        self.assertIn('\tAreaLevel >= 26\n\tAreaLevel <= 30\n\tBaseType == "Bronze Greaves" "Trimmed Greaves"', text)
+
+    def test_the_stand_in_of_now_is_highlighted_too(self):
+        sample = Item("Boots", "Rare", "", "Bronze Greaves")
+        steps = [Step("stand-in:Boots:x", "", slot="Boots", search=sample), Step("stand-in:Boots:y", "", slot="Boots", level=60, search=replace(sample, base="Carved Greaves"))]
+        found = wishes(plan({}, *steps))
+        self.assertEqual(found.gear, {("Boots", "Bronze Greaves"): "need"})
 
 
 class RulesTest(unittest.TestCase):

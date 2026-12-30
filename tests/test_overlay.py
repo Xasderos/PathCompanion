@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from pathcompanion import equipment, sync
 from pathcompanion.db import ROOT, open_database
-from pathcompanion.equipment import import_build
+from pathcompanion.equipment import equip, import_build, load_equipment
 from pathcompanion.item import parse_item
 from pathcompanion.overlay import Companion
 from pathcompanion.pob import parse_build
@@ -116,6 +116,15 @@ class ShortcutTest(unittest.TestCase):
         visible = False  # oculta no gasta nada: se pone al día al abrirla
         self.app.equip(parse_item(RING), RING, "Ring 2")
         self.assertEqual(done, ["character", "plan"])
+
+    def test_a_two_handed_weapon_takes_off_the_other_hand(self):
+        character = import_build(self.db, "Prueba", parse_build(XML))
+        shield = "Item Class: Bucklers\nRarity: Rare\nDoom Guard\nOak Buckler\n--------\nItem Level: 40"
+        for slot, raw in (("Weapon 1", "Item Class: Spears\nRarity: Rare\nDoom Thirst\nHunting Spear\n--------\nItem Level: 40"), ("Weapon 2", shield)):
+            equip(self.db, character, slot, raw)
+        bow = "Item Class: Bows\nRarity: Rare\nDoom Song\nCrude Bow\n--------\nItem Level: 40"
+        self.assertIn("Doom Guard taken off", self.app.equip(parse_item(bow), bow, "Weapon 1"))
+        self.assertNotIn("Weapon 2", load_equipment(self.db, character))
 
     def test_saving_in_path_of_building_updates_the_character_and_the_plan(self):
         folder = tempfile.TemporaryDirectory()

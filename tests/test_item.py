@@ -1,7 +1,7 @@
 import unittest
 
 from pathcompanion.clipboard import KeyPressGate
-from pathcompanion.item import parse_item
+from pathcompanion.item import parse_item, plain_line
 
 BOW = """Item Class: Bows
 Rarity: Rare
@@ -63,6 +63,16 @@ Item Level: 82
 
 
 class ItemTest(unittest.TestCase):
+    def test_headers_with_either_dash(self):
+        """El juego ha escrito las cabeceras con guion largo y con corto."""
+        for dash in "—–-":
+            item = parse_item("Item Class: Rings\nRarity: Rare\nDoom Loop\nPrismatic Ring\n--------\nItem Level: 78\n--------\n"
+                              f"{{ Implicit Modifier {dash} Elemental, Resistance }}\n+8(7-10)% to all Elemental Resistances {dash} Unscalable Value\n--------\n"
+                              f'{{ Suffix Modifier "of the Rune" (Tier: 2) {dash} Elemental }}\n+39(36-40)% to Lightning Resistance')
+            self.assertEqual([(m.kind, m.name, m.tier) for m in item.modifiers], [("Implicit Modifier", "", None), ("Suffix Modifier", "of the Rune", 2)])
+            self.assertEqual(item.totals, {"Elemental Res.": 63})
+            self.assertEqual(plain_line(item.modifiers[0].lines[0]), "+8% to all Elemental Resistances")
+
     def test_weapon(self):
         item = parse_item(BOW.replace("\n", "\r\n"))
         self.assertEqual((item.name, item.base, item.level, item.sockets), ("Test Song", "Obliterator Bow", 82, "S S"))

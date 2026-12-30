@@ -194,14 +194,16 @@ class Plans:
         """Por hueco, lo que impediría llevar todo el equipo con ese objeto. Sin build objetivo, solo mira el equipo actual."""
         try:
             found = self.load()
-            return wear_checks(item, found.me, found.plan.outfit)
+            return wear_checks(item, found.me, found.plan.outfit, found.settings["resist_goal"], found.quests)
         except BuildError:
             def read(db):
                 active = equipment.active_character(db)
-                return equipment.load_character(db, active)[1] if active else None
+                return (equipment.load_character(db, active)[1], load_settings(db)["resist_goal"], equipment.load_quest_points(db, active)) if active else None
 
-            me = self._database(read)
-            return wear_checks(item, me, outfit_now(me)) if me else {}
+            if not (known := self._database(read)):
+                return {}
+            me, *aim = known
+            return wear_checks(item, me, outfit_now(me), *aim)
 
     def weapon_placements(self, item):
         """[damage.Placement] con el objeto en cada hueco de armas. Sin build objetivo, con todas las habilidades del personaje."""

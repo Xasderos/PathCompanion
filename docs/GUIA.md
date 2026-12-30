@@ -269,13 +269,14 @@ Lo que no lleva ninguna de esas notas, o solo su conjunto de armas, ya lo tienes
 
 Se enseña un cambio cada vez, hasta la siguiente notable: márcalo en la app y el archivo pasa al siguiente. Sin nada que reasignar, al subir de nivel se enciende el punto de cada nivel. Las del tercer conjunto de armas no se pueden dibujar y salen en la descripción. Con «Light up only what to do next» desactivado en «Settings», se ve el árbol entero de tu fase.
 
-**Todas las notas empiezan por la orden**: «DO NOW», «AT LEVEL 75», «LATER, not yet» o «LATER, you postponed it», y debajo dicen de qué fase son. Lo que ya había escrito el autor de la build va al final, como «Build note».
+**Todas las notas empiezan por la orden**: «DO NOW», «AT YOUR LEVEL», «AT LEVEL 75», «LATER, not yet» o «LATER, you postponed it», y debajo dicen de qué fase son. Lo que ya había escrito el autor de la build va al final, como «Build note».
 
 **Sigue tu fase.** A tu nivel, el archivo enseña el árbol, las gemas y el equipo de la fase por la que vas:
 
 - Lo que marcas como hecho se queda, sin nota.
 - Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. La excepción son las gemas que ya puedes usar, los puntos de ascendencia y las pasivas para las que ya tienes puntos libres, que se enseñan aunque vayas por otra fase; las de los próximos niveles aparecen una a una al subir. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
-- Mientras la pieza o la gema definitiva sea de otra fase, en su sitio sale la provisional.
+- Mientras la pieza o la gema definitiva sea de otra fase, en su sitio sale la provisional. Si hay varias hasta la definitiva, cada una se ve en sus niveles. Un único muy raro deja su hueco a uno de los más fáciles.
+- El equipo que ya puedes llevar sale aunque su fase no haya llegado, con «AT YOUR LEVEL: get it when you can».
 
 La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él, equipas una pieza o guardas en Path of Building la build enlazada; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
 
@@ -295,6 +296,7 @@ Qué verás:
 
 - **Fondo verde vivo, estrella y sonido:** lo que te falta. Únicos, bases raras, runas, gemas de linaje, emociones de las unciones y esencias de las recetas.
 - **Fondo verde oscuro:** lo que ya tienes, por si sale uno mejor; lo que solo sirve mientras tanto; los frascos y charms, y las bases blancas y mágicas para fabricar, sin sonido.
+- **Las bases de camino a la definitiva:** para cada pieza que te falta, las mejores del mismo tipo que se pueden llevar al nivel de cada zona, de cinco en cinco niveles. El filtro avanza contigo aunque no lo pongas al día. En anillos, amuletos, cinturones, cetros, frascos y charms no hay progresión, porque se eligen por lo que hacen. También se destaca la base de la pieza provisional que toca ahora.
 - **Solo el borde verde:** piezas raras del mismo tipo que las de tu build, si NeverSink las enseña.
 
 Lo demás se ve y se oculta como en el filtro original, y sus avisos de objetos valiosos se mantienen. Cuanto más estricto el nivel, menos se destaca: desde «Very strict», solo las bases raras de cierto nivel de objeto y nada de lo provisional.
@@ -317,6 +319,8 @@ El plan no pide el máximo desde el principio, cuando hay pocos recursos. El obj
 | Objetivo | 5 % | 13 % | 24 % | 36 % | 51 % | 67 % | 75 % |
 
 Desde el nivel 65 es tu **resistencia máxima**: 75 %, más o menos lo que le sumen o resten tu equipo, joyas y pasivas («+5% to Maximum Fire Resistance»), en cada elemento y sin pasar de 90 %. Si la build la va a subir y aún no tienes lo que la sube, el plan dice a cuánto llegar entonces, pero no lo pide antes.
+
+Si te falta poco para la máxima, desde el nivel 65 el plan también propone cómo recuperarlo. Al inspeccionar o equipar un objeto se avisa de cada elemento que dejaría por debajo («Lightning Resistance would drop below 75%»), aunque el conjunto mejore. «+X% to all Elemental Resistances» suma a los tres, pero esos puntos no cuentan otra vez para el modificador de un solo elemento que pide la build.
 
 Lo mismo vale para «Compare with plan» y para lo que se conserva al cambiar una pieza.
 
@@ -386,7 +390,7 @@ Si la build pide una unción («Allocates …» en el amuleto, o una notable sue
 
 La rareza sale del filtro de NeverSink, no del precio. Se quitan del plan en «Settings», «Include anoints».
 
-Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Los pasos de equipo tienen su botón «Search on trade», también en el panel sobre el juego: despliega la base, los modificadores y sus rangos para que los ajustes, y «Open in browser» abre la búsqueda. El mínimo empieza en lo que recomienda el plan (▼), pero la barra llega hasta el mejor tier que puede salir en esa base, por si buscas algo mejor. En los únicos basta el nombre; marca un modificador solo si quieres pedir una tirada mejor.
+Cuando la pieza de la build es única o exige más nivel, el plan añade antes una **pieza intermedia**: una rara con los modificadores parecidos que ya se pueden encontrar a tu nivel (el segundo mejor tier disponible) y una base adecuada. No aparece si la que llevas ya da algo similar. Si faltan muchos niveles para la definitiva, hay más: una cada 12 niveles o más, con la mejor base y los modificadores de ese nivel («Boots: rare Stone Greaves, stand-in for…»). Los pasos de equipo tienen su botón «Search on trade», también en el panel sobre el juego: despliega la base, los modificadores y sus rangos para que los ajustes, y «Open in browser» abre la búsqueda. El mínimo empieza en lo que recomienda el plan (▼), pero la barra llega hasta el mejor tier que puede salir en esa base, por si buscas algo mejor. En los únicos basta el nombre; marca un modificador solo si quieres pedir una tirada mejor.
 
 Las **notables y claves van antes que las pasivas pequeñas**. El plan elige las que salen a menos puntos cada una, contando las que tienen cerca; un hueco de joya vale la mitad. Las pequeñas que no llevan a ninguna quedan para el final y no gastan los puntos que se guardan para una notable. Solo van antes las que hacen falta para llevar tu equipo o si la build indica otro orden por niveles. En la ascendencia, los puntos van siempre a la notable más cercana, y el paso dice cuáles consigues.
 

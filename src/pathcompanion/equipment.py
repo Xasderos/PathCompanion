@@ -279,7 +279,10 @@ def exact_slots(db, character):
         "SELECT slot FROM equipped_item WHERE character_id = ? AND format = 'game'", (character,))}
 
 
-def equip(db, character, slot, raw):
+def equip(db, character, slot, raw, emptied=""):
+    """Guarda la pieza en ese hueco. «emptied»: el de la otra mano, si el juego lo vacía; conserva lo de PoB para que no vuelva con su próximo guardado."""
     db.execute("""INSERT INTO equipped_item (character_id, slot, format, raw_text) VALUES (?, ?, 'game', ?)
                   ON CONFLICT (character_id, slot) DO UPDATE SET format = 'game', raw_text = excluded.raw_text,
                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')""", (character, slot, raw))
+    if emptied:
+        db.execute("UPDATE equipped_item SET format = 'game', raw_text = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE character_id = ? AND slot = ?", (character, emptied))

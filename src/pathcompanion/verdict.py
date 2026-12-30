@@ -11,7 +11,7 @@ from pathcompanion.equipment import ONE_HAND, TWO_HAND, WEAPON_SLOTS, possible_s
 from pathcompanion.item import plain_line
 from pathcompanion.passives import best_rune, gear_level, load_tree
 from pathcompanion.granted import needing
-from pathcompanion.upgrades import ELEMENTS, amount_given, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
+from pathcompanion.upgrades import ELEMENTS, amounts_given, character_resistances, goal_at, item_lines, line_resistances, settle, slot_base
 
 _ORDER = ("better", "mixed", "same", "worse")
 # Cuánto cuenta cada cosa: con 1 ya es un cambio claro. Las resistencias que faltan pesan más, como en el plan.
@@ -107,10 +107,11 @@ def judge_in(item, slot, me, plan, goal, quests=None):
         hands.append((f"You would have to take off {other.name or other.base}", "A two-handed weapon leaves no room for the other", "worse"))
     changed = rearm(me.equipment, slot, item, True)[0] if slot.startswith("Weapon") else me.equipment | {slot: item}
     resistance, resistance_lines = _resistances(changed, me, goal, quests)
+    drops = resistance_drops(changed, me, goal, quests)
     match, match_lines = _match(item, current, slot, target)
     damage, damage_lines, found.skills = _damage(changed, slot, me, plan)
     life, life_lines = _life(item, slot, changed, me, plan)
-    found.lines = [*hands, *helps, *resistance_lines, *damage_lines, *life_lines, *match_lines]
+    found.lines = [*hands, *drops, *helps, *resistance_lines, *damage_lines, *life_lines, *match_lines]
     parts = {"resistances": resistance * _RESISTANCE, "damage": damage * _DAMAGE, "life": life * _LIFE, "build modifiers": match * _MATCH,
              "attributes for gear to come": 1 if helps else 0}
     found.gain = sum(parts.values())
@@ -127,6 +128,8 @@ def judge_in(item, slot, me, plan, goal, quests=None):
         found.kind, found.title, found.settled = "worse", "You already wear the piece your build uses", True
     else:
         found.kind, found.title = _decide(parts, current, resistance_lines or found.skills or target and target.wants)
+        if drops and found.kind in ("better", "same"):  # aunque lo demás compense, no puede pasar inadvertido
+            found.kind, found.title = "mixed", f"Trade-off{', overall better' if found.gain > _CLEAR else ''}: less resistance than you need"
     return found
 
 
@@ -198,12 +201,14 @@ def outfit_now(me):
     return Outfit(me.class_name, tree.find_ascendancy(me.ascendancy), [state], me.attributes, worn, needing(me), me.choices)
 
 
-def wear_checks(item, me, outfit):
-    """{hueco: líneas con lo que impediría llevar todo el equipo, ahora o más adelante}. Sin líneas, no hay problema."""
+def wear_checks(item, me, outfit, goal=0, quests=None):
+    """{hueco: líneas con lo que impediría llevar todo el equipo, ahora o más adelante, y las resistencias que dejaría cortas}. Sin líneas, no hay problema."""
     found = {}
     for slot in possible_slots(item.item_class):
         problems, warnings, helps = ([], [], []) if same_piece(item, me.equipment.get(slot)) else _wearable(item, slot, me, outfit)
         found[slot] = [*problems, *warnings, *helps]
+        if goal and not same_piece(item, me.equipment.get(slot)):
+            found[slot] += resistance_drops(with_item(item, slot, me), me, goal, quests)
     return found
 
 
@@ -282,6 +287,38 @@ def _resistances(changed, me, goal, quests):
     return gained, lines
 
 
+def resistance_drops(changed, me, goal, quests=None):
+    """Líneas con los elementos que ese equipo dejaría, por su culpa, por debajo de lo que conviene a este nivel."""
+    if not goal:
+        return []
+    before, after = character_resistances(me, quests), character_resistances(replace(me, equipment=changed), quests)
+    found = []
+    for element in ELEMENTS:
+        old, new = round(before.values[element]), round(after.values[element])
+        aim = goal_at(goal, me.level, after.caps[element])
+        if new < min(old, aim):
+            found.append((f"{element} Resistance would {'drop below' if old >= aim else 'be further from'} {aim}%", f"{old}% → {new}%. Make up for it in another piece", "worse"))
+    return found
+
+
+def with_item(item, slot, me):
+    """El equipo con el objeto en ese hueco, sin lo que haya que quitar de la otra mano."""
+    changed = rearm(me.equipment, slot, item, True)[0] if slot.startswith("Weapon") else me.equipment | {slot: item}
+    return {s: i for s, i in changed.items() if s != displaced(item, slot, me)}
+
+
+def displaced(item, slot, me):
+    """El hueco de la otra mano que el juego vacía al equipar esta arma, o ""."""
+    if not slot.startswith("Weapon"):
+        return ""
+    place = slot.replace("Weapon 1", "Weapon 2") if slot.startswith("Weapon 1") else slot.replace("Weapon 2", "Weapon 1")
+    if place not in me.equipment:
+        return ""
+    outfit = outfit_now(me)
+    grips = "grip" in outfit.lack(outfit.worn, 0, 0) or "grip" not in outfit.lack(_with(item, slot, outfit), 0, 0)
+    return "" if grips and not other_hand(item, slot, me) else place
+
+
 def _match(item, current, slot, target):
     """(modificadores de la build ganados o perdidos, líneas)"""
     if not target:
@@ -294,8 +331,7 @@ def _match(item, current, slot, target):
         mine = []
     if target.item_class and current and (known := _class(slot, current)) and known != target.item_class:
         old = []
-    for row in target.wants:
-        (have, new), (had, before) = amount_given(row, mine), amount_given(row, old)
+    for row, (have, new), (had, before) in zip(target.wants, amounts_given(target.wants, mine), amounts_given(target.wants, old)):
         total += new - before
         if new or before:
             change = "better" if new > before else "worse" if new < before else ""

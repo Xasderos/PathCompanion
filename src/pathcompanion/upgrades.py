@@ -15,8 +15,10 @@ ELEMENTS = ("Fire", "Cold", "Lightning")
 CAMPAIGN_END = QUEST_POINTS[0][0]
 MAX_RESISTANCE = 75  # la máxima, si nada la cambia
 TOP_RESISTANCE = 90  # el juego no deja subirla más
+LADDER_GAP = 12  # niveles entre una pieza provisional y la siguiente del mismo hueco
 MAX_PIECES = 4  # piezas que se propone cambiar solo por las resistencias
 _CLASSES = {slot: item_class for item_class, slot in SINGLE.items()} | {f"Ring {n}": "Rings" for n in (1, 2, 3)}
+_BY_KIND = {"Rings", "Amulets", "Belts", "Sceptres", "Charms", "Life Flasks", "Mana Flasks"}
 _ARMOUR = ("Helmet", "Body Armour", "Gloves", "Boots")
 # Anillos cuyo implícito da +(20-30)% a un elemento.
 _RINGS = {"Fire": "Ruby Ring", "Cold": "Sapphire Ring", "Lightning": "Topaz Ring"}
@@ -95,6 +97,21 @@ def amount_given(row, lines):
             return float(bool(same)), float(bool(same))
         pairs = [(sum(sum(v[1] for v in values(line)) / len(numbers) for line in same), want)]
     return min(have for have, _ in pairs), sum(min(1, max(0, have / want)) if want > 0 else 0 for have, want in pairs) / len(pairs)
+
+
+def amounts_given(rows, lines):
+    """amount_given de cada fila, contando las resistencias juntas: lo que cubre «+9% to all Elemental Resistances» no vale también para
+    «+37% to Lightning Resistance». Y a todos los elementos es a todos: cuenta el que menos tenga."""
+    lines = list(lines)
+    given, found = line_resistances(lines), {}
+    wanted = {i: resistances(_RANGE.sub(lambda m: m[1], plain_line(row))) for i, row in enumerate(rows)}
+    for i in sorted(wanted, key=lambda i: -len(wanted[i])):
+        if asked := wanted[i]:
+            have, want = min(given[name] for name in asked), next(iter(asked.values()))
+            found[i] = have, min(1, max(0, have / want)) if want > 0 else 0
+            for name in asked:
+                given[name] -= max(0, min(have, want))
+    return [found[i] if i in found else amount_given(row, lines) for i, row in enumerate(rows)]
 
 
 def item_lines(item):
@@ -178,6 +195,27 @@ def similar_base(item_class, base, level, wearable=lambda base: True):
     return next(filter(wearable, sorted(options, key=gear_level, reverse=True)), "")
 
 
+def base_ladder(item_class, base, last):
+    """[(nivel, base)] de las del mismo tipo que se van pudiendo llevar hasta ese nivel, una por nivel. Vacío en lo que se elige por lo que hace y no por su nivel."""
+    bases = load_data()["bases"].get(item_class, {})
+    if item_class in _BY_KIND or base not in bases:
+        return []
+    found = {}
+    for name in sorted(bases):
+        if bases[name] == bases[base] and 0 < gear_level(name) <= last and find_gear(name) and not name.startswith("Rune"):
+            found.setdefault(gear_level(name), name)
+    return sorted(found.items())
+
+
+def milestones(item_class, base, now, last):
+    """Los niveles, entre esos dos, en los que conviene cambiar a una base mejor: ni en cada una, ni justo antes de la definitiva."""
+    found = []
+    for level, _ in base_ladder(item_class, base, last - LADDER_GAP // 2):
+        if level >= (found[-1] if found else now) + LADDER_GAP:
+            found.append(level)
+    return found
+
+
 @dataclass
 class Reach:
     text: str  # con el valor mínimo del tier
@@ -241,7 +279,7 @@ def modifiers_met(own, slot, stated, current, match):
         if item_class != stated[0] or item_class in ONE_HAND | TWO_HAND and gear_level(base) < gear_level(stated[1]):
             return []
     lines = [line for m in current.modifiers if "rune" not in m.kind.lower() for line in m.lines]
-    return [row for row in own if amount_given(row, lines)[1] >= match]
+    return [row for row, (_, share) in zip(own, amounts_given(own, lines)) if share >= match]
 
 
 # Resistencias
@@ -372,10 +410,12 @@ def choose_pieces(character, need, keep, lack, chosen_piece, preserve=None):
     def missing(change=None):
         return sum(max(0, need[e] - (change[e] if change else 0)) for e in ELEMENTS)
 
-    while missing() > 0 and len(chosen) < MAX_PIECES:
+    # Durante la campaña unos pocos puntos no merecen un cambio; después, cada uno por debajo de la máxima se nota.
+    least = 8 if character.level < CAMPAIGN_END else 1
+    while missing() >= 1 and len(chosen) < MAX_PIECES:
         options = [p for slot in slots if slot not in keep and (p := _piece(character, slot, need, lack, preserve))]
         best = min(options, key=lambda p: missing(p.change), default=None)
-        if not best or missing() - missing(best.change) < 8:
+        if not best or missing() - missing(best.change) < min(least, missing()):
             break
         chosen.append(best)
         chosen_piece(best)
@@ -408,11 +448,7 @@ def stand_in(item_class, base, rows, current, level, lack):
         if reach and all(template(reach.text) != template(f.text) for f in found):
             found.append(reach)
     found = found[:4]  # con más, casi no se encuentran
-    mine = {}
-    for line in map(settle, item_lines(current)):
-        if numbers := values(line):
-            mine[template(line)] = mine.get(template(line), 0) + numbers[0][1]
-    covered = sum(mine.get(template(f.text), 0) >= 0.8 * f.value for f in found)
+    covered = sum(share >= 0.8 for _, share in amounts_given([f.text for f in found], item_lines(current)))
     if not found or covered * 2 >= len(found):
         return None
     wanted, texts = [(f.text, f.detail) for f in found], [f.text for f in found]
@@ -424,4 +460,4 @@ def stand_in(item_class, base, rows, current, level, lack):
             return None
     if better:
         wanted.append((better, f"Or a similar base. Requires level {gear_level(better)}"))
-    return StandIn(better or base, wanted, search_for(item_class, base, texts), texts)
+    return StandIn(better or base, wanted, search_for(item_class, better or base, texts), texts)

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 MAX_LENGTH = 20_000
 _NUMBER = r"\d{1,3}(?:,\d{3})+|\d+"
-_HEADER = re.compile(r'^\{ (.+?)(?: "(.*?)")?(?: \(Tier: (\d+)\))?(?: — (.*))? \}$')
+_HEADER = re.compile(r'^\{ (.+?)(?: "(.*?)")?(?: \(Tier: (\d+)\))?(?: [—–-] (.*))? \}$')  # el juego ha usado los dos guiones, el largo y el corto
 _ROLL = re.compile(r"(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)")
 _LINE_KIND = re.compile(r" \((implicit|rune|enchant|crafted|fractured|desecrated)\)$")
 _FLAGS = {"Corrupted", "Mirrored", "Unidentified", "Fractured Item", "Sanctified"}
@@ -119,7 +119,7 @@ def resistances(line):
 
 def plain_line(line):
     """Línea de un modificador sin rangos ni aclaraciones."""
-    return _ROLL.sub(r"\1", line).split(" — ")[0]
+    return re.split(r" — | [–-] (?=Unscalable Value$)", _ROLL.sub(r"\1", line))[0]
 
 
 def _int(text):

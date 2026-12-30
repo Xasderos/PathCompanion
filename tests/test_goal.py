@@ -353,7 +353,7 @@ class PlansTest(unittest.TestCase):
             return next(s for s in parse(path.read_bytes())["inventory_slots"] if s.get("unique_name") == name)["additional_text"]
 
         before = [k for s in self.plans.load().plan.phases[0].steps for k in s.parts or [s.key]]
-        self.assertIn("LATER, not yet: get it\nPhase 2 of ", note("Goldrim"))
+        self.assertIn("AT YOUR LEVEL: get it when you can\nPhase 2 of ", note("Goldrim"))
         self.plans.check("one.build", before, True)
         self.assertEqual(self.plans.follow(), "")
         self.assertIn("DO NOW: get it", note("Goldrim"))

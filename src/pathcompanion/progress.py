@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from pathcompanion.attributes import ATTRIBUTES
-from pathcompanion.passives import load_tree
+from pathcompanion.passives import MAX_LEVEL, load_tree
 from pathcompanion.plan import Focus, gem_name
 
 # SPARE: ya no hace falta, por lo que se ha marcado. POSTPONED: el usuario ha dejado para más adelante todo lo que le queda.
@@ -326,7 +326,10 @@ def read(plan, checks, postponed=frozenset(), ahead=0):
         idle |= found
         aside |= {key for name in found for key in keys(by_key[name]) if key not in checks}
     dragged = {key: idle.get(step.key, step) for key, step in dragged.items() if key not in idle} | idle
-    replaced = {step.slot for step in by_key.values() if step.optional and finished(step)}
+    replaced = {}  # hueco -> hasta qué nivel lo cubre lo provisional que ya se tiene
+    for step in by_key.values():
+        if step.optional and finished(step):
+            replaced[step.slot] = max(replaced.get(step.slot, 0), step.until or MAX_LEVEL)
 
     def resting(step):
         return put_off(step) or step.key in dragged
@@ -345,7 +348,7 @@ def read(plan, checks, postponed=frozenset(), ahead=0):
             after = next((title for title, _ in needs[step.key]), "")
             if finished(step):
                 status = DONE
-            elif step.optional and (step.slot in replaced or piece and finished(piece)):
+            elif step.optional and (step.level <= replaced.get(step.slot, -1) or piece and finished(piece)):
                 status = SPARE
             elif resting(step):
                 status, after = POSTPONED, dragged[step.key].title if step.key in dragged else ""
@@ -422,6 +425,10 @@ def focus(plan, checks, postponed=frozenset(), ahead=0):
     found.tree = [step.key for step in next_tree(plan, view)]
     found.ahead = view.ahead
     proposed = {step.key for _, step in view.next}
+    # El equipo que ya se puede llevar tampoco espera a su fase. En cada hueco, la pieza provisional va antes que la de la build.
+    ready = [step for phase in plan.phases for step in phase.steps if view.steps[step.key].status == READY and not step.late]
+    easier = {step.slot for step in ready if step.until}
+    found.open |= {step.key for step in ready if step.until or step.options or step.key.startswith("gear:") and step.slot not in easier}
     for number, phase in enumerate(plan.phases):
         for step in phase.steps:
             state = view.steps[step.key]

@@ -14,7 +14,8 @@ from pathcompanion.progress import achieved, focus, keys, read
 from pathcompanion.settings import DEFAULTS
 from pathcompanion.sources import tier
 from pathcompanion.trade import can_search, prepare
-from pathcompanion.upgrades import character_resistances, goal_at, item_lines, line_resistances, maximum_resistances, penalty, slot_base
+from pathcompanion.upgrades import CAMPAIGN_END, amounts_given, character_resistances, goal_at, item_lines, line_resistances, maximum_resistances, modifiers_met, penalty, slot_base
+from pathcompanion.verdict import wear_checks, outfit_now, resistance_drops, with_item
 from test_equipment import XML
 
 GEMS = "Metadata/Items/Gems/"
@@ -544,6 +545,34 @@ class PriorityTest(unittest.TestCase):
         self.me.level = 40
         self.assertIn("51% at level 50, 67% at level 60", detail())
 
+    def test_all_resistances_are_not_counted_twice(self):
+        asked = ["+37% to Lightning Resistance", "+9% to all Elemental Resistances"]
+
+        def met(*lines):
+            return modifiers_met(asked, "Ring 1", None, Item("Rings", "Rare", "Doom Loop", "Iron Ring", modifiers=[Modifier("", lines=[line]) for line in lines]), 0.9)
+
+        self.assertEqual(met("+28% to Lightning Resistance", "+9% to all Elemental Resistances"), asked[1:])
+        self.assertEqual(met("+37% to Lightning Resistance", "+9% to all Elemental Resistances"), asked)
+        self.assertEqual(met("+46% to Lightning Resistance"), asked[:1])  # a todos es a todos
+        self.assertEqual(met("+46% to Lightning Resistance", "+9% to Fire and Cold Resistances"), asked)
+        self.assertEqual([have for have, _ in amounts_given(asked, ["+39% to Lightning Resistance", "+8% to all Elemental Resistances"])], [39, 8])
+
+    def test_a_swap_that_drops_a_resistance_below_the_maximum_says_so(self):
+        """Aunque sea por poco y sobre de las demás: es lo que pasa al cambiar un anillo por otro con resistencia a todo."""
+        def ring(*lines):
+            return Item("Rings", "Rare", f"Doom {len(lines[0])}", "Iron Ring", modifiers=[Modifier("", lines=[line]) for line in lines])
+
+        me = Build("Ranger", "", CAMPAIGN_END, {"Ring 1": ring("+150% to all Elemental Resistances")}, {}, [])
+        spare = character_resistances(me).values["Lightning"] - 75
+        me.equipment = {"Ring 1": ring(f"+{150 - spare:.0f}% to Lightning Resistance", "+150% to Fire and Cold Resistances")}
+        worse, same = (ring(f"+{147 - spare:.0f}% to all Elemental Resistances", f"+{n}% to Lightning Resistance", "+20% to Fire and Cold Resistances") for n in (0, 3))
+        self.assertEqual([text for text, *_ in resistance_drops(with_item(worse, "Ring 1", me), me, 75)], ["Lightning Resistance would drop below 75%"])
+        self.assertEqual(resistance_drops(with_item(same, "Ring 1", me), me, 75), [])
+        self.assertIn("75% → 72%", str(wear_checks(worse, me, outfit_now(me), 75)["Ring 1"]))
+        # Una vez puesto, el plan lo pone lo primero aunque solo falten tres puntos.
+        me.equipment = {"Ring 1": worse}
+        self.assertEqual(make_plan(me, build(self.passives), goal=75).phases[0].title, "Elemental resistances")
+
     def test_resistances_come_first_and_lineage_gems_last(self):
         plan = make_plan(self.me, build(self.passives, skills=self.lineage), goal=75, gem_level=1)
         self.assertEqual([p.title for p in plan.phases], ["Elemental resistances", "Skills and weapons", "Long-term goals"])
@@ -582,13 +611,16 @@ class PriorityTest(unittest.TestCase):
         self.me.equipment["Amulet"] = Item("", "Rare", "Old Beads", "Jade Amulet", modifiers=[Modifier("", lines=["+90 to Intelligence"])])
         data = build(self.passives, inventory_slots=[{"inventory_id": "BodyArmour1", "unique_name": "Temporalis"}])
         plan = make_plan(self.me, data, stand_ins=True)
-        easy, final = steps(plan)
-        self.assertEqual((easy.title, plan.phases[0].level, plan.phases[1].level), ("Body Armour: rare stand-in for Temporalis", 40, 65))
+        easy, better, final = steps(plan)
+        # Al subir de nivel toca una base mejor, sin esperar a la definitiva.
+        self.assertEqual((better.level, easy.until, better.until), (54, 53, 64))
+        self.assertGreater(gear_level(better.search.base), gear_level(easy.search.base))
+        self.assertEqual((easy.title, plan.phases[0].level, plan.phases[-1].level), ("Body Armour: rare stand-in for Temporalis", 40, 65))
         self.assertIn("maximum Energy Shield", easy.lines[0][0])
         self.assertIn("Resistance", easy.lines[1][0])
         self.assertEqual((final.search.rarity, final.search.name, final.search.base), ("Unique", "Temporalis", "Silk Robe"))
         slots = parse(json.dumps(plan_build(plan, data)).encode())["inventory_slots"]
-        self.assertEqual([(s.get("unique_name"), s["level_interval"]) for s in slots], [("Temporalis", [65, 100]), (None, [1, 64])])
+        self.assertEqual([(s.get("unique_name"), s["level_interval"]) for s in slots], [("Temporalis", [65, 100]), (None, [1, 53]), (None, [54, 64])])
         self.assertIn("Where to find it: Zarokh", slots[0]["additional_text"])
         # Si ya lleva algo parecido, no hace falta otra.
         self.me.equipment["Body Armour"] = Item("", "Rare", "Good Robe", "Silk Robe", modifiers=[Modifier("", lines=[text for text, _ in easy.lines[:-1]])])

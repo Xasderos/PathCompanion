@@ -41,6 +41,17 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual((view.next, view.current), ([], 1))
         self.assertIn("waits for level 60", view.headline)
 
+    def test_a_temporary_piece_only_covers_its_levels(self):
+        first = Step("stand-in:Belt:x", "Belt: rare", slot="Belt", optional=True, until=32)
+        second = Step("stand-in:Belt:y", "Belt: better", slot="Belt", optional=True, level=33, until=59)
+        final = Step("gear:Belt:0:a", "Belt: Final", slot="Belt", level=60)
+        made = plan(("Now", [first]), ("Later", [second, final]))
+        made.level = 20
+        self.assertEqual(focus(made, set()).open, {first.key})
+        view = read(made, {first.key})
+        self.assertEqual((view.steps[second.key].status, view.steps[second.key].level), (LATER, 33))
+        self.assertEqual(read(made, {first.key, second.key}).steps[final.key].status, LATER)
+
     def test_a_temporary_piece_is_spare_once_covered(self):
         final = Step("gear:Belt:0:a", "Belt: Final", slot="Belt")
         rare = Step("stand-in:Belt:x", "Belt: rare", slot="Belt", optional=True)
@@ -85,7 +96,7 @@ class OverviewTest(unittest.TestCase):
         view = read(made, set())
         self.assertEqual((view.steps[path.key].status, view.next, view.current), (READY, [(0, belt), (1, path)], 0))
         self.assertIn("until level 53", view.steps[path.key].note)
-        self.assertEqual(focus(made, set()).open, {path.key, *path.parts})
+        self.assertEqual(focus(made, set()).open, {path.key, *path.parts, belt.key})
         self.assertEqual(read(made, {"take:1:0"}).steps[path.key].status, LATER)
 
     def test_a_real_plan_uses_every_new_level(self):

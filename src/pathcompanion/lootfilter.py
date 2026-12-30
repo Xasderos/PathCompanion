@@ -13,9 +13,9 @@ from pathcompanion.anoints import all_anoints
 from pathcompanion.builds import BuildError, plain_text, trash
 from pathcompanion.db import DEFAULT_PATH, ROOT
 from pathcompanion.market import plain_name
-from pathcompanion.passives import find_gear
+from pathcompanion.passives import MAX_LEVEL, find_gear, gear_level
 from pathcompanion.progress import keys
-from pathcompanion.upgrades import find_base
+from pathcompanion.upgrades import base_ladder, find_base
 
 LEVELS = ["Soft", "Regular", "Semi-strict", "Strict", "Very strict", "Uber strict", "Uber plus strict"]
 FILE = "PathCompanion.filter"  # siempre el mismo, para que siga elegido en el juego
@@ -28,6 +28,8 @@ _SMALL = {"Charms", "Life Flasks", "Mana Flasks"}  # no hay raros
 # Desde qué nivel de objeto se destacan, en cada nivel del filtro, las bases raras y las blancas y mágicas; None: decide NeverSink.
 _RARE = [0, 0, 0, 0, 65, 75, 80]
 _PLAIN = [0, 0, 65, 75, None, None, None]
+_SPAN = 5  # niveles de zona de cada tramo de la progresión
+_LAST_SPAN = 75  # el último no acaba: las zonas no pasan de 82 u 83, pero el personaje sí
 _CHEAP = 3  # hasta qué nivel se destaca también lo que solo sirve mientras tanto
 
 # NeverSink no usa la estrella verde ni este fondo en ningún nivel: así no se confunde con sus avisos. Otros verdes sí, en misiones y poco más.
@@ -58,6 +60,7 @@ class Wishes:
     gear: dict[tuple[str, str], str] = field(default_factory=dict)  # (clase, base) -> lo mismo
     small: dict[str, str] = field(default_factory=dict)  # runas, gemas de linaje, emociones y esencias
     kinds: set[tuple] = field(default_factory=set)  # (clase, si su base pide Strength, Dexterity e Intelligence)
+    ladder: dict = field(default_factory=dict)  # (primer nivel de zona, último) -> bases que convienen al nivel que se suele tener en ellas
 
     def add(self, group, name, state):
         """Si se pide dos veces, vale lo que más falta hace."""
@@ -157,10 +160,30 @@ def wishes(plan, checks=frozenset()):
         for name in (n for names in step.craft.materials for n in names) if step.craft else ():
             if "Essence" in name:  # los orbes ya los enseña NeverSink según lo que valen
                 found.add(found.small, name, "need")
+        if step.key.startswith("stand-in:") and step.search and step.first <= plan.level and (base := find_base(step.search.base)):
+            found.add(found.gear, base, "need")
+    for slot, target in plan.targets.items():
+        known = find_gear(target.unique) if target.unique else None
+        final = find_base(known.base) if known and known.base else target.base
+        if final and not target.owned and slot not in ticked:
+            _climb(found.ladder, *final, plan.level)
     for item_class, base in found.gear:
         known = find_gear(base)
         found.kinds.add((item_class, tuple(map(bool, known.needs)) if known and known.needs and item_class in _ARMOUR else ()))
     return found
+
+
+def _climb(ladder, item_class, final, level):
+    """Añade las bases del mismo tipo por las que se pasa hasta la definitiva, cada una en las zonas de su nivel: así el filtro avanza con el
+    personaje aunque no se ponga al día. En cada tramo, la mejor que se puede llevar al empezarlo y las que se alcanzan en él."""
+    steps = base_ladder(item_class, final, gear_level(final))
+    for low in range(1, _LAST_SPAN + 1, _SPAN):
+        high = low + _SPAN - 1 if low < _LAST_SPAN else MAX_LEVEL
+        if low > gear_level(final) or high < level - _SPAN:
+            continue
+        before = [base for needed, base in steps if needed <= low]
+        if names := {*before[-1:], *(base for needed, base in steps if low < needed <= high)} - {final}:
+            ladder.setdefault((low, high), set()).update(names)
 
 
 def _names(names):
@@ -202,6 +225,13 @@ def rules(found, level, text):
                     limit = [f"ItemLevel >= {least}"] if least else []
                     first = strong and rarity == "Rare"
                     blocks["" if first else _GEAR].append(_block(f"{rarity.lower()} bases of the build, {about}", [f"Rarity {rarity}", *limit, f"BaseType == {_names(names)}"], style))
+    covered = {base for _, base in found.gear}
+    for (low, high), names in sorted(found.ladder.items()):
+        if names := names - covered:
+            for rarity, least, style in (("Rare", _RARE[level], _SOFT), ("Normal Magic", _PLAIN[level], _QUIET)):
+                if least is not None and least <= high:
+                    limit = [f"AreaLevel >= {low}", *([f"AreaLevel <= {high}"] if high < MAX_LEVEL else []), *([f"ItemLevel >= {least}"] if least else [])]
+                    blocks[_GEAR].append(_block(f"{rarity.lower()} bases on the way to the build's, for your level in these areas", [f"Rarity {rarity}", *limit, f"BaseType == {_names(names)}"], style))
     # Las piezas del mismo tipo solo llevan el borde verde: si se ven, y cómo, lo sigue diciendo NeverSink.
     plain = {item_class for item_class, needs in found.kinds if not needs and item_class not in _SMALL} & classes
     if plain:
