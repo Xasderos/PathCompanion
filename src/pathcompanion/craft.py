@@ -29,7 +29,9 @@ _RARITY = [(re.compile(pattern), rarity) for pattern, rarity in (
     (r"^(Lesser Essence|Essence of (the (Body|Mind|Infinite)|Enhancement|Abrasion|Flames|Ice|Electricity|Ruin|Battle|Sorcery|Haste|Alacrity|Seeking|"
      r"Insulation|Thawing|Grounding|Opulence|Command)$)", "uncommon"),
     (r"^Greater Essence", "rare"), (r"Essence", "very rare"),  # Perfect y las corruptas
-    (r"^Omen of .* Exaltation$", "rare"), (r"^Omen of .* (Crystallisation|Necromancy)$", "very rare"), (r"^Omen ", "rare"),
+    (r"^Fracturing Orb$", "extremely rare"), (r"^Vaal Orb$", "rare"),
+    (r"^(Crimson Iron|Scarlet Hide|Vermilion Gold)$", "uncommon"), (r"^(Sanguine Iron|Incurable Hide|Auric Gold)$", "very rare"),
+    (r"^Omen of (Whittling|.* (Annulment|Erasure))$", "very rare"), (r"^Omen of .* Exaltation$", "rare"), (r"^Omen of .* (Crystallisation|Necromancy)$", "very rare"), (r"^Omen ", "rare"),
     (r"^(Gnawed|Preserved) ", "uncommon"), (r"^Ancient ", "extremely rare"), (r"^Divine Orb$", "very rare"))]
 _EFFORTS = [(100, "low"), (500, "moderate"), (2000, "high")]  # por encima, "very high"
 _WORTH = 500  # con más esfuerzo se recomienda mirar antes en trade

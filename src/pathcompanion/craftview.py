@@ -18,6 +18,10 @@ def _line(left, right, style="", width=28):
     return line
 
 
+def _chance(text, chance, style):
+    return row(label(text, *filter(None, [style]), width=30), label(chance, "dim"))
+
+
 def _button(text, tooltip, pressed):
     button = Gtk.Button(label=text, tooltip_text=tooltip, valign=Gtk.Align.CENTER, css_classes=["flat"])
     button.connect("clicked", lambda _: pressed())
@@ -105,7 +109,7 @@ def guide_view(crafting, item, resized=lambda: None):
         if guide.outcomes:
             content.append(label("Then copy it again. Depending on what you get", "section"))
         for text, chance, then, style in guide.outcomes:
-            content.append(_line(text, chance, style))
+            content.append(_chance(text, chance, style))
             content.append(label(f"→ {then}", "dim"))
         # El primero ya está arriba, salvo si hay que empezar otra base.
         ahead = guide.path[1:] if guide.outcomes else guide.path
@@ -114,6 +118,12 @@ def guide_view(crafting, item, resized=lambda: None):
         for number, (title, detail, _) in enumerate(ahead, 1):
             content.append(label(f"{number}. {title}", width=44))
             content.append(label(detail, "dim", width=44))
+        if guide.gamble:
+            advice, style, rows = guide.gamble
+            content.append(label("Corrupting it", "section"))
+            content.append(label(f"{_MARKS[style]} {advice}. Do it last, after runes and quality: nothing can be changed afterwards.", style))
+            for text, chance, look in rows:
+                content.append(_chance(text, chance, look))
         if guide.goals:
             content.append(label("What your build wants on it", "section"))
         for text, status, detail in guide.goals:

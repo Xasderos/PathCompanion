@@ -455,7 +455,32 @@ Usa el material en el juego y **vuelve a copiar el objeto**: la guía se abre so
 - **Los costes son medias**, no topes: con mala suerte se gasta bastante más. Se cuentan en Exalted Orbs («ex») según lo raro que es cada material, con la misma escala propia que las recetas, o con los precios de poe.ninja si activas «Choose recipes by price».
 - **Lo gastado se deduce** comparando cada copia con la anterior. El texto no dice si el orbe era Greater ni si usaste un omen: si el cambio encaja con lo aconsejado, se cuenta lo aconsejado. Las bases nuevas del mismo tipo se suman a la misma pieza. «Reset» lo pone a cero, y se olvida al cerrar la app.
 - Si el objeto sirve para varias piezas del plan, elige la que más modificadores pueda tener; «Another piece» cambia de una a otra.
-- Cuenta con orbes de Transmutation, Augmentation, Regal, Exalted, Chaos y Annulment, sus omens de lado, las esencias y la profanación, cuyas probabilidades son aproximadas. No cuenta con Fracturing Orb, Omen of Whittling, corromper ni reforjar. Lo que solo sale de un Bloodmark o una aleación lo deja para el final.
+- Cuenta con orbes de Transmutation, Augmentation, Regal, Exalted, Chaos y Annulment, sus omens de lado, las esencias y la profanación, cuyas probabilidades son aproximadas. También con los [recursos difíciles](#fracturar-reforjar-whittling-y-corromper) de abajo. Lo que solo sale de un Bloodmark o una aleación lo deja para el final.
+
+#### Cuánto pedir según el nivel y la base
+
+- **A niveles bajos basta con menos.** La guía acepta tiers peores según tu nivel: la mitad del valor que pide el plan hasta el nivel 20, cada vez más después y el valor entero desde el 75. Cada modificador dice desde qué valor basta. Se cambia con «Settle for less at low levels».
+- **Las bases mejores merecen más intentos.** Se cambia con «Spend more on better bases»:
+
+| Base | Cuándo | Presupuesto | Lo que cuenta empezar otra |
+|---|---|---|---|
+| Plain | Hay bases bastante mejores para tu nivel, o no puede salir la mitad de lo que pides | Un tercio | 0,5 ex |
+| Good | Se acerca a la mejor para tu nivel | Dos tercios | 1 ex |
+| Top | Tan buena como la que puedes llevar, y puede salir todo | Entero | 1 ex, o 4 ex con nivel de objeto 75 o más |
+| Exceptional | Además tiene más huecos de runa de lo normal o más de un 20 % de calidad | Entero | 15 ex |
+
+Cuanto más cuesta encontrar otra base, más insiste la guía en arreglar la que tienes en vez de abandonarla. Los umbrales y las cifras son nuestros: están al principio de `craftguide.py`.
+
+#### Fracturar, reforjar, Whittling y corromper
+
+La guía los propone solo cuando salen a cuenta:
+
+- **Omen of Whittling** (con un Chaos Orb): quita el modificador de menor nivel. Se aconseja cuando ese es uno que sobra; en caso de empate, se cuenta como al azar.
+- **Fracturing Orb**: bloquea para siempre un modificador al azar. Hacen falta cuatro que se puedan fracturar (los profanados no cuentan) y ninguno fracturado ya. La guía compara lo que costaría acabar según cuál salga.
+- **Reforjar**: marca lo que sobra y lo cambia por modificadores al azar del mismo lado, fracturados. Se puede una sola vez y no en un objeto con algo fracturado. Si no llega a la meta, la guía cuenta con empezar otra base, aunque al volver a copiarlo mira si aún tiene arreglo.
+- **Corromper** (Vaal Orb): solo al acabar, y como apuesta. Dice cuánto costaría hacer otro igual y lo desaconseja si no te queda para ello. Se quita con «Say when to corrupt». Las probabilidades, un cuarto por resultado y otras en joyería, son estimaciones de la comunidad: GGG no las publica.
+
+Con seis modificadores y sin límite de presupuesto, el cálculo puede tardar unos segundos; el panel sigue respondiendo.
 
 ### Seguir el plan y marcar lo hecho
 

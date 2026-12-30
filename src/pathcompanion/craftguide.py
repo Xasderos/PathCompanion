@@ -6,19 +6,28 @@ menos gasta de media hasta acabar, contando con poder empezar otra base. El pres
 Todo se mide en Exalted Orbs: con los precios recibidos (market.Prices) o, sin ellos, con la escala de rareza de craft.py.
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from pathcompanion.affixes import base_name, find_ladder, find_pool, is_explicit, load_craft, template
+from pathcompanion.affixes import base_name, find_ladder, find_pool, is_explicit, load_craft, template, values
 from pathcompanion.craft import (_BASE, _FLOORS, _GNAWED_LEVEL, _LORD_OMEN, _RARITIES, _SIDE_OMEN, SIDES, _essences_for, _materials, _Odds, _rarity, _reaches,
                                  percent, read_goals)
+from pathcompanion.equipment import TWO_HAND
 from pathcompanion.item import plain_line
+from pathcompanion.passives import gear_level
+from pathcompanion.upgrades import base_ladder
 
 BUDGETS = (10, 25, 50, 100, 250, 500, 1000, 2500, 0)  # Exalted Orbs; 0, sin límite
 _NORMAL, _MAGIC, _RARE = range(3)
 _MISSING, _HIT, _WORSE = range(3)  # _WORSE: el sitio lo ocupa un tier peor, y hasta quitarlo no puede salir el bueno
+_LOST = "lost"  # tras reforjar sin conseguirlo: lo forjado se queda para siempre
 _FROZEN = {"Corrupted": "It is corrupted", "Mirrored": "It is mirrored", "Sanctified": "It is sanctified"}
 _ROUNDS, _EXACT = 400, 0.002  # vueltas como mucho y precisión del cálculo
 _SLICE = 100  # estados que se calculan entre una pausa y otra
+_FORGE_LEVEL = 65  # desde este nivel de objeto, los materiales básicos de la forja no valen
+_CORRUPT = {"none": 1, "reroll": 1, "enchant": 1, "slot": 1}  # partes iguales: estimación de la comunidad, GGG no lo publica
+_RELAXED, _STRICT, _LEAST = 20, 75, 0.5  # hasta un nivel basta con la mitad de cada valor; desde el otro, se pide entero
+# Cuánto merece la pena insistir en una base: (qué parte del presupuesto, lo que cuesta encontrar otra, en Exalted Orbs).
+EFFORT = {"plain": (1 / 3, 0.5), "good": (2 / 3, 1), "top": (1, 1), "rare": (1, 4), "exceptional": (1, 15)}
 _PATH = 10  # pasos que se adelantan como mucho
 
 
@@ -45,6 +54,7 @@ class Guide:
     left: float | None = None  # lo que se espera gastar aún
     materials: tuple = ()  # los del paso, para saber en qué se ha gastado al volver a copiar
     done: bool = False  # si ya no hay nada que añadirle
+    gamble: tuple | None = None  # (consejo sobre corromperlo, estilo, [(qué puede salir, probabilidad, estilo)])
 
 
 @dataclass(frozen=True)
@@ -53,6 +63,7 @@ class _Action:
     materials: tuple
     cost: float
     outcomes: tuple  # ((probabilidad, estado), …)
+    forged: tuple = ()  # al reforjar, en vez de estados: probabilidad de acabar con 0, 1, 2… de los buscados. No se puede repetir
 
 
 def _worth(name, prices):
@@ -63,8 +74,9 @@ def _worth(name, prices):
     return _RARITIES[_rarity(name)] / _RARITIES[_rarity("Exalted Orb")]
 
 
-def spent_on(materials, prices=None):
-    return sum(_worth(name, prices) for name in materials)
+def spent_on(materials, prices=None, another=1):
+    """«another» es lo que cuesta otra base como la suya (ver judge_base)."""
+    return sum(another if name == _BASE else _worth(name, prices) for name in materials)
 
 
 def amount(value):
@@ -118,18 +130,19 @@ class _Craft:
     Un estado es (rareza, prefijos, sufijos), y cada lado, (cómo está cada uno de los buscados, cuántos hay que sobran).
     """
 
-    def __init__(self, item_class, base, level, goals, prices=None, fixed=None, reserve_crafted=False):
+    def __init__(self, item_class, base, level, goals, prices=None, fixed=None, another=1):
         self.item_class, self.base, self.level, self.goals, self.prices = item_class, base, level, goals, prices
         self.odds = _Weights(item_class, base, level)
         self.fixed = fixed or tuple(((False,) * len(goals[side]), 0) for side in SIDES)  # lo fracturado, que nada quita
         self.floors = [t for t in _FLOORS if (prices or t != "Perfect ") and (not t or level >= _FLOORS[t][1])]
-        self.reserve_crafted = reserve_crafted or any(g.source == "essence" for side in SIDES for g in goals[side])
+        self.another = another
+        self.reserve_crafted = any(g.source == "essence" for side in SIDES for g in goals[side])
         self.empty = tuple(((_MISSING,) * len(goals[side]), 0) for side in SIDES)
         self.start = (_NORMAL, *self.empty)
-        self._added, self.actions = {}, {}
+        self._added, self._forged, self.actions = {}, {}, {}
 
     def cost(self, *names):
-        return sum(_worth(name, self.prices) for name in names)
+        return spent_on(names, self.prices, self.another)
 
     @staticmethod
     def count(side):
@@ -236,7 +249,55 @@ class _Craft:
             for i, goal in enumerate(self.goals[name]):
                 if goal.source and sides[number][0][i] == _MISSING:
                     self._special(state, number, i, goal, act)
+        if not any(any(locked) or extra for locked, extra in self.fixed):
+            self._reforge(state, found)
         return found
+
+    def _reforge(self, state, found):
+        """Marcar lo que sobra y reforjarlo: cada marca pasa a ser otro modificador al azar del mismo lado, fracturado."""
+        great = self.level >= _FORGE_LEVEL
+        metal, floor = _materials(self.item_class, great)[0], 35 if great else 0
+        unwanted = [side[1] + side[0].count(_WORSE) for side in state[1:]]
+        for chosen in [(0, 1), *([(0,), (1,)] if all(unwanted) else [])]:
+            marks = sum(unwanted[number] for number in chosen)
+            chances = [1.0]
+            for number, side in enumerate(state[1:]):
+                mine = self._forge(number, tuple(_MISSING if s == _WORSE else s for s in side[0]), unwanted[number], floor) if number in chosen else (0,) * side[0].count(_HIT) + (1.0,)
+                joint = [0.0] * (len(chances) + len(mine) - 1)
+                for i, p in enumerate(chances):
+                    for j, q in enumerate(mine):
+                        joint[i + j] += p * q
+                chances = joint
+            if marks:
+                what = "every modifier you do not want" if len(chosen) == 2 else f"every {SIDES[chosen[0]]} you do not want"
+                materials = (metal,) * marks
+                found.append(_Action(f"Mark {what} with {metal} ({marks}) and reforge it", materials, self.cost(*materials), (), tuple(chances)))
+
+    def _forge(self, number, status, marks, floor):
+        """Probabilidad de acabar con 0, 1, 2… de los buscados en ese lado al convertir tantas marcas."""
+        key = number, status, marks, floor
+        if key not in self._forged:
+            chances = [0.0] * (len(status) + 1)
+            if not marks:
+                chances[status.count(_HIT)] = 1.0
+            else:
+                name, goals = SIDES[number], self.goals[SIDES[number]]
+                rest, options = self.odds._total(name, floor), []
+                for i, goal in enumerate(goals):
+                    if goal.tiers:
+                        weights = self.odds._weights(goal.tiers, floor)
+                        every, hit = sum(w for _, w in weights), sum(w for n, w in weights if n >= goal.need)
+                        rest -= every
+                        if status[i] == _MISSING:
+                            options += [((*status[:i], new, *status[i + 1:]), weight) for weight, new in ((hit, _HIT), (every - hit, _WORSE))]
+                options.append((status, max(0, rest)))
+                total = sum(weight for _, weight in options) or 1
+                for new, weight in options:
+                    if weight > 0:
+                        for i, chance in enumerate(self._forge(number, new, marks - 1, floor)):
+                            chances[i] += chance * weight / total
+            self._forged[key] = tuple(chances)
+        return self._forged[key]
 
     def _special(self, state, number, i, goal, act):
         """Lo que no sale al azar: las esencias que se usan sobre un objeto raro y la profanación."""
@@ -270,10 +331,11 @@ class _Craft:
                 self.actions[here] = self._find_actions(here)
                 pending += [new for action in self.actions[here] for _, new in action.outcomes if new not in self.actions]
 
-    def solve(self, wanted, start, restart=None):
+    def solve(self, wanted, start, restart=None, guess=None):
         """({estado: lo que se gasta de media hasta tener «wanted» modificadores}, {estado: acción, o None para empezar otra base}).
 
         Es un cálculo por partes (ver finish), para no detener la interfaz. «restart» es lo que cuesta acabar desde una base nueva; sin él, se calcula aquí, que es lo mismo desde el objeto normal.
+        «guess» son los costes de una situación parecida, para tardar menos.
         """
         yield from self.explore(start)
         fresh = restart is None
@@ -283,12 +345,17 @@ class _Craft:
         order = sorted((s for s in self.actions if self.hits(s) < wanted), key=lambda s: (-self.hits(s), -s[0], -self.count(s[1]) - self.count(s[2])))
         index = {state: i for i, state in enumerate(order)}
         end = len(order)
+        lost = end + 1  # después del estado final, que no cuesta nada
         rows = []
         for state in order:
             if len(rows) % _SLICE == 0:
                 yield
             choices = []
             for action in self.actions[state]:
+                if action.forged:
+                    if success := sum(action.forged[wanted:]):
+                        choices.append((action.cost, [(1 - success, lost)], action))
+                    continue
                 stay, moves = 0.0, []
                 for chance, new in action.outcomes:
                     if new == state:
@@ -301,7 +368,8 @@ class _Craft:
         base = self.cost(_BASE)
         again = restart if restart is not None else 1e4
         # Cada coste es fijo + share · again. Así, al cambiar «again», todos siguen siendo de las mismas decisiones.
-        value, share, best = [again] * end + [0.0], [1.0] * end + [0.0], [None] * end
+        value = [min(again, guess.get(state, again)) if guess else again for state in order] + [0.0, again]
+        share, best = [1.0] * end + [0.0, 1.0], [None] * end
         first = index.get(self.start) if fresh else None
         for _ in range(_ROUNDS):
             change = 0.0
@@ -332,14 +400,14 @@ class _Craft:
                 again = new
             if change < _EXACT:
                 break
-        values = {state: value[i] for state, i in index.items()}
-        return values, {state: best[i] for state, i in index.items()}, again
+        return {state: value[i] for state, i in index.items()}, {state: best[i] for state, i in index.items()}, again
 
 
 def _read_state(item, goals, pool):
-    """(estado, lo fracturado, {posición: líneas de cada buscado que tiene}) del objeto, o None si no se sabe de qué lado es cada modificador."""
+    """(estado, lo fracturado, {posición: líneas de cada buscado que tiene}, [(lado, posición o None, nivel, si está fracturado, si se puede fracturar)]) del objeto, o None si no se sabe de qué lado es cada modificador."""
     status = {side: [_MISSING] * len(goals[side]) for side in SIDES}
     junk, extra, locked, rows = dict.fromkeys(SIDES, 0), dict.fromkeys(SIDES, 0), {side: [False] * len(goals[side]) for side in SIDES}, {}
+    each = []
     for modifier in filter(is_explicit, item.modifiers):
         side = next((s for s in SIDES if s.capitalize() in modifier.kind), None)
         if not side:
@@ -347,6 +415,7 @@ def _read_state(item, goals, pool):
                 return None
             continue
         ladder, fractured = find_ladder(modifier, pool, item.level), "Fractured" in modifier.kind
+        about = ladder.tiers[ladder.index].level if ladder else None, fractured, "Desecrated" not in modifier.kind
         for i, goal in enumerate(goals[side]):
             if status[side][i] != _MISSING:
                 continue
@@ -364,11 +433,13 @@ def _read_state(item, goals, pool):
         else:
             junk[side] += 1
             extra[side] += fractured
+            each.append((SIDES.index(side), None, *about))
             continue
         locked[side][i] = fractured
+        each.append((SIDES.index(side), i, *about))
         rows[side, i] = " / ".join(map(plain_line, modifier.lines))
     rarity = {"Normal": _NORMAL, "Magic": _MAGIC}.get(item.rarity, _RARE)
-    return ((rarity, *((tuple(status[s]), junk[s]) for s in SIDES)), tuple((tuple(locked[s]), extra[s]) for s in SIDES), rows)
+    return ((rarity, *((tuple(status[s]), junk[s]) for s in SIDES)), tuple((tuple(locked[s]), extra[s]) for s in SIDES), rows, each)
 
 
 def _fits_item(aim, item):
@@ -389,6 +460,8 @@ def choose_aim(aims, item):
 
 def _describe(craft, before, after):
     """(qué ha cambiado entre dos estados, estilo)"""
+    if after == _LOST:
+        return "stuck", "worse", []
     gained, lost, worse = [], [], []
     for number, side in enumerate(SIDES):
         for goal, old, new in zip(craft.goals[side], before[number + 1][0], after[number + 1][0]):
@@ -409,11 +482,94 @@ def _describe(craft, before, after):
 
 
 _OUTCOMES = {"gained": "You get one you want", "swapped": "You get one but lose another", "lost": "You lose one you want", "worse": "A low tier of one you want",
-             "cleared": "It removes one you do not want", "nothing": "Nothing useful"}
+             "cleared": "It removes one you do not want", "nothing": "Nothing useful", "stuck": "It falls short, and what came out stays for good"}
+
+
+_BASES = {"plain": "Plain base", "good": "Good base", "top": "Top base", "rare": "Top base", "exceptional": "Exceptional base"}
+
+
+def _least(goal, full):
+    """Desde qué valor vale, si se acepta uno peor que el que pide la build."""
+    if not goal.tiers or goal.need == full.need:
+        return ""
+    return next((f" · from {low:g} is enough" for _, low, _ in values(goal.tiers[goal.need].lines[0])), "")
+
+
+def _whittle(craft, state, each):
+    """[_Action] con Omen of Whittling: quita el modificador de menor nivel, que solo se sabe con el objeto delante. En un empate, cualquiera de ellos."""
+    loose = [mod for mod in each if not mod[3]]
+    if state[0] != _RARE or not loose or any(mod[2] is None for mod in loose):
+        return []
+    lowest = [mod for mod in loose if mod[2] == min(m[2] for m in loose)]
+    left = []
+    for number, i, *_ in lowest:
+        status, junk = state[number + 1]
+        left.append(craft._with(state, number, (status, junk - 1) if i is None else ((*status[:i], _MISSING, *status[i + 1:]), junk)))
+    found = []
+    for grade in craft.floors:
+        materials = f"{grade}Chaos Orb", "Omen of Whittling"
+        outcomes = _merge((p / len(left), new) for less in left for p, new in craft.add(less, _FLOORS[grade][1]))
+        if outcomes:
+            found.append(_Action(f"Use a {materials[0]} with an Omen of Whittling", materials, craft.cost(*materials), outcomes))
+    return found
+
+
+def _gamble(item, remake, left):
+    """Si compensa corromperlo cuando ya no se va a seguir: solo si se podría hacer otro igual con lo que queda."""
+    parts = {**_CORRUPT, **({"none": 2, "slot": 0} if item.item_class in ("Rings", "Amulets", "Belts") else {})}
+    texts = {"none": ("Nothing changes", ""), "reroll": ("Some modifiers change at random", "worse"), "enchant": ("It gains an enchantment", "better"),
+             "slot": ("It gains one more place for runes, or quality", "better")}
+    rows = [(texts[key][0], percent(part / sum(parts.values())), texts[key][1]) for key, part in parts.items() if part]
+    if left >= remake:
+        return f"You can risk a Vaal Orb: another like this takes about {amount(remake)}, and you can pay for it", "mixed", rows
+    return f"Do not corrupt it: another like this takes about {amount(remake)}, more than you have left" if left > 0 else \
+        f"Do not corrupt it: another like this takes about {amount(remake)}, and the budget is spent", "worse", rows
 
 
 def _any(names):
     return " or ".join(names) if len(names) < 3 else f"any of the {len(names)} missing"
+
+
+def share_asked(level):
+    """Qué parte de cada valor basta a ese nivel: las piezas de camino duran poco, y su mejor tier no compensa lo que cuesta."""
+    return min(1.0, max(_LEAST, _LEAST + (1 - _LEAST) * (level - _RELAXED) / (_STRICT - _RELAXED)))
+
+
+def relax(goal, share):
+    """El mismo _Goal conformándose con esa parte de su valor."""
+    if share >= 1:
+        return goal
+    wanted = None if goal.wanted is None else goal.wanted * share
+    if not goal.tiers:
+        return replace(goal, wanted=wanted)
+
+    def top(tier):
+        return next((high for _, _, high in values(tier.lines[0])), 0)
+
+    least = (goal.wanted if goal.wanted is not None else top(goal.tiers[goal.need])) * share
+    need = min(goal.need, next((i for i, tier in enumerate(goal.tiers) if top(tier) >= least), goal.need))
+    return replace(goal, wanted=wanted, need=need, level=goal.tiers[need].level)
+
+
+def judge_base(item, aim, level=0, relaxed=True):
+    """(clase de base: una de EFFORT, por qué). «level» es el nivel del personaje; sin él, cuenta el del objeto. «relaxed»: ver plan_guide."""
+    base, high = base_name(item), item.level or 100
+    share, level = share_asked(level or high) if relaxed else 1.0, min(level or high, 80)
+    goals, _, unknown = read_goals(item.item_class, base, list(aim.lines))
+    every = [relax(g, share) for side in SIDES for g in goals[side]]
+    able = sum(g.level <= high for g in every) / max(1, len(every) + len(unknown))
+    ladder = base_ladder(item.item_class, base, level)
+    # Los anillos, amuletos y cinturones se eligen por lo que dan, no por su nivel.
+    near = 1 if base == aim.base else gear_level(base) / max(1, ladder[-1][0]) if ladder else 0.75
+    quality = next((int(found[0]) for key, value in item.properties if key.startswith("Quality") and (found := re.search(r"\d+", value))), 0)
+    usual = 2 if item.item_class == "Body Armours" or item.item_class in TWO_HAND else 1
+    if able < 0.5 or near < 0.6:
+        return "plain", "only some of the modifiers can appear on it" if able < 0.5 else "there are better ones for your level"
+    if quality > 20 or item.sockets.count("S") > usual:
+        return "exceptional", "bases with this much quality or this many sockets are hard to find"
+    if able < 1 or near < 0.9:
+        return "good", "it is close to the best for your level"
+    return ("rare", "every modifier can appear on it, and bases like this are not common") if high >= _STRICT else ("top", "it is as good as you can use at your level")
 
 
 def make_guide(*request):
@@ -421,8 +577,12 @@ def make_guide(*request):
     return finish(plan_guide(*request))
 
 
-def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
-    """Calcula por partes (ver finish) la Guide de un objeto hacia una pieza del plan. «budget» son los Exalted Orbs para toda la pieza (0, sin límite) y «spent», lo ya gastado."""
+def plan_guide(item, aim, budget=0, spent=0.0, prices=None, level=0, relaxed=True, by_base=True, corrupt=True):
+    """Calcula por partes (ver finish) la Guide de un objeto hacia una pieza del plan. «budget» son los Exalted Orbs para toda la pieza (0, sin límite) y «spent», lo ya gastado.
+
+    «level» es el nivel del personaje, si se sabe. «relaxed»: conformarse con tiers peores a niveles bajos. «by_base»: insistir más cuanto mejor sea la base.
+    «corrupt»: decir si compensa corromperlo al acabar.
+    """
     base, pool = base_name(item), find_pool(item)
     if reason := next((text for flag, text in _FROZEN.items() if flag in item.flags), ""):
         return Guide("Stop: it cannot be changed any more", "worse", [f"{reason}, so no orb works on it. Start with another base."])
@@ -431,11 +591,16 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
     if "Unidentified" in item.flags:
         return Guide("Identify it first", "mixed", ["Then copy it again: the guide depends on its modifiers."])
     goals, extra, unknown = read_goals(item.item_class, base, list(aim.lines))
+    character, asked = level or item.level or 100, {}
+    share = share_asked(character) if relaxed else 1.0
+    needed = max((g.level for side in SIDES for g in goals[side]), default=1)
     level, never, later = item.level or 100, [(line, "This base cannot have it") for line in unknown], []
     never += [(g.text, "Does not fit with the rest") for g in extra]
     possible = {side: [] for side in SIDES}
     for side in SIDES:
-        for goal in goals[side]:
+        for full in goals[side]:
+            goal = relax(full, share)
+            asked[full.text] = goal, full
             if goal.level > level:
                 never.append((goal.text, f"Needs item level {goal.level}"))
             elif goal.source in ("bloodforged", "alloy"):
@@ -449,8 +614,8 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
     read = _read_state(item, possible, pool)
     if not read:
         return Guide("Copy it with Ctrl+Alt+C", "mixed", ["That text says which modifiers are prefixes and suffixes, and their tiers. The guide needs both."])
-    state, fixed, rows = read
-    notes, needed = [], max(g.level for side in SIDES for g in goals[side]) if any(goals.values()) else 1
+    state, fixed, rows, each = read
+    notes = []
     poor = len(every) * 2 < len(every) + len(never)
     if poor:
         ask = f"{aim.base}, item level {needed} or higher" if needed > level else aim.base
@@ -458,16 +623,23 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
     for side, i, goal in every:
         status = state[SIDES.index(side) + 1][0][i]
         listed.insert(len(rows) if status == _MISSING else 0, (goal.text, ("missing", "hit", "worse")[status], {
-            _HIT: f"Has {rows.get((side, i), '')}", _WORSE: "Its place is taken by a worse one", _MISSING: side.capitalize()}[status]))
+            _HIT: f"Has {rows.get((side, i), '')}", _WORSE: "Its place is taken by a worse one", _MISSING: side.capitalize() + _least(*asked[goal.text])}[status]))
     order = {"hit": 0, "worse": 1, "missing": 2, "never": 3}
     listed.sort(key=lambda row: order[row[1]])
 
-    left = budget - spent if budget else float("inf")
-    fresh = _Craft(item.item_class, base, level, possible, prices)
+    kind, reason = judge_base(item, aim, character, relaxed)
+    part, another = EFFORT[kind] if by_base else (1, 1)
+    left = budget * part - spent if budget else float("inf")
+    fresh = _Craft(item.item_class, base, level, possible, prices, None, another)
     locked = any(any(flags) or count for flags, count in fixed)
-    craft = _Craft(item.item_class, base, level, possible, prices, fixed) if locked else fresh
+    craft = _Craft(item.item_class, base, level, possible, prices, fixed, another) if locked else fresh
     if any(t.weight is None for _, _, g in every for t in g.tiers):
         notes.append("Nobody has measured the odds for this base. These are guesses.")
+    if share < 1:
+        notes.append(f"At level {character}, about {share:.0%} of each value is enough. You will replace it soon.")
+    if by_base:
+        limit = "worth your whole budget" if part == 1 else f"worth up to {amount(budget * part)} of your budget" if budget else "not worth insisting much"
+        notes.append(f"{_BASES[kind]}: {reason}. It is {limit}.")
     have, total = craft.hits(state), len(every)
 
     def solve(wanted):
@@ -476,17 +648,51 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
         again = (yield from fresh.solve(wanted, fresh.start))[2]
         return (yield from craft.solve(wanted, state, again))
 
+    def improve(wanted, costs, again, fracture):
+        """(coste, _Action, {resultado: siguiente}) de lo que solo se puede valorar con el objeto delante, si mejora lo demás; si no, None."""
+        found = []
+        if whittled := _whittle(craft, state, each):
+            found += [(action.cost + sum(p * costs.get(new, 0) for p, new in action.outcomes), action, None) for action in whittled]
+        price = craft.cost("Fracturing Orb")
+        able = [mod for mod in each if mod[4]]
+        # Calcular cada posible resultado tarda: solo si puede salir a cuenta.
+        if fracture and state[0] == _RARE and not locked and len(able) >= 4 and price < costs[state] and price <= left and costs[state] < 3 * left:
+            ways, total = {}, price
+            for number, i, *_ in able:
+                ways[number, i] = ways.get((number, i), 0) + 1 / len(able)
+            results = []
+            for (number, i), chance in ways.items():
+                lock = [((False,) * len(side[0]), 0) for side in state[1:]]
+                lock[number] = (lock[number][0], 1) if i is None else (tuple(k == i for k in range(len(lock[number][0]))), 0)
+                after = _Craft(item.item_class, base, level, possible, prices, tuple(lock), another)
+                after.odds, after._added = craft.odds, craft._added
+                locked_costs, locked_actions, _ = yield from after.solve(wanted, state, again, costs)
+                total += chance * locked_costs[state]
+                good = i is not None and state[number + 1][0][i] == _HIT
+                results.append((chance, good, possible[SIDES[number]][i].text if good else "", locked_actions[state]))
+            found.append((total, _Action("Use a Fracturing Orb", ("Fracturing Orb",), price, ()), results))
+        best = min(found, key=lambda f: f[0], default=None)
+        return best if best and best[0] < costs[state] * 0.98 else None
+
     # Cada modificador de más cuesta bastante más que el anterior: se sube hasta donde llega el presupuesto.
     chosen, beyond = None, None
     for wanted in range(have + 1, total + 1):
-        values, actions, _ = yield from solve(wanted)
-        if values[state] > left or values[state] >= 1e9:
-            beyond = wanted, values[state]
-            break
-        chosen = wanted, values[state], values, actions
+        costs, actions, again = yield from solve(wanted)
+        better = yield from improve(wanted, costs, again, False)
+        cost = better[0] if better else costs[state]
+        if cost > left or cost >= 1e9:
+            better = (yield from improve(wanted, costs, again, True)) if cost < 1e9 else None
+            if not better or better[0] > left:
+                beyond = wanted, better[0] if better else cost
+                break
+            cost = better[0]
+        chosen = wanted, cost, costs, actions, better, again
     guide = Guide("", goals=listed, notes=notes)
+    if corrupt and have and not chosen:
+        remake = (yield from fresh.solve(have, fresh.start))[2]
+        guide.gamble = _gamble(item, remake, left)
     if later:
-        notes.append("What only comes from a Bloodmark or an Alloy goes last, at the Reforging Bench.")
+        notes.append("What only comes from a Bloodmark or an Alloy goes last. An item can be reforged only once: put the Bloodmark in the same reforge as any other mark.")
     if have == total:
         guide.headline, guide.kind, guide.done = "Stop: it is done", "better", True
         notes.insert(0, "It has every modifier you can get on it. If the values are low, a Divine Orb rerolls them.")
@@ -504,8 +710,11 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
         notes.insert(1, f"It has {have} of {total}. Use “Compare with plan” to see if it is worth wearing as it is." if have else "Look for one on trade instead.")
         return guide
 
-    wanted, guide.left, values, actions = chosen
-    action = actions[state]
+    wanted, guide.left, costs, actions, better, again = chosen
+    if not better or not better[2]:
+        better = (yield from improve(wanted, costs, again, True)) or better
+        guide.left = better[0] if better else guide.left
+    action = better[1] if better else actions[state]
     guide.headline = f"Go for {wanted} of {total} modifiers"
     guide.kind = "better" if wanted == total else "mixed"
     notes.insert(0, f"About {amount(guide.left)} more on average" + (f", with {amount(left)} left. With bad luck it can be much more." if budget else ". With bad luck it can be much more."))
@@ -515,9 +724,27 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
         guide.headline, guide.kind = "Give up on this one and start over", "worse"
         notes.insert(1, f"With what it has now, another {base} gets there for less.")
         guide.step, guide.materials = (f"Get another Normal {base}, item level {level} or higher", (), craft.cost(_BASE)), (_BASE,)
-        guide.path = _path(fresh, fresh.start, values, actions) if not locked else []
+        guide.path = _path(fresh, fresh.start, costs, actions, wanted) if not locked else []
         return guide
     guide.step, guide.materials = (action.title, action.materials, action.cost), action.materials
+
+    if better and better[2]:
+        fractured = {}
+        for chance, good, text, following in better[2]:
+            row = fractured.setdefault(good, [0.0, [], {}])
+            row[0] += chance
+            row[1] += [text] if text else []
+            title = following.title if following else "Start over with another base"
+            row[2][title] = row[2].get(title, 0) + chance
+        for good, (chance, texts, nexts) in sorted(fractured.items(), reverse=True):
+            guide.outcomes.append((f"It locks one you want: {' or '.join(texts)}" if good else "It locks one you do not want", "always" if chance > 0.999 else percent(chance),
+                                   max(nexts, key=nexts.get), "better" if good else "worse"))
+        return guide
+    if action.forged:
+        success = sum(action.forged[wanted:])
+        guide.outcomes = [(f"It ends with {wanted} or more of the {total}", percent(success), "Stop, or copy it to see if more is worth it", "better"),
+                          (_OUTCOMES["stuck"], percent(1 - success), "Copy it: it may still have open places. If not, start over", "worse")]
+        return guide
 
     def then(new):
         if craft.hits(new) >= wanted:
@@ -534,21 +761,24 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None):
         group[3] += [t for t in texts if t not in group[3]]
     for kind, (chance, nexts, style, texts) in sorted(groups.items(), key=lambda g: list(_OUTCOMES).index(g[0])):
         guide.outcomes.append((_OUTCOMES[kind] + (f": {_any(texts)}" if texts else ""), "always" if chance > 0.999 else percent(chance), max(nexts, key=nexts.get), style))
-    guide.path = _path(craft, state, values, actions)
+    guide.path = _path(craft, state, costs, {**actions, state: action}, wanted)
     return guide
 
 
-def _path(craft, state, values, actions):
+def _path(craft, state, costs, actions, wanted):
     """[(paso, detalle, materiales)] desde ese estado si va saliendo bien."""
     path = []
     for _ in range(_PATH):
-        if state not in values:
+        if state not in costs:
             break
         action = actions[state]
         if not action:
             break
+        if action.forged:
+            path.append((action.title, f"To end with {wanted} · {percent(sum(action.forged[wanted:]))}", action.materials))
+            break
         # Lo que menos deja por gastar es lo que se espera conseguir; lo que lo iguala también vale.
-        good = [(chance, new) for chance, new in action.outcomes if values.get(new, 0) < values[state] - 1e-9]
+        good = [(chance, new) for chance, new in action.outcomes if costs.get(new, 0) < costs[state] - 1e-9]
         if not good:
             break
         kept = [(c, new, *_describe(craft, state, new)) for c, new in good]
@@ -575,11 +805,16 @@ def used_between(before, after, advised=()):
     ranks = {"Normal": 0, "Magic": 1, "Rare": 2}
     if before.rarity not in ranks or after.rarity not in ranks:
         return None
+    if "Corrupted" in after.flags and "Corrupted" not in before.flags:
+        return ("Vaal Orb",) if (before.rarity, before.name) == (after.rarity, after.name) else None
     old, new = _marks(before), _marks(after)
     kept = sum(min(count, new.get(mark, 0)) for mark, count in old.items())
     gone, come = sum(old.values()) - kept, sum(new.values()) - kept
     had = [m.kind for m in before.modifiers]
     kinds = {m.kind for m in after.modifiers if [n.kind for n in after.modifiers].count(m.kind) > had.count(m.kind)}
+    frozen = sum("Fractured" in m.kind for m in after.modifiers) - sum("Fractured" in m.kind for m in before.modifiers)
+    if frozen > 0 and before.rarity == after.rarity == "Rare" and before.name == after.name and gone == come:
+        return (_materials(after.item_class, after.level and after.level >= _FORGE_LEVEL)[0],) * frozen if gone else ("Fracturing Orb",)
     if before.rarity == after.rarity:
         if before.rarity == "Rare" and before.name != after.name or gone and not kept and sum(old.values()) > 1:
             return None

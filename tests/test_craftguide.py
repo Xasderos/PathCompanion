@@ -8,7 +8,7 @@ from unittest.mock import patch
 from pathcompanion.affixes import load_data, load_pool, template
 from pathcompanion.builds import parse
 from pathcompanion.craft import read_goals
-from pathcompanion.craftguide import BUDGETS, Aim, Session, _Craft, choose_aim, finish, make_guide, used_between
+from pathcompanion.craftguide import BUDGETS, EFFORT, Aim, Session, _Craft, _whittle, choose_aim, finish, judge_base, make_guide, share_asked, used_between
 from pathcompanion.crafting import Crafting
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier, parse_item
@@ -49,7 +49,14 @@ class GuideTest(unittest.TestCase):
         for _ in range(games):
             state = craft.start
             while craft.hits(state) < 2:
-                if action := actions[state]:
+                action = actions[state]
+                if action and action.forged:
+                    spent += action.cost
+                    state = (2, ((1,), 0), ((1,), 0)) if chance.random() < action.forged[2] else None
+                    if state:
+                        break
+                    spent, state = spent + craft.cost("base"), craft.start
+                elif action:
                     spent += action.cost
                     state = chance.choices([new for _, new in action.outcomes], [p for p, _ in action.outcomes])[0]
                 else:
@@ -63,7 +70,7 @@ class GuideTest(unittest.TestCase):
         for state, actions in craft.actions.items():
             self.assertTrue(all(craft.count(side) <= (3, 1, 3)[state[0]] for side in state[1:]), state)
             for action in actions:
-                self.assertAlmostEqual(sum(p for p, _ in action.outcomes), 1, msg=(state, action.title))
+                self.assertAlmostEqual(sum(action.forged or [p for p, _ in action.outcomes]), 1, msg=(state, action.title))
 
     def test_a_normal_base_starts_with_a_transmutation(self):
         guide = make_guide(ring("Normal"), aim(FIRE, LIFE))
@@ -127,6 +134,76 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(choose_aim([final, meanwhile], ring("Normal", level=15)).key, "stand-in")
 
 
+class LastResortsTest(unittest.TestCase):
+    def test_reforging_marks_only_what_is_not_wanted(self):
+        goals, _, _ = read_goals(*RING, [FIRE, LIFE])
+        craft = _Craft(*RING, 80, goals)
+        action = next(a for a in craft._find_actions((2, ((1,), 1), ((0,), 2))) if a.forged)
+        self.assertEqual(action.materials, ("Auric Gold",) * 3)
+        self.assertEqual(action.forged[0], 0)  # lo que ya tiene no se marca
+        self.assertGreater(action.forged[2], 0)
+        low = _Craft(*RING, 60, goals)
+        self.assertIn("Vermilion Gold", next(a for a in low._find_actions((2, ((1,), 1), ((0,), 2))) if a.forged).materials)
+
+    def test_nothing_fractured_can_be_reforged(self):
+        goals, _, _ = read_goals(*RING, [FIRE, LIFE])
+        craft = _Craft(*RING, 80, goals, fixed=(((True,), 0), ((False,), 0)))
+        self.assertFalse(any(a.forged for a in craft._find_actions((2, ((1,), 1), ((0,), 2)))))
+
+    def test_whittling_takes_the_lowest_level(self):
+        goals, _, _ = read_goals(*RING, [FIRE, LIFE])
+        craft = _Craft(*RING, 80, goals)
+        state = 2, ((1,), 1), ((0,), 1)
+        found = _whittle(craft, state, [(0, 0, 60, False, True), (0, None, 5, True, True), (1, None, 8, False, True)])
+        self.assertTrue(found and all(new[1][0] == (1,) for action in found for _, new in action.outcomes))  # se conserva la vida
+        self.assertEqual(_whittle(craft, state, [(0, 0, None, False, True), (1, None, 8, False, True)]), [])
+
+    def test_fracturing_needs_four_modifiers(self):
+        some = [affix("prefix", LIFE), affix("suffix", FIRE), affix("suffix", COLD)]
+        four = make_guide(ring("Rare", *some, affix("prefix", "+100 to maximum Mana", 0)), aim(FIRE, LIFE, RARITY, COLD))
+        self.assertEqual(four.materials, ("Fracturing Orb",))
+        self.assertEqual(len(four.outcomes), 2)
+        self.assertNotEqual(make_guide(ring("Rare", *some), aim(FIRE, LIFE, RARITY, COLD)).materials, ("Fracturing Orb",))
+
+    def test_corrupting_only_when_it_can_be_replaced(self):
+        done = ring("Rare", affix("prefix", LIFE), affix("suffix", FIRE))
+        self.assertIn("Do not corrupt", make_guide(done, aim(LIFE, FIRE), 10).gamble[0])
+        self.assertIn("You can risk", make_guide(done, aim(LIFE, FIRE), 2500).gamble[0])
+        self.assertIsNone(make_guide(done, aim(LIFE, FIRE), 2500, 0, None, 0, True, True, False).gamble)
+        self.assertIsNone(make_guide(ring("Normal"), aim(LIFE, FIRE), 2500).gamble)
+
+
+class LevelTest(unittest.TestCase):
+    def test_asks_for_less_at_low_levels(self):
+        self.assertEqual([share_asked(level) for level in (1, 20, 75, 100)], [0.5, 0.5, 1, 1])
+        strict, relaxed = (make_guide(ring("Normal", level=45), aim(LIFE), 0, 0, None, 40, some).left for some in (False, True))
+        self.assertLess(relaxed, strict)
+        item = ring("Rare", affix("prefix", "+60 to maximum Life", 4), affix("suffix", FIRE))
+        self.assertTrue(make_guide(item, aim(LIFE, FIRE), 0, 0, None, 30).done)
+        self.assertFalse(make_guide(item, aim(LIFE, FIRE), 0, 0, None, 90).done)
+
+    def test_better_bases_are_worth_more(self):
+        gloves = Aim("a", "Gloves", "Gloves", "Blacksteel Gauntlets", ("+100 to maximum Life",))
+
+        def grade(base, level, item_level=82, **fields):
+            return judge_base(Item("Gloves", "Normal", base, "", level=item_level, **fields), gloves, level)[0]
+
+        self.assertEqual(grade("Blacksteel Gauntlets", 90), "rare")
+        self.assertEqual(grade("Ringmail Gauntlets", 90), "plain")
+        self.assertEqual(grade("Doubled Gauntlets", 34, 40), "top")  # de las mejores a ese nivel, conformándose con menos vida
+        self.assertEqual(grade("Doubled Gauntlets", 34, 5), "plain")  # no puede salir ni esa
+        self.assertEqual(grade("Steelmail Gauntlets", 82), "good")
+        self.assertEqual(grade("Blacksteel Gauntlets", 90, sockets="S S"), "exceptional")
+        shares = [EFFORT[kind][0] for kind in ("plain", "good", "top", "rare", "exceptional")]
+        self.assertEqual(shares, sorted(shares))
+
+    def test_a_plain_base_gets_part_of_the_budget(self):
+        item = Item("Gloves", "Normal", "Ringmail Gauntlets", "", level=82)
+        wanted = Aim("a", "Gloves", "Gloves", "Blacksteel Gauntlets", ("+100 to maximum Life",))
+        self.assertIn("up to 33 ex", str(make_guide(item, wanted, 100, 0, None, 90).notes))
+        self.assertNotIn("Plain base", str(make_guide(item, wanted, 100, 0, None, 90, True, False).notes))
+
+
 class SpendingTest(unittest.TestCase):
     def test_works_out_what_was_used(self):
         life, fire, dex = affix("prefix", LIFE), affix("suffix", FIRE), JUNK[0]
@@ -139,6 +216,13 @@ class SpendingTest(unittest.TestCase):
             self.assertEqual(used_between(before, after), used)
         self.assertEqual(used_between(rare, ring("Rare", life, dex, fire), ("Greater Exalted Orb", "Omen of Dextral Exaltation")),
                          ("Greater Exalted Orb", "Omen of Dextral Exaltation"))
+
+    def test_works_out_the_last_resorts(self):
+        life, dex, strength = affix("prefix", LIFE), JUNK[0], JUNK[2]
+        rare = ring("Rare", life, dex)
+        self.assertEqual(used_between(rare, ring("Rare", affix("prefix", LIFE, state="Fractured "), dex)), ("Fracturing Orb",))
+        self.assertEqual(used_between(rare, ring("Rare", life, affix("suffix", "+5 to Strength", 0, "Fractured "))), ("Auric Gold",))
+        self.assertEqual(used_between(rare, ring("Rare", life, strength, flags=["Corrupted"])), ("Vaal Orb",))
 
     def test_another_rare_is_another_piece(self):
         other = ring("Rare", affix("prefix", LIFE), JUNK[0])
@@ -162,7 +246,7 @@ class CraftingTest(unittest.TestCase):
             SimpleNamespace(key="gear", title="Ring 1", optional=False, craft=SimpleNamespace(request=(*RING, [LIFE, FIRE], True))),
             SimpleNamespace(key="belt", title="Belt", optional=False, craft=SimpleNamespace(request=("Belts", "Heavy Belt", [LIFE], True))),
             SimpleNamespace(key="tree", title="Tree", optional=False, craft=None)])])
-        self.crafting = Crafting(lambda: SimpleNamespace(execute=self.db.execute, close=lambda: None), SimpleNamespace(load=lambda: SimpleNamespace(plan=plan)),
+        self.crafting = Crafting(lambda: SimpleNamespace(execute=self.db.execute, close=lambda: None), SimpleNamespace(load=lambda: SimpleNamespace(plan=plan, me=SimpleNamespace(level=80))),
                                  SimpleNamespace(materials=lambda done: False))
 
     def guide(self, item):
@@ -177,6 +261,8 @@ class CraftingTest(unittest.TestCase):
         return found[0]
 
     def test_follows_the_item_from_copy_to_copy(self):
+        for _ in BUDGETS:
+            self.crafting.move_budget(1)
         guide, spent, _ = self.guide(ring("Normal"))
         self.assertEqual(spent, 0)
         better = ring("Magic", affix("prefix", LIFE))
@@ -194,7 +280,7 @@ class CraftingTest(unittest.TestCase):
         slot = {"inventory_id": "Belt1", "additional_text": "Heavy Belt\n+100 to maximum Life\n+30% to Fire Resistance"}
         data = parse(json.dumps({"name": "Meta", "passives": [], "inventory_slots": [slot]}).encode())
         plan = make_plan(Build("Duelist", "", 80, {}, {}, []), data, crafting=True)
-        self.crafting._plans = SimpleNamespace(load=lambda: SimpleNamespace(plan=plan))
+        self.crafting._plans = SimpleNamespace(load=lambda: SimpleNamespace(plan=plan, me=SimpleNamespace(level=80)))
         belt = Item("Belts", "Normal", "Heavy Belt", "", level=80)
         self.assertTrue(any(a.final for a in self.crafting.aims(belt)))
         self.assertTrue(self.guide(belt)[0].step)

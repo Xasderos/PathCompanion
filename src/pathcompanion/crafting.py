@@ -7,7 +7,7 @@ import time
 from gi.repository import GLib
 
 from pathcompanion.builds import BuildError
-from pathcompanion.craftguide import BUDGETS, Aim, Session, choose_aim, plan_guide, spent_on
+from pathcompanion.craftguide import BUDGETS, EFFORT, Aim, Session, choose_aim, judge_base, plan_guide, spent_on
 from pathcompanion.market import Prices
 from pathcompanion.settings import load_settings, save_setting
 
@@ -19,6 +19,7 @@ class Crafting:
     def __init__(self, open_db, plans, market):
         self._open_db, self._plans, self._market = open_db, plans, market
         self._sessions = []  # la última usada, al final
+        self._level = 0  # el del personaje, al pedir el plan
         self.active = False  # si lo que está a la vista es una guía
 
     def _settings(self, work=load_settings):
@@ -49,10 +50,10 @@ class Crafting:
     def aims(self, item):
         """[Aim] que pide el plan para esa clase de objeto, o el motivo si no se puede saber."""
         try:
-            plan = self._plans.load().plan
+            found = self._plans.load()
         except BuildError as error:
             return str(error)
-        found = {}
+        self._level, plan, found = found.me.level, found.plan, {}
         for phase in plan.phases:
             for step in phase.steps:
                 if step.craft and step.craft.request[0] == item.item_class:
@@ -78,13 +79,15 @@ class Crafting:
     def guide(self, session, item, aim, done, wanted=lambda: True):
         """Llama a done(Guide, lo gastado, origen de los precios) cuando esté: con muchos modificadores tarda unos segundos, y se calcula a ratos para no
         detener la interfaz. Lo deja si «wanted» dice que ya no hace falta."""
-        budget = self.budget()
+        settings = self._settings()
+        budget, options = BUDGETS[settings["craft_budget"]], [bool(settings[key]) for key in ("craft_relaxed", "craft_by_base", "craft_corrupt")]
+        another = EFFORT[judge_base(item, aim, self._level, options[0])[0]][1] if options[1] else 1
 
         def start(prices):
             known = prices if isinstance(prices, Prices) else None
-            spent = spent_on(session.used, known)
+            spent = spent_on(session.used, known, another)
 
-            work = plan_guide(item, aim, budget, spent, known)
+            work = plan_guide(item, aim, budget, spent, known, self._level, *options)
 
             def advance():
                 if not wanted():
