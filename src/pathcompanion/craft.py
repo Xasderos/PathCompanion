@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from pathcompanion.affixes import group_lines, load_craft, load_data, load_pool, template, values
 from pathcompanion.equipment import ONE_HAND, TWO_HAND
+from pathcompanion.passives import gear_level
 
 SIDES = ("prefix", "suffix")
 _SIDE_OMEN = {"prefix": "Sinistral", "suffix": "Dextral"}
@@ -22,7 +23,7 @@ _RARITIES = {"common": 1, "uncommon": 4, "rare": 15, "very rare": 60, "extremely
 _BASE = "base"
 # La primera que encaja. Los precios no sirven de guía: dependen también de cuánto se usa cada cosa.
 _RARITY = [(re.compile(pattern), rarity) for pattern, rarity in (
-    (r"^Orb of (Transmutation|Augmentation)$", "common"), (r"^base$", "uncommon"),
+    (r"^Orb of (Transmutation|Augmentation)$", "common"),
     (r"^Greater Orb of ", "uncommon"), (r"^Perfect Orb of ", "very rare"),
     (r"^Chaos Orb$", "rare"), (r"^Greater Chaos ", "very rare"), (r"^Perfect Chaos ", "extremely rare"), (r"^Orb of Annulment$", "very rare"),
     (r"^(Regal|Exalted) Orb$", "uncommon"), (r"^Greater (Regal|Exalted) ", "rare"), (r"^Perfect (Regal|Exalted) ", "extremely rare"),
@@ -33,6 +34,14 @@ _RARITY = [(re.compile(pattern), rarity) for pattern, rarity in (
     (r"^(Crimson Iron|Scarlet Hide|Vermilion Gold)$", "uncommon"), (r"^(Sanguine Iron|Incurable Hide|Auric Gold)$", "very rare"),
     (r"^Omen of (Whittling|.* (Annulment|Erasure))$", "very rare"), (r"^Omen of .* Exaltation$", "rare"), (r"^Omen of .* (Crystallisation|Necromancy)$", "very rare"), (r"^Omen ", "rare"),
     (r"^(Gnawed|Preserved) ", "uncommon"), (r"^Ancient ", "extremely rare"), (r"^Divine Orb$", "very rare"))]
+# Bases que casi nunca caen o que solo salen de un sitio concreto: las «Exotic Bases» del filtro de NeverSink, que no dependen de su precio.
+_EXOTIC = {name: rarity for rarity, names in {
+    "very rare": "Aberrant Sledge|Abyssal Signet|Ancient Gauntlets|Ancient Leggings|Ancient Mail|Ancient Visor|Glacial Fortress|Heartwood Shortbow|Loaded Belt|"
+                 "Ornate Ringmail|Pearlescent Amulet|Perching Staff|Primal Markings|Primordial Blade|Reflecting Staff|Runic Fork|Sacrificial Regalia|Scarlet Pendant|"
+                 "Tenebrous Crown|Twisted Wand|Two-Stone Ring|Venerable Defender|Veridical Chain|Warding Quarterstaff|Dusk Amulet|Dusk Ring|Gloam Amulet|Gloam Ring|"
+                 "Penumbra Amulet|Penumbra Ring|Tenebrous Amulet|Tenebrous Ring|Absent Amulet|Grasping Mail|Refined Breach Ring",
+    "rare": "Biostatic Ring|Corona Amulet|Distorted Amulet|Enriched Bloodstone Amulet|Enriched Crimson Amulet|Forking Belt|Grasping Ring|Invoking Belt|Kinetic Ring|"
+            "Lament Amulet|Mnemonic Ring|Oneiric Ring|Portent Amulet|Sinew Belt|Stalking Belt|Twisted Amulet|Vitalic Ring|Breach Ring"}.items() for name in names.split("|")}
 _EFFORTS = [(100, "low"), (500, "moderate"), (2000, "high")]  # por encima, "very high"
 _WORTH = 500  # con más esfuerzo se recomienda mirar antes en trade
 _ENHANCEMENT = re.compile(r"#% increased (armour|evasion rating|energy shield)(( and |, )(armour|evasion rating|energy shield))*")
@@ -57,6 +66,7 @@ class _Way:
     gate: int  # cuántos lados tienen que acertar en el objeto mágico para seguir
     level: int
     odds: object
+    rarity: str  # la de la base con ese nivel de objeto
     total: float | None = None  # de conseguirlo todo en un intento, sin descartar bases
     keep: float = 0  # de que la base merezca seguir
     success: float = 0  # de seguir y completarla
@@ -85,6 +95,27 @@ def percent(chance):
 
 def _rarity(name):
     return next((rarity for pattern, rarity in _RARITY if pattern.search(name)), "very rare")
+
+
+def base_rarity(base, level, quality=0, extra=False):
+    """(rareza de una base sin modificadores, por qué), en la misma escala que los materiales y sin mirar su precio.
+
+    «level» es el nivel de objeto; «extra», si tiene más huecos de runa de los normales. Los umbrales son nuestros: GGG no publica las probabilidades.
+    """
+    scale, asked = list(_RARITIES), gear_level(base)
+    late, last = level >= 65 or asked >= 65, level >= 82 or asked >= 80
+    found = [(late + last, "it only drops in the hardest areas" if last else "it only drops in endgame" if late else "it drops almost everywhere")]
+    if base in _EXOTIC:
+        found.append((scale.index(_EXOTIC[base]), "this type of base hardly ever drops"))
+    if base.startswith(("Runeforged ", "Runemastered ")):
+        found.append((scale.index("rare"), "it has to be made at the Verisium Anvil"))
+    if extra or quality > 20:
+        found.append((scale.index("very rare" if extra or quality >= 27 else "rare"), "it dropped with more rune slots than usual" if extra else "it dropped with more than 20% quality"))
+    most, reason = max(found, key=lambda f: f[0])
+    # Dos rarezas a la vez casi no se ven.
+    if sum(step >= scale.index("rare") for step, _ in found[1:]) > 1:
+        most = min(len(scale) - 1, most + 1)
+    return scale[most], reason
 
 
 def _amount(count):
@@ -234,6 +265,11 @@ def _materials(item_class, great):
     return "Incurable Hide" if great else "Scarlet Hide", "Bloodvial of Eldra", "Collarbone" if item_class == "Belts" else "Rib"
 
 
+def base_price(rarity, prices):
+    """Lo que se cuenta por una base de esa rareza, en lugar de su precio de mercado: lo mismo que por un material igual de raro que un Exalted Orb."""
+    return prices.base * _RARITIES[rarity] / _RARITIES[_rarity("Exalted Orb")]
+
+
 def _measure(way, goals, crafted, prices):
     """Rellena las probabilidades de «way» y lo que se gasta de media si se empieza de nuevo en cada fallo."""
     magic_floor, rare_floor = _FLOORS[way.magic][0], _FLOORS[way.rare][1]
@@ -278,9 +314,9 @@ def _measure(way, goals, crafted, prices):
     elif way.gate:
         uses[exalt] = way.keep * max(0, room - (not way.chosen))
     way.uses = {name: count / way.success for name, count in uses.items() if count}
-    way.effort = sum(count * _RARITIES[_rarity(name)] for name, count in way.uses.items())
+    way.effort = sum(count * _RARITIES[way.rarity if name == _BASE else _rarity(name)] for name, count in way.uses.items())
     if prices:
-        each = {name: prices.base if name == _BASE else prices.of(name) for name in way.uses}
+        each = {name: base_price(way.rarity, prices) if name == _BASE else prices.of(name) for name in way.uses}
         if None not in each.values():
             way.cost = sum(count * each[name] for name, count in way.uses.items())
 
@@ -299,7 +335,7 @@ def _choose(item_class, base, goals, needed, crafted, prices):
         loose = {g.side for g in everything if g is not chosen and not g.source}
         if gate > len(loose) or loose and not gate or not loose and (magic or rare or omens):
             return None
-        result = _Way(chosen, essence, magic, rare, omens, 0 if not loose else gate, level, odds)
+        result = _Way(chosen, essence, magic, rare, omens, 0 if not loose else gate, level, odds, base_rarity(base, level)[0])
         _measure(result, goals, crafted, prices)
         return result
 
@@ -446,7 +482,7 @@ def craft(item_class, base, lines, exact=True, prices=None):
     left = f". Not counting {', '.join(apart[:-1])}{' or ' if len(apart) > 1 else ''}{apart[-1]}" if apart else ""
     recipe.summary = f"Effort: {next((name for limit, name in _EFFORTS if way.effort < limit), 'very high')}"
     if way.cost is not None:
-        recipe.summary += f". Costs about {prices.text(way.cost)} on average, counting each base as {prices.text(prices.base)}"
+        recipe.summary += f". Costs about {prices.text(way.cost)} on average, counting each base as {prices.text(base_price(way.rarity, prices))} for its rarity"
     elif prices:
         recipe.summary += ". No cost estimate: poe.ninja has no price for some of the materials"
     recipe.summary += left
@@ -455,6 +491,6 @@ def craft(item_class, base, lines, exact=True, prices=None):
     elif not apart:
         recipe.summary += ". Worth crafting yourself"
     recipe.steps.insert(0, ("Gather, on average" + (", starting over with another base when it fails" if loose else ""),
-                            " · ".join(f"{_amount(count)} × {name if name != _BASE else base} ({_rarity(name)})" for name, count in way.uses.items())))
+                            " · ".join(f"{_amount(count)} × {name if name != _BASE else base} ({way.rarity if name == _BASE else _rarity(name)})" for name, count in way.uses.items())))
     recipe.materials.insert(0, tuple(name for name in way.uses if name != _BASE))
     return recipe

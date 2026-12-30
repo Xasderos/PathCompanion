@@ -750,7 +750,7 @@ class MainWindow(Adw.ApplicationWindow):
                        "Adds the crafting steps and their odds to the rare items in the plan, and a step-by-step guide when you inspect an item."),
                 choice("craft_budget", "Crafting budget per item", [f"{value:,} Exalted Orbs" if value else "No limit" for value in BUDGETS]),
                 switch("craft_relaxed", "Settle for less at low levels", "The crafting guide accepts lower tiers while you level, because you will replace the item soon."),
-                switch("craft_by_base", "Spend more on better bases", "The crafting guide uses your whole budget on good bases and only part of it on plain ones."),
+                switch("craft_by_base", "Spend more on rarer bases", "The crafting guide uses your whole budget on rare bases and only part of it on common ones. Market prices do not count."),
                 switch("craft_corrupt", "Say when to corrupt", "When an item is finished, the crafting guide says whether a Vaal Orb is worth the risk."),
                 switch("craft_by_price", "Choose recipes by price",
                        "Uses poe.ninja to find the cheapest recipe and its cost. Otherwise recipes use the materials that are easiest to find yourself."),

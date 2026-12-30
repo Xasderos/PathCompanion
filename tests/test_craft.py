@@ -133,7 +133,7 @@ class CostTest(unittest.TestCase):
 
     def test_guaranteed_piece_costs_its_materials(self):
         recipe = craft("Helmets", "Rusted Greathelm", ["+125 to maximum Life"], prices=self.prices())
-        self.assertIn("Costs about 2.2 ex on average", recipe.summary)
+        self.assertIn("Costs about 1.4 ex on average, counting each base as 0.25 ex for its rarity", recipe.summary)
 
     def test_prices_change_the_recipe(self):
         dear, cheap = (craft(*RING, self.LINES, prices=self.prices(Omen_of_Sinistral_Exaltation=p, Omen_of_Dextral_Exaltation=p)) for p in (1000, 0))

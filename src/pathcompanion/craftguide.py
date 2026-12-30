@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import base_name, find_ladder, find_pool, is_explicit, load_craft, template, values
-from pathcompanion.craft import (_BASE, _FLOORS, _GNAWED_LEVEL, _LORD_OMEN, _RARITIES, _SIDE_OMEN, SIDES, _essences_for, _materials, _Odds, _rarity, _reaches,
+from pathcompanion.craft import (_BASE, _FLOORS, _GNAWED_LEVEL, _LORD_OMEN, _RARITIES, _SIDE_OMEN, SIDES, _essences_for, _materials, _Odds, _rarity, _reaches, base_rarity,
                                  percent, read_goals)
 from pathcompanion.equipment import TWO_HAND
 from pathcompanion.item import plain_line
@@ -26,8 +26,8 @@ _SLICE = 100  # estados que se calculan entre una pausa y otra
 _FORGE_LEVEL = 65  # desde este nivel de objeto, los materiales básicos de la forja no valen
 _CORRUPT = {"none": 1, "reroll": 1, "enchant": 1, "slot": 1}  # partes iguales: estimación de la comunidad, GGG no lo publica
 _RELAXED, _STRICT, _LEAST = 20, 75, 0.5  # hasta un nivel basta con la mitad de cada valor; desde el otro, se pide entero
-# Cuánto merece la pena insistir en una base: (qué parte del presupuesto, lo que cuesta encontrar otra, en Exalted Orbs).
-EFFORT = {"plain": (1 / 3, 0.5), "good": (2 / 3, 1), "top": (1, 1), "rare": (1, 4), "exceptional": (1, 15)}
+# Qué parte del presupuesto merece una base según su rareza (craft.base_rarity). Una que no sirve para esto, por rara que sea, solo la primera.
+SHARES = {"common": 1 / 3, "uncommon": 2 / 3, "rare": 1, "very rare": 1, "extremely rare": 1}
 _PATH = 10  # pasos que se adelantan como mucho
 
 
@@ -68,7 +68,7 @@ class _Action:
 
 def _worth(name, prices):
     if prices:
-        value = prices.base if name == _BASE else prices.of(name)
+        value = prices.of(name)
         if value is not None:
             return value / prices.base
     return _RARITIES[_rarity(name)] / _RARITIES[_rarity("Exalted Orb")]
@@ -485,8 +485,6 @@ _OUTCOMES = {"gained": "You get one you want", "swapped": "You get one but lose 
              "cleared": "It removes one you do not want", "nothing": "Nothing useful", "stuck": "It falls short, and what came out stays for good"}
 
 
-_BASES = {"plain": "Plain base", "good": "Good base", "top": "Top base", "rare": "Top base", "exceptional": "Exceptional base"}
-
 
 def _least(goal, full):
     """Desde qué valor vale, si se acepta uno peor que el que pide la build."""
@@ -552,7 +550,10 @@ def relax(goal, share):
 
 
 def judge_base(item, aim, level=0, relaxed=True):
-    """(clase de base: una de EFFORT, por qué). «level» es el nivel del personaje; sin él, cuenta el del objeto. «relaxed»: ver plan_guide."""
+    """(rareza de la base, por qué, qué parte del presupuesto merece, lo que cuesta encontrar otra en Exalted Orbs, por qué no sirve o "").
+
+    Cuenta lo rara que es, nunca su precio de mercado. «level» es el nivel del personaje; sin él, el del objeto. «relaxed»: ver plan_guide.
+    """
     base, high = base_name(item), item.level or 100
     share, level = share_asked(level or high) if relaxed else 1.0, min(level or high, 80)
     goals, _, unknown = read_goals(item.item_class, base, list(aim.lines))
@@ -560,16 +561,12 @@ def judge_base(item, aim, level=0, relaxed=True):
     able = sum(g.level <= high for g in every) / max(1, len(every) + len(unknown))
     ladder = base_ladder(item.item_class, base, level)
     # Los anillos, amuletos y cinturones se eligen por lo que dan, no por su nivel.
-    near = 1 if base == aim.base else gear_level(base) / max(1, ladder[-1][0]) if ladder else 0.75
+    near = gear_level(base) / max(1, ladder[-1][0]) if ladder and base != aim.base else 1
     quality = next((int(found[0]) for key, value in item.properties if key.startswith("Quality") and (found := re.search(r"\d+", value))), 0)
     usual = 2 if item.item_class == "Body Armours" or item.item_class in TWO_HAND else 1
-    if able < 0.5 or near < 0.6:
-        return "plain", "only some of the modifiers can appear on it" if able < 0.5 else "there are better ones for your level"
-    if quality > 20 or item.sockets.count("S") > usual:
-        return "exceptional", "bases with this much quality or this many sockets are hard to find"
-    if able < 1 or near < 0.9:
-        return "good", "it is close to the best for your level"
-    return ("rare", "every modifier can appear on it, and bases like this are not common") if high >= _STRICT else ("top", "it is as good as you can use at your level")
+    rarity, reason = base_rarity(base, high, quality, item.sockets.count("S") > usual)
+    useless = "only some of the modifiers can appear on it" if able < 0.5 else "there are much better ones for your level" if near < 0.6 else ""
+    return rarity, reason, SHARES["common"] if useless else SHARES[rarity], _RARITIES[rarity] / _RARITIES[_rarity("Exalted Orb")], useless
 
 
 def make_guide(*request):
@@ -627,8 +624,8 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None, level=0, relaxed=Tru
     order = {"hit": 0, "worse": 1, "missing": 2, "never": 3}
     listed.sort(key=lambda row: order[row[1]])
 
-    kind, reason = judge_base(item, aim, character, relaxed)
-    part, another = EFFORT[kind] if by_base else (1, 1)
+    rarity, reason, part, another, useless = judge_base(item, aim, character, relaxed)
+    part = part if by_base else 1
     left = budget * part - spent if budget else float("inf")
     fresh = _Craft(item.item_class, base, level, possible, prices, None, another)
     locked = any(any(flags) or count for flags, count in fixed)
@@ -639,7 +636,7 @@ def plan_guide(item, aim, budget=0, spent=0.0, prices=None, level=0, relaxed=Tru
         notes.append(f"At level {character}, about {share:.0%} of each value is enough. You will replace it soon.")
     if by_base:
         limit = "worth your whole budget" if part == 1 else f"worth up to {amount(budget * part)} of your budget" if budget else "not worth insisting much"
-        notes.append(f"{_BASES[kind]}: {reason}. It is {limit}.")
+        notes.append(f"{rarity.capitalize()} base: {reason}{f', but {useless}' if useless else ''}. It is {limit}.")
     have, total = craft.hits(state), len(every)
 
     def solve(wanted):

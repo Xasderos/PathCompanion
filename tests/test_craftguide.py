@@ -8,7 +8,7 @@ from unittest.mock import patch
 from pathcompanion.affixes import load_data, load_pool, template
 from pathcompanion.builds import parse
 from pathcompanion.craft import read_goals
-from pathcompanion.craftguide import BUDGETS, EFFORT, Aim, Session, _Craft, _whittle, choose_aim, finish, judge_base, make_guide, share_asked, used_between
+from pathcompanion.craftguide import BUDGETS, SHARES, Aim, Session, _Craft, _whittle, choose_aim, finish, judge_base, make_guide, share_asked, used_between
 from pathcompanion.crafting import Crafting
 from pathcompanion.db import open_database
 from pathcompanion.item import Item, Modifier, parse_item
@@ -182,26 +182,44 @@ class LevelTest(unittest.TestCase):
         self.assertTrue(make_guide(item, aim(LIFE, FIRE), 0, 0, None, 30).done)
         self.assertFalse(make_guide(item, aim(LIFE, FIRE), 0, 0, None, 90).done)
 
-    def test_better_bases_are_worth_more(self):
+    def test_rarer_bases_are_worth_more(self):
         gloves = Aim("a", "Gloves", "Gloves", "Blacksteel Gauntlets", ("+100 to maximum Life",))
 
-        def grade(base, level, item_level=82, **fields):
-            return judge_base(Item("Gloves", "Normal", base, "", level=item_level, **fields), gloves, level)[0]
+        def judge(base, level, item_level=82, **fields):
+            return judge_base(Item("Gloves", "Normal", base, "", level=item_level, **fields), gloves, level)
 
-        self.assertEqual(grade("Blacksteel Gauntlets", 90), "rare")
-        self.assertEqual(grade("Ringmail Gauntlets", 90), "plain")
-        self.assertEqual(grade("Doubled Gauntlets", 34, 40), "top")  # de las mejores a ese nivel, conformándose con menos vida
-        self.assertEqual(grade("Doubled Gauntlets", 34, 5), "plain")  # no puede salir ni esa
-        self.assertEqual(grade("Steelmail Gauntlets", 82), "good")
-        self.assertEqual(grade("Blacksteel Gauntlets", 90, sockets="S S"), "exceptional")
-        shares = [EFFORT[kind][0] for kind in ("plain", "good", "top", "rare", "exceptional")]
-        self.assertEqual(shares, sorted(shares))
+        def rarity(*request, **fields):
+            return judge(*request, **fields)[0]
+
+        self.assertEqual(rarity("Doubled Gauntlets", 34, 40), "common")
+        self.assertEqual(rarity("Steelmail Gauntlets", 70, 70), "uncommon")
+        self.assertEqual(rarity("Blacksteel Gauntlets", 90), "rare")
+        self.assertEqual(rarity("Ancient Gauntlets", 90), "very rare")
+        self.assertEqual(rarity("Doubled Gauntlets", 34, 40, sockets="S S"), "very rare")
+        self.assertEqual(rarity("Ancient Gauntlets", 90, sockets="S S"), "extremely rare")
+        self.assertEqual(rarity("Doubled Gauntlets", 34, 40, properties=[("Quality", "+23%")]), "rare")
+        self.assertLess(judge("Doubled Gauntlets", 34, 40)[3], judge("Blacksteel Gauntlets", 90)[3])
+        self.assertEqual(list(SHARES.values()), sorted(SHARES.values()))
+
+    def test_a_rare_base_that_does_not_help_is_not_worth_it(self):
+        found = judge_base(Item("Gloves", "Normal", "Doubled Gauntlets", "", level=5, sockets="S S"), Aim("a", "Gloves", "Gloves", "Blacksteel Gauntlets", ("+100 to maximum Life",)), 34)
+        self.assertEqual((found[0], found[2]), ("very rare", SHARES["common"]))
+        self.assertTrue(found[4])
+
+    def test_market_prices_do_not_change_the_base(self):
+        class Dear(dict):
+            def get(self, name, default=None):
+                return 1000.0
+
+        costs = [make_guide(ring("Rare", *JUNK), aim(FIRE, COLD), 0, 0, prices).step for prices in (None, Prices(Dear(), "exalted", {"exalted": 1}, "poe.ninja"))]
+        self.assertEqual(costs[0][2], judge_base(ring("Rare", *JUNK), aim(FIRE, COLD))[3])
+        self.assertEqual(_Craft(*RING, 80, read_goals(*RING, [FIRE])[0], Prices(Dear(), "exalted", {"exalted": 1}, "x"), None, 7).cost("base"), 7)
 
     def test_a_plain_base_gets_part_of_the_budget(self):
         item = Item("Gloves", "Normal", "Ringmail Gauntlets", "", level=82)
         wanted = Aim("a", "Gloves", "Gloves", "Blacksteel Gauntlets", ("+100 to maximum Life",))
         self.assertIn("up to 33 ex", str(make_guide(item, wanted, 100, 0, None, 90).notes))
-        self.assertNotIn("Plain base", str(make_guide(item, wanted, 100, 0, None, 90, True, False).notes))
+        self.assertNotIn("up to 33 ex", str(make_guide(item, wanted, 100, 0, None, 90, True, False).notes))
 
 
 class SpendingTest(unittest.TestCase):

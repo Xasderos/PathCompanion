@@ -7,7 +7,7 @@ import time
 from gi.repository import GLib
 
 from pathcompanion.builds import BuildError
-from pathcompanion.craftguide import BUDGETS, EFFORT, Aim, Session, choose_aim, judge_base, plan_guide, spent_on
+from pathcompanion.craftguide import BUDGETS, Aim, Session, choose_aim, judge_base, plan_guide, spent_on
 from pathcompanion.market import Prices
 from pathcompanion.settings import load_settings, save_setting
 
@@ -81,7 +81,7 @@ class Crafting:
         detener la interfaz. Lo deja si «wanted» dice que ya no hace falta."""
         settings = self._settings()
         budget, options = BUDGETS[settings["craft_budget"]], [bool(settings[key]) for key in ("craft_relaxed", "craft_by_base", "craft_corrupt")]
-        another = EFFORT[judge_base(item, aim, self._level, options[0])[0]][1] if options[1] else 1
+        another = judge_base(item, aim, self._level, options[0])[3]
 
         def start(prices):
             known = prices if isinstance(prices, Prices) else None

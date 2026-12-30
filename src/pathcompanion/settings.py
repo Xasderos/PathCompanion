@@ -50,7 +50,7 @@ DEFAULTS = {
     "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade, y guiar paso a paso al inspeccionar un objeto
     "craft_budget": 3,   # presupuesto de la guía para cada pieza: posición en craftguide.BUDGETS
     "craft_relaxed": 1,  # en la guía, conformarse con tiers peores a niveles bajos
-    "craft_by_base": 1,  # y gastar más del presupuesto cuanto mejor sea la base
+    "craft_by_base": 1,  # y gastar más del presupuesto cuanto más rara sea la base
     "craft_corrupt": 1,  # y decir, al acabar, si compensa corromperlo
     "import_goal": 1,    # al importar una build de Path of Building, marcarla como objetivo
     "import_stages": 1,  # juntar sus etapas para subir de nivel en el mismo archivo

@@ -424,7 +424,7 @@ Las piezas raras del plan llevan, además del botón de trade, «How to craft it
 - «Effort» resume el esfuerzo (low, moderate, high o very high) y «Gather, on average» dice cuántos materiales hacen falta de media, con la rareza de cada uno. Supone empezar con otra base en cada fallo. Desde «high» recomienda mirar antes el botón de trade.
 - **La escala de rareza es nuestra**, porque GGG no publica con qué frecuencia aparece cada material: common 1, uncommon 4, rare 15, very rare 60 y extremely rare 250. El esfuerzo es bajo hasta 100, moderado hasta 500 y alto hasta 2000. Está al principio de `craft.py`.
 - La profanación cuenta como un solo intento. No se cuentan reforjar, los Bloodmarks ni las aleaciones; el resumen lo avisa.
-- Con «Choose recipes by price» (desactivado) elige la más barata según poe.ninja y añade el coste medio. Cuenta 1 Exalted Orb por base, porque su precio no está allí.
+- Con «Choose recipes by price» (desactivado) elige la más barata según poe.ninja y añade el coste medio. Las bases cuentan por su rareza y no por su precio de mercado (ver «[Cuánto pedir según el nivel y la base](#cuánto-pedir-según-el-nivel-y-la-base)»).
 - Los pesos son estimaciones de la comunidad. Si faltan para esa base, como en varias armas, la receta sale sin probabilidades ni esfuerzo.
 - Siempre parte de una base nueva. Para seguir con un objeto que ya tienes, usa la [guía paso a paso](#guía-paso-a-paso-con-el-objeto-copiado). No fabrica únicos, joyas, frascos ni «charms».
 - La Reforging Bench y los Bloodmarks llegaron con la versión 1.0. Los datos son de la 1.0.1.
@@ -460,16 +460,17 @@ Usa el material en el juego y **vuelve a copiar el objeto**: la guía se abre so
 #### Cuánto pedir según el nivel y la base
 
 - **A niveles bajos basta con menos.** La guía acepta tiers peores según tu nivel: la mitad del valor que pide el plan hasta el nivel 20, cada vez más después y el valor entero desde el 75. Cada modificador dice desde qué valor basta. Se cambia con «Settle for less at low levels».
-- **Las bases mejores merecen más intentos.** Se cambia con «Spend more on better bases»:
+- **Las bases más raras merecen más intentos.** Se valoran por lo difícil que es encontrarlas, nunca por su precio de mercado, con la misma escala que los materiales. Se cambia con «Spend more on rarer bases»:
 
-| Base | Cuándo | Presupuesto | Lo que cuenta empezar otra |
+| Rareza | Qué bases | Presupuesto | Lo que cuenta otra igual |
 |---|---|---|---|
-| Plain | Hay bases bastante mejores para tu nivel, o no puede salir la mitad de lo que pides | Un tercio | 0,5 ex |
-| Good | Se acerca a la mejor para tu nivel | Dos tercios | 1 ex |
-| Top | Tan buena como la que puedes llevar, y puede salir todo | Entero | 1 ex, o 4 ex con nivel de objeto 75 o más |
-| Exceptional | Además tiene más huecos de runa de lo normal o más de un 20 % de calidad | Entero | 15 ex |
+| Common | Las que caen en cualquier zona | Un tercio | 0,25 ex |
+| Uncommon | Nivel de objeto o nivel exigido de 65 o más | Dos tercios | 1 ex |
+| Rare | Nivel de objeto 82 o más, o nivel exigido de 80; las que solo salen de un sitio concreto; las hechas en el Verisium Anvil; más de un 20 % de calidad | Entero | 3,75 ex |
+| Very rare | Las que casi nunca caen, como Dusk Ring o Ancient Gauntlets; un hueco de runa de más; un 27 % de calidad | Entero | 15 ex |
+| Extremely rare | Dos de esas cosas a la vez | Entero | 62,5 ex |
 
-Cuanto más cuesta encontrar otra base, más insiste la guía en arreglar la que tienes en vez de abandonarla. Los umbrales y las cifras son nuestros: están al principio de `craftguide.py`.
+Una base que no sirve para la pieza (no puede salir la mitad de lo que pides o hay otras mucho mejores para tu nivel) se queda en un tercio, por rara que sea. Cuanto más rara es, más insiste la guía en arreglarla en vez de abandonarla. Qué tipos de base son raros sale de la lista «Exotic Bases» del filtro de NeverSink; los umbrales son nuestros, porque GGG no publica las probabilidades. Están en `base_rarity`, en `craft.py`.
 
 #### Fracturar, reforjar, Whittling y corromper
 
