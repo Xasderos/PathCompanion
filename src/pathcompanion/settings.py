@@ -29,7 +29,7 @@ DEFAULTS = {
     "gem_level": 20,     # hasta qué nivel cuenta el plan con subir las gemas de habilidad, para los atributos que exigen
     "judge": 1,          # al inspeccionar, ofrecer la comparación con el plan hacia la build objetivo
     "kept_items": 1,     # ofrecer guardar los objetos inspeccionados que encajan en el plan, y contar con ellos en él
-    "compare_first": 0,  # comparación que se ve de entrada: 0 ninguna, 1 con el plan, 2 con lo equipado
+    "compare_first": 0,  # lo que se ve de entrada: 0 nada, 1 la comparación con el plan, 2 con lo equipado, 3 la guía de fabricación
     "plan_horizontal": 0, # posición del panel del plan, como la del otro
     "plan_vertical": 0,
     "plan_follow": 1,    # el .build del plan enseña la fase por la que se va y se pone al día con ella
@@ -47,7 +47,8 @@ DEFAULTS = {
     "plan_runes": 1,     # incluir en el plan las runas, con unas baratas mientras tanto
     "plan_anoints": 1,   # incluir en el plan la unción del amuleto, con unas baratas mientras tanto
     "gear_match": 90,    # qué parte (%) de cada modificador que pide la build basta para dar por conseguida una pieza rara
-    "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade
+    "crafting": 1,       # explicar cómo fabricar las piezas raras del plan, además de buscarlas en trade, y guiar paso a paso al inspeccionar un objeto
+    "craft_budget": 3,   # presupuesto de la guía para cada pieza: posición en craftguide.BUDGETS
     "import_goal": 1,    # al importar una build de Path of Building, marcarla como objetivo
     "import_stages": 1,  # juntar sus etapas para subir de nivel en el mismo archivo
     "import_notes": 1,   # e incluir las notas del autor
@@ -55,7 +56,7 @@ DEFAULTS = {
     "import_plan": 0,    # y guardar también el plan hacia ella como .build
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
-LIMITS = {"toggle": (0, 2), "compare_first": (0, 2), "horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
+LIMITS = {"toggle": (0, 2), "compare_first": (0, 3), "craft_budget": (0, 8), "horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
           "mark_best": (0, 6), "trade_status": (0, 2), "filter_level": (0, 6), "phase_points": (3, 40), "plan_ahead": (0, 20), "resist_goal": (0, 75), "lineage_level": (1, 100), "gear_match": (50, 100),
           "hard_uniques": (0, 3), "unique_options": (0, 5),
           "third_socket": (1, 100), "fourth_socket": (1, 100), "fifth_socket": (1, 100), "main_gems": (1, 5), "gem_level": (1, 20)}

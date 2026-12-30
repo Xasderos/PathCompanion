@@ -303,13 +303,14 @@ def price_view(market, item, resized=lambda: None):
     return box if market.price(item, arrived) else None
 
 
-def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None, keep=None, weapons=None):
+def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None, keep=None, weapons=None, guide=None):
     """Los botones para comparar el objeto y lo que se elija ver, o None si no es equipo.
 
     «equipped» es None si no hay personaje, y «judge» (ver verdict_view), si no se compara con el plan. «checks» dice por hueco qué
     impediría llevar todo el equipo (ver verdict.wear_checks); puede tardar. «save» guarda el objeto
-    en un hueco. «first» es la comparación que se ve de entrada: 0 ninguna, 1 la del plan, 2 la del equipo.
+    en un hueco. «first» es lo que se ve de entrada: 0 nada, 1 la comparación con el plan, 2 la del equipo, 3 la guía de fabricación.
     «keep» permite guardarlo para el plan (ver verdict_view). «weapons» devuelve [damage.Placement], para lo que va en las manos.
+    «guide» crea la guía de fabricación (craftview.guide_view), o es None si no se ofrece.
     """
     slots = equipment.possible_slots(item.item_class)
     if not slots:
@@ -322,10 +323,13 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
         buttons.append(plan)
     buttons.append(gear)
     arms = Gtk.ToggleButton(label="Compare weapons", tooltip_text="Shows the damage of each skill with the item in either hand of every weapon set")
-    choices = [plan, gear, arms]
+    craft = Gtk.ToggleButton(label="Craft it", tooltip_text="Shows how to turn this item into one your build wants, step by step. Copy it again after each step.")
+    choices = [plan, gear, arms, craft]
     if weapons and equipped is not None and slots[0].startswith("Weapon"):
         buttons.append(arms)
     box.append(buttons)
+    if guide:
+        box.append(craft)
     box.append(area)
 
     def draw():
@@ -333,6 +337,8 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
             content = _gear_view(item, slots, equipped, checks, save, lambda: gear.set_active(False), resized)
         elif arms.get_active():
             content = weapons_view(weapons, resized)
+        elif craft.get_active():
+            content = guide(resized)
         else:
             content = column(6)
             if plan.get_active():
@@ -354,6 +360,8 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
         plan.set_active(True)
     elif first == 2:
         gear.set_active(True)
+    elif first == 3 and guide:
+        craft.set_active(True)
     for button in choices:
         button.connect("toggled", toggled)
     draw()

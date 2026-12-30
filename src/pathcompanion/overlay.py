@@ -18,6 +18,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
 from pathcompanion import equipment, pictures
 from pathcompanion.builds import BuildError
 from pathcompanion.clipboard import CopyWatcher, KeyPressGate, read_once
+from pathcompanion.crafting import Crafting
+from pathcompanion.craftview import guide_view
 from pathcompanion.db import IS_WORKTREE, ROOT, open_database
 from pathcompanion.filterupdate import FilterUpdates
 from pathcompanion.goal import Plans, price_recipe
@@ -50,6 +52,7 @@ class Companion(Adw.Application):
         self.pictures = pictures.Pictures(open_db, self.market, client) if not market else None
         pictures.use(self.pictures)
         self.plans = Plans(open_db)
+        self.crafting = Crafting(open_db, self.plans, self.market)
         self.filter_updates = FilterUpdates(open_db, client, lambda: self.plans.filter_state()[0] == "own", self._filter_updated)
         self._gates = {command: KeyPressGate() for command in ("inspect", "equip", "plan")}
         self._watcher = CopyWatcher(self.copied)
@@ -151,8 +154,9 @@ class Companion(Adw.Application):
             if command == "plan":  # no lee el portapapeles
                 self.toggle_plan()
                 return 0
+            # Con la guía de fabricación a la vista, el atajo lee el objeto otra vez; si no ha cambiado, cierra el panel.
             toggle = self._settings()["toggle"]
-            if command == "inspect" and self._is_panel and toggle == 1:  # cerrar no lee el portapapeles
+            if command == "inspect" and self._is_panel and toggle == 1 and not self.crafting.active:  # cerrar no lee el portapapeles
                 self.hide()
                 return 0
             item, raw = self._read_item()
@@ -219,12 +223,15 @@ class Companion(Adw.Application):
             self.show(message_view(self.equip(item, raw, slot)))
             self._shown = "inspect", [], raw  # el mismo atajo cierra también este aviso
 
+        first = 3 if self.resumes(item, settings) else settings["compare_first"]
         view = item_view(item, warning, search, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, search, settings) if can_search(item, search.entries) else None,
                          comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, lambda: self.plans.wear_checks(item), save,
-                                         settings["compare_first"], self._fit_window, self.keeper(item, raw) if settings["kept_items"] else None,
-                                         lambda: self.plans.weapon_placements(item)))
+                                         first, self._fit_window, self.keeper(item, raw) if settings["kept_items"] else None,
+                                         lambda: self.plans.weapon_placements(item), self.guide(item, settings, True)))
         self.show(view, lambda: self._open_in_window(raw, search))
+        if first == 3 and self.crafting.available(item, settings):
+            self._keep_guide()  # al enseñarlo se había reiniciado
 
     def _fit_window(self):
         # GTK no agranda sola una ventana ya visible cuando crece su contenido.
@@ -246,6 +253,24 @@ class Companion(Adw.Application):
             return self.plans.load().judge(item)
         except BuildError as error:
             return str(error)
+
+    def resumes(self, item, settings):
+        """Si el objeto continúa una pieza que se está fabricando: su guía se enseña sin tener que pedirla."""
+        return self.crafting.available(item, settings) and self.crafting.resume(item)
+
+    def guide(self, item, settings, panel=False):
+        """Lo que necesita itemview.comparison_view para enseñar la guía de fabricación, o None si no se ofrece."""
+        def opened(resized):
+            if panel:
+                self._keep_guide()
+            return guide_view(self.crafting, item, resized)
+
+        return opened if self.crafting.available(item, settings) else None
+
+    def _keep_guide(self):
+        """El panel queda hasta que se cierre, porque se consulta mientras se fabrica, y su atajo vuelve a leer el objeto."""
+        self.crafting.active, self._hide_after = True, None
+        self._stop_timer()
 
     def keeper(self, item, raw):
         """Lo que necesita itemview.verdict_view para guardar un objeto en el plan."""
@@ -501,7 +526,7 @@ class Companion(Adw.Application):
     def hide(self):
         self._stop_timer()
         self._release_mouse()
-        self._shown, self._is_panel = None, False
+        self._shown, self._is_panel, self.crafting.active = None, False, False
         if self._window:
             window, self._window = self._window, None
             release(window)

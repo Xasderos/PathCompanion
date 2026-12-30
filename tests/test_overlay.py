@@ -59,6 +59,15 @@ class ShortcutTest(unittest.TestCase):
         self.app.do_command_line(SimpleNamespace(get_arguments=lambda: ["pathcompanion", *command]))
         return self.app._window is not None
 
+    def test_with_the_crafting_guide_open_the_shortcut_reads_again(self):
+        self.press("inspect")
+        self.app.crafting.active = True
+        self.clipboard = BOW
+        self.assertTrue(self.press("inspect"))  # otro texto: se enseña
+        self.app.crafting.active = True
+        self.assertFalse(self.press("inspect"))  # el mismo: se cierra
+        self.assertEqual((self.reads, self.app.crafting.active), (3, False))
+
     def test_repeating_closes_without_reading(self):
         self.assertTrue(self.press("inspect"))
         self.clipboard = BOW

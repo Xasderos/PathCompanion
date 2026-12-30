@@ -5,8 +5,8 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 
 ## Reparto
 
-- `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles (`window.py`, `overlay.py`, `planpanel.py`, `planview.py`, `goalview.py`): no dupliques su lógica.
-- `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `progress.py`, `sources.py`, `runes.py`, `anoints.py`, `links.py`, `granted.py`, `craft.py`, `verdict.py`, `preserve.py` y `moment.py` solo calculan, sin interfaz ni archivos.
+- `goal.py`, `itemview.py`, `crafting.py`, `craftview.py` y `gemview.py` son comunes a la ventana y a los paneles (`window.py`, `overlay.py`, `planpanel.py`, `planview.py`, `goalview.py`): no dupliques su lógica.
+- `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `progress.py`, `sources.py`, `runes.py`, `anoints.py`, `links.py`, `granted.py`, `craft.py`, `craftguide.py`, `verdict.py`, `preserve.py` y `moment.py` solo calculan, sin interfaz ni archivos.
 - La build enlazada se sigue en directo (`sync.py`, `overlay.py`, `window.py`, ajuste `watch_build`), aprobado por el usuario: solo ese archivo y con avisos del sistema, sin temporizadores periódicos. `Companion.build_saved` deja hecho el plan, que tarda medio segundo, antes de que el usuario vuelva al juego.
 - El arranque con la sesión (`autostart.py`, `window.py`) lo dice la existencia del archivo, no un ajuste guardado.
 - `db.py` copia la base de datos en `data/backups/` antes de aplicar una migración y conserva las tres últimas. Sin copia no se migra.
@@ -35,6 +35,7 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 - Al equipar un arma que no deja sitio a la otra mano, esa se vacía (`verdict.py`, `displaced`; `equipment.py`, `equip`): su fila se queda sin texto pero con el de PoB, para que no vuelva al guardar allí otra cosa.
 - La comparación de armas (`damage.py`, `weapon_placements`; `itemview.py`) enseña el objeto en cada mano de cada conjunto, con el desglose por habilidad y por mano, y el DPS que falte se calcula (`weapon_dps`), pedido por el usuario.
 - `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
+- La guía de fabricación (`craftguide.py`, `crafting.py`, `craftview.py`, ajuste `craft_budget`), pedida por el usuario: parte del objeto copiado, dice el siguiente paso y qué hacer según salga, continúa al volver a copiarlo y dice cuándo parar o empezar otra base según el presupuesto elegido. Se calcula por partes (`finish`, `Crafting.guide`), sin hilos, para no detener la interfaz.
 - «Compare with plan» (`moment.py`, `verdict.py`) responde a si el objeto se puede llevar en algún momento del plan y si compensa, aunque sea por un tiempo: lo quiere así el usuario.
 - El plan (`plan.py`, `upgrades.py`, `sources.py`, `runes.py`, `anoints.py`) deja lo más difícil para el final (únicos de tier 0 y 1, gemas de linaje, runas «Perfect», unciones de tier 0), propone mientras tanto varias opciones más fáciles y dice dónde se consigue cada cosa: lo quiere así el usuario.
 - Lo que se marca del plan son claves de `progress.keys` (`progress.py`, `plan.py`, `planview.py`; cada pasiva, gema o runa por separado), para que valgan aunque el plan se reparta de otra forma: no cambies su formato sin convertir las guardadas.

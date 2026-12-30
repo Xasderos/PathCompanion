@@ -39,7 +39,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 ## Overlay: condiciones que debe mantener
 
 - El usuario copia el objeto con el Ctrl+C del propio juego. La app **nunca** envía esa tecla ni ninguna otra.
-- Un segundo atajo manual, definido en el compositor, provoca una única lectura, salvo con «Inspeccionar con Ctrl+C» (abajo). Se descarta la autorrepetición de la tecla mantenida. Repetir el atajo con el panel abierto lo cierra, por defecto sin leer nada.
+- Un segundo atajo manual, definido en el compositor, provoca una única lectura, salvo con «Inspeccionar con Ctrl+C» (abajo). Se descarta la autorrepetición de la tecla mantenida. Repetir el atajo con el panel abierto lo cierra, por defecto sin leer nada; con la guía de fabricación abierta sí lee, una vez por pulsación, y lo cierra si el objeto no ha cambiado.
 - Los atajos los gestiona niri. La app solo escribe su propio archivo de atajos, siempre con `repeat=false`, y no acepta los que taparían Ctrl+C o Ctrl+V. Para elegir uno, lee el teclado únicamente en su diálogo y con él enfocado.
 - La ventana principal nunca lee el portapapeles: GGG lo limita a pulsaciones de tecla, así que no hay botones de lectura y el usuario pega con Ctrl+V.
 - Sin temporizadores de lectura ni hooks globales de teclado, y sin vigilancia del portapapeles, salvo con «Inspeccionar con Ctrl+C» (abajo). El único temporizador oculta nuestro panel.
@@ -160,7 +160,7 @@ Condiciones:
 
 ## Datos de modificadores
 
-`assets/mods.json` y `assets/craft.json` se generan a mano con `scripts/build_mods.py` y `scripts/build_craft.py`, y viajan con la app, que no descarga nada para usarlos. Las recetas para fabricar piezas son solo texto: la app no aplica monedas ni actúa en el juego. Procede de repoe-fork, PoE2DB y Path of Building; licencias en `assets/mods-LICENSE.md`. Nosotros no extraemos nada de los archivos del juego. GGG no publica estos datos ni los pesos.
+`assets/mods.json` y `assets/craft.json` se generan a mano con `scripts/build_mods.py` y `scripts/build_craft.py`, y viajan con la app, que no descarga nada para usarlos. Las recetas para fabricar piezas y la guía paso a paso son solo texto: la app no aplica monedas ni actúa en el juego. La guía avanza cuando el usuario vuelve a copiar el objeto, con las mismas lecturas que inspeccionar, y conserva en memoria, sin guardarlo, el último objeto de cada pieza a medias. Procede de repoe-fork, PoE2DB y Path of Building; licencias en `assets/mods-LICENSE.md`. Nosotros no extraemos nada de los archivos del juego. GGG no publica estos datos ni los pesos.
 
 ### Publicación del material de terceros
 

@@ -24,6 +24,7 @@ _BASE = "base"
 _RARITY = [(re.compile(pattern), rarity) for pattern, rarity in (
     (r"^Orb of (Transmutation|Augmentation)$", "common"), (r"^base$", "uncommon"),
     (r"^Greater Orb of ", "uncommon"), (r"^Perfect Orb of ", "very rare"),
+    (r"^Chaos Orb$", "rare"), (r"^Greater Chaos ", "very rare"), (r"^Perfect Chaos ", "extremely rare"), (r"^Orb of Annulment$", "very rare"),
     (r"^(Regal|Exalted) Orb$", "uncommon"), (r"^Greater (Regal|Exalted) ", "rare"), (r"^Perfect (Regal|Exalted) ", "extremely rare"),
     (r"^(Lesser Essence|Essence of (the (Body|Mind|Infinite)|Enhancement|Abrasion|Flames|Ice|Electricity|Ruin|Battle|Sorcery|Haste|Alacrity|Seeking|"
      r"Insulation|Thawing|Grounding|Opulence|Command)$)", "uncommon"),
@@ -317,15 +318,15 @@ def _choose(item_class, base, goals, needed, crafted, prices):
     return max(ways, key=lambda w: (w.total or 0, w.chosen.need / len(w.chosen.tiers) if w.chosen else 0, w.chosen.level if w.chosen else 0))
 
 
-def craft(item_class, base, lines, exact=True, prices=None):
-    """Receta para una pieza rara, o None si no hay nada que fabricar. «exact»: la build pide esa base, no una parecida."""
-    if base not in load_craft()["bases"].get(item_class, {}):
-        return None
-    goals, extra, seen = {side: [] for side in SIDES}, [], set()
+def read_goals(item_class, base, lines):
+    """({lado: [_Goal]}, [_Goal que no caben con los demás], [líneas que no son un afijo de esta base]) de lo que se pide a una pieza."""
+    goals, extra, unknown, seen = {side: [] for side in SIDES}, [], [], set()
     for rows, side, tiers, need in group_lines(item_class, base, lines):
         line = " / ".join(rows)
         goal = _Goal(line, side, None, tiers, need, level=tiers[need].level) if side else _find_goal(item_class, base, line)
         if not goal or template(line) in seen:
+            if not goal:
+                unknown.append(line)
             continue
         seen.add(template(line))
         # Un solo modificador Crafted (esencia o aleación), uno Desecrated y uno Bloodforged por objeto.
@@ -335,6 +336,14 @@ def craft(item_class, base, lines, exact=True, prices=None):
             continue
         seen.add(kind)
         goals[goal.side].append(goal)
+    return goals, extra, unknown
+
+
+def craft(item_class, base, lines, exact=True, prices=None):
+    """Receta para una pieza rara, o None si no hay nada que fabricar. «exact»: la build pide esa base, no una parecida."""
+    if base not in load_craft()["bases"].get(item_class, {}):
+        return None
+    goals, extra, _ = read_goals(item_class, base, lines)
     everything = goals["prefix"] + goals["suffix"]
     if not everything:
         return None

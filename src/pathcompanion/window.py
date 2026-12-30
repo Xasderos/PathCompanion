@@ -7,6 +7,7 @@ from pathcompanion import autostart, equipment, sync
 from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.characterview import CharacterView
+from pathcompanion.craftguide import BUDGETS
 from pathcompanion.db import IS_WORKTREE
 from pathcompanion.goal import price_recipe
 from pathcompanion.goalview import GoalEditor
@@ -387,6 +388,7 @@ class MainWindow(Adw.ApplicationWindow):
         equipped, warning, settings = self._database(load)
         app = self.get_application()
         search = search or Search(item, prepare(item, settings))
+        first = 3 if app.resumes(item, settings) else settings["compare_first"]
 
         def save(slot):
             self.toast(app.equip(item, text, slot))
@@ -394,8 +396,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         trade = trade_button(app.market, search, settings) if can_search(item, search.entries) else None
         swap(self._result, item_view(item, warning, search, price_view(app.market, item), trade, comparison_view(
-            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, settings["compare_first"],
-            keep=app.keeper(item, text) if settings["kept_items"] else None, weapons=lambda: app.plans.weapon_placements(item))))
+            item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, first,
+            keep=app.keeper(item, text) if settings["kept_items"] else None, weapons=lambda: app.plans.weapon_placements(item),
+            guide=app.guide(item, settings))))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
@@ -703,7 +706,7 @@ class MainWindow(Adw.ApplicationWindow):
                        "Also applies to messages. The countdown pauses while the mouse is over the panel."),
                 choice("toggle", "Repeat the shortcut or copy to close", ["Off", "Always", "Unless you copied another item"]))),
             ("Comparing items", "What you see when you inspect an item. The buttons on it switch between them.", (
-                choice("compare_first", "Compare at once", ["Nothing", "With the plan", "With your gear"]),
+                choice("compare_first", "Compare at once", ["Nothing", "With the plan", "With your gear", "How to craft it"]),
                 switch("judge", "Compare with the plan", "Adds a button that says whether the item is worth wearing at some point of your plan, even for a while."),
                 switch("kept_items", "Keep items for the plan", "When the item helps your goal build, offers to keep it. The plan then says when to equip it."))),
             ("Builds", "Folder the game reads .build files from. Leave empty to use the default. It is created if missing.",
@@ -743,7 +746,9 @@ class MainWindow(Adw.ApplicationWindow):
                 switch("plan_anoints", "Include anoints", "When to anoint your amulet and with what. If the one in the build is rare, two cheap ones until then."),
                 number("gear_match", "Match to count gear as done (%)",
                        "A rare item completes its step when it has this much of every modifier the build asks for.", 5),
-                switch("crafting", "Explain how to craft gear", "Adds the crafting steps and their odds to the rare items in the plan."),
+                switch("crafting", "Explain how to craft gear",
+                       "Adds the crafting steps and their odds to the rare items in the plan, and a step-by-step guide when you inspect an item."),
+                choice("craft_budget", "Crafting budget per item", [f"{value:,} Exalted Orbs" if value else "No limit" for value in BUDGETS]),
                 switch("craft_by_price", "Choose recipes by price",
                        "Uses poe.ninja to find the cheapest recipe and its cost. Otherwise recipes use the materials that are easiest to find yourself."),
                 number("lineage_level", "Level for lineage support gems",

@@ -426,10 +426,36 @@ Las piezas raras del plan llevan, además del botón de trade, «How to craft it
 - La profanación cuenta como un solo intento. No se cuentan reforjar, los Bloodmarks ni las aleaciones; el resumen lo avisa.
 - Con «Choose recipes by price» (desactivado) elige la más barata según poe.ninja y añade el coste medio. Cuenta 1 Exalted Orb por base, porque su precio no está allí.
 - Los pesos son estimaciones de la comunidad. Si faltan para esa base, como en varias armas, la receta sale sin probabilidades ni esfuerzo.
-- No aprovecha la pieza que ya llevas: siempre parte de una base nueva. No fabrica únicos, joyas, frascos ni «charms».
+- Siempre parte de una base nueva. Para seguir con un objeto que ya tienes, usa la [guía paso a paso](#guía-paso-a-paso-con-el-objeto-copiado). No fabrica únicos, joyas, frascos ni «charms».
 - La Reforging Bench y los Bloodmarks llegaron con la versión 1.0. Los datos son de la 1.0.1.
 
 Se desactiva en «Settings» con «Explain how to craft gear».
+
+### Guía paso a paso con el objeto copiado
+
+Con una build marcada como objetivo, inspecciona un objeto Normal, Magic o Rare y pulsa «Craft it». La guía parte de su base, su rareza y los modificadores que tiene, y dice qué hacer para convertirlo en una pieza que pide tu plan:
+
+1. **«Do now»**: el siguiente paso, con sus materiales y lo que cuesta.
+2. **«Then copy it again…»**: qué puede salir, con qué probabilidad, y qué harás en cada caso.
+3. **«If it goes well, next»**: los pasos que quedarían si va saliendo bien.
+4. **«What your build wants on it»**: qué modificadores ya tiene (✓), cuáles ocupa un tier peor (✗), cuáles faltan (○) y cuáles no pueden salir en él (–).
+
+Usa el material en el juego y **vuelve a copiar el objeto**: la guía se abre sola, ya con el resultado, y decide de nuevo. Mientras está abierta, el panel no se oculta solo y su atajo vuelve a leer el objeto; si no ha cambiado, lo cierra. Si el objeto ya tiene modificadores, cópialo con Ctrl+Alt+C: hace falta saber cuáles son prefijos y cuáles sufijos.
+
+**Cuándo parar.** Elige el presupuesto para toda la pieza con «−» y «+» (o en «Settings», «Crafting budget per item»; 100 Exalted Orbs de entrada). La guía busca tantos modificadores como permita de media lo que queda, y avisa en estos casos:
+
+| Aviso | Qué significa |
+|---|---|
+| «Go for 3 of 4 modifiers» | Con lo que queda es realista llegar a tres. Dice cuánto costaría otro más. |
+| «Give up on this one and start over» | Sale más barato empezar con otra base que arreglar esta. |
+| «Stop here» / «Stop: the budget is spent» | Otro modificador costaría más de lo que queda. Mira con «Compare with plan» si ya compensa llevarlo. |
+| «Do not craft it with this budget» | No llega ni para el primero: mejor buscarlo en trade. |
+| «Stop: it is done» | Tiene todo lo que puede tener. |
+
+- **Los costes son medias**, no topes: con mala suerte se gasta bastante más. Se cuentan en Exalted Orbs («ex») según lo raro que es cada material, con la misma escala propia que las recetas, o con los precios de poe.ninja si activas «Choose recipes by price».
+- **Lo gastado se deduce** comparando cada copia con la anterior. El texto no dice si el orbe era Greater ni si usaste un omen: si el cambio encaja con lo aconsejado, se cuenta lo aconsejado. Las bases nuevas del mismo tipo se suman a la misma pieza. «Reset» lo pone a cero, y se olvida al cerrar la app.
+- Si el objeto sirve para varias piezas del plan, elige la que más modificadores pueda tener; «Another piece» cambia de una a otra.
+- Cuenta con orbes de Transmutation, Augmentation, Regal, Exalted, Chaos y Annulment, sus omens de lado, las esencias y la profanación, cuyas probabilidades son aproximadas. No cuenta con Fracturing Orb, Omen of Whittling, corromper ni reforjar. Lo que solo sale de un Bloodmark o una aleación lo deja para el final.
 
 ### Seguir el plan y marcar lo hecho
 
