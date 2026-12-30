@@ -12,6 +12,7 @@ La interfaz está en inglés, como el cliente del juego que necesita. PoE1 llega
 - **Tu personaje de un vistazo:** inventario, resistencias, árbol de pasivas y gemas, importados desde Path of Building. Al inspeccionar un objeto, compáralo con tu plan o con lo que llevas.
 - **Precios:** los de las divisas y similares, de poe.ninja. Para el equipo, abre la web oficial de trade en tu navegador con la búsqueda preparada.
 - **Builds:** crea y organiza los archivos `.build` del planificador de PoE2, también a partir de un código o archivo de Path of Building.
+- **Filtro de objetos:** el de NeverSink, en cualquiera de sus niveles, con lo que tu build necesita destacado.
 - **Editor visual de builds:** cambia el equipo sobre un inventario, las pasivas sobre el árbol y las gemas con sus asistencias, y mira cuánto costaría fabricar cada pieza.
 - **Plan hacia una build:** qué cambiar y en qué orden (resistencias, habilidades, ascendencia, pasivas y equipo), procurando que siempre puedas llevar tus piezas. Dice qué hacer ahora, deja posponer pasos y comprueba lo que marcas cuando actualizas el personaje.
 - **Recetas de fabricación** para las piezas raras del plan, pensadas para SSF.
@@ -77,7 +78,8 @@ Cierra la app con «Quit» y ejecuta en su carpeta:
        rm ~/.local/share/icons/hicolor/scalable/apps/io.github.pathcompanion.svg
        rm -f ~/.config/autostart/io.github.pathcompanion.desktop
 
-4. Borra la carpeta de PathCompanion. Dentro está `data/`, con tu personaje y tus ajustes.
+4. Si creaste el filtro de objetos, bórralo antes en «Builds» o elimina `PathCompanion.filter` de la carpeta de filtros del juego.
+5. Borra la carpeta de PathCompanion. Dentro está `data/`, con tu personaje y tus ajustes.
 
 ## Primeros pasos
 

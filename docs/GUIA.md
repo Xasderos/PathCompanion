@@ -16,6 +16,7 @@ Los ejemplos usan Mod+X para inspeccionar y Mod+Shift+X para guardar como equipa
   - [Cuándo conviene cambiar antes el árbol](#cuándo-conviene-cambiar-antes-el-árbol)
   - [El plan como `.build`](#el-plan-como-build)
   - [Fabricar una pieza en vez de comprarla](#fabricar-una-pieza-en-vez-de-comprarla)
+  - [El filtro de objetos de tu build](#el-filtro-de-objetos-de-tu-build)
   - [Ver el plan sobre el juego](#ver-el-plan-sobre-el-juego)
   - [Saber si compensa llevar un objeto](#saber-si-compensa-llevar-un-objeto)
   - [Cómo se cuentan los puntos](#cómo-se-cuentan-los-puntos)
@@ -279,6 +280,30 @@ La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pos
 Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Un plan guardado con una versión anterior no cambia solo: al abrir el plan, la app lo avisa, y «Save .build» lo sustituye en el mismo archivo (el viejo va a la papelera). Si tienes otras copias, como «… · plan (2)», siguen siendo fotos fijas: bórralas en «Builds», en el menú de su build, y elige en el juego la que no lleva número.
 
 Con «Saved plan follows your phase» desactivado en «Settings», el archivo enseña todas las fases a la vez, no cambia después y cada vez que guardas se crea otro.
+
+### El filtro de objetos de tu build
+
+La app puede crear un filtro para el juego: el de [NeverSink](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) con lo de tu build destacado en verde.
+
+1. En «Builds», marca tu objetivo con la estrella y elige en «Strictness» cuánto quieres que oculte, de «Soft» a «Uber plus strict».
+2. Pulsa «Create». Se guarda como `PathCompanion.filter`.
+3. En el juego, elígelo en las opciones, en «Item Filter». Cada vez que cambie, recárgalo ahí mismo: el juego no lo hace solo.
+
+Qué verás:
+
+- **Fondo verde vivo, estrella y sonido:** lo que te falta. Únicos, bases raras, runas, gemas de linaje, emociones de las unciones y esencias de las recetas.
+- **Fondo verde oscuro:** lo que ya tienes, por si sale uno mejor; lo que solo sirve mientras tanto; los frascos y charms, y las bases blancas y mágicas para fabricar, sin sonido.
+- **Solo el borde verde:** piezas raras del mismo tipo que las de tu build, si NeverSink las enseña.
+
+Lo demás se ve y se oculta como en el filtro original, y sus avisos de objetos valiosos se mantienen. Cuanto más estricto el nivel, menos se destaca: desde «Very strict», solo las bases raras de cierto nivel de objeto y nada de lo provisional.
+
+El filtro se pone al día a la vez que el `.build` del plan. Se desactiva en «Settings», «Item filter follows the plan». Si lo editas a mano, la app deja de tocarlo.
+
+Límites:
+
+- El juego no deja distinguir un único por su nombre: se destacan todos los que comparten base con el tuyo.
+- No mira los modificadores de los objetos ni destaca joyas.
+- Trae los filtros de NeverSink de cuando se publicó la app. Para usar otros más recientes, descarga los suyos y ponlos, sin cambiarles el nombre, en la misma carpeta que `PathCompanion.filter`: la app usa el más nuevo.
 
 ### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
 
