@@ -79,7 +79,7 @@ def folder_dialog(window, on_path):
 
 
 class BuildsPage(Adw.Bin):
-    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed, import_goal, group):
+    def __init__(self, window, folder, choose_folder, plan, customise, goal, set_goal, renamed, import_goal, group, item_filter):
         super().__init__()
         self._window = window
         self._folder = folder
@@ -91,6 +91,7 @@ class BuildsPage(Adw.Bin):
         self._renamed = renamed
         self._import_goal = import_goal
         self._group = group  # goal.Plans.group
+        self._item_filter = item_filter  # window._filter_group
         self._library = None
         self._shown = None
 
@@ -103,7 +104,7 @@ class BuildsPage(Adw.Bin):
                 builds = self._group(self._library.builds())
             except BuildError as error:
                 self._library, problem = None, str(error)
-        state = (folder, problem, builds, self._goal())
+        state = (folder, problem, builds, self._goal(), self._item_filter(None))
         if state == self._shown:
             return
         self._shown = state
@@ -133,6 +134,7 @@ class BuildsPage(Adw.Bin):
             for build, plans in builds:
                 group.add(self._build_row(build, plans))
             page.add(group)
+            page.add(self._item_filter(self._goal()))
         return page
 
     def _build_row(self, build, plans):

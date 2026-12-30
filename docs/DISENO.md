@@ -38,7 +38,12 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 - Las pasivas que ofrecen varias opciones, como los tatuajes del cuarto acto, no dicen nada en `tree.tsv`: lo que dan sale de `Build.choices` y `assets/choices.tsv` (`pob.py`, `passives.py`, `equipment.py`). Para leer lo que da una pasiva del personaje, `Tree.text` con su opción, no `Node.stats`.
 - La opción que necesita la build se deduce de sus habilidades (`granted.py`, `asked_options`), porque un `.build` no la dice: `plan.py` y `goalmodel.py` no enseñan la del personaje como si fuera la de la build.
 
+- Filtro de objetos (`lootfilter.py`, `goal.py`, `window.py`, `buildsview.py`, ajustes `filter_level` y `filter_follow`), pedido por el usuario: parte del de NeverSink y conserva su idea y sus niveles. No se quita ni cambia ninguna de sus reglas; las de la build se añaden en verde. Lo que falta va delante de todo; lo demás, detrás de los avisos de objetos valiosos, para no rebajarlos. Las piezas del mismo tipo solo llevan el borde.
+- Un nombre de base o una clase que el juego no conozca invalida el filtro entero (`lootfilter.py`): las runas, gemas y materiales se escriben como en el de NeverSink, y las bases salen de los datos del juego.
+
 ## Datos e imágenes
+
+- `assets/filters/` son los siete filtros normales de NeverSink, sin tocar, con su licencia. Con cada liga o versión, se sustituyen por los de su repositorio.
 
 - `build_craft.py` va después de `build_mods.py`; `build_sources.py` y `build_pictures.py`, después de `build_tree.py`. La tabla de jefes de `build_sources.py` se escribe a mano y se revisa con cada versión del juego.
 - `build_look.py` dibuja `assets/look/*.png` y `build_icons.py`, `assets/icons/`: aspecto pintado y gastado, como lo quiere el usuario, nada de vectores limpios. `art.py` elige la familia por el nombre de la base y el acabado por su nivel, y el símbolo de una gema por sus etiquetas.

@@ -11,7 +11,7 @@ Lee `docs/COMPLIANCE.md` antes de diseñar o cambiar cualquier función que toqu
 - Si algo no está claramente permitido por la documentación oficial de GGG, **no se implementa**: se explica la duda al usuario.
 - Que otra herramienta conocida lo haga no es una justificación.
 - Nunca pidas, leas ni guardes contraseñas, `POESESSID` ni cookies.
-- No accedas al proceso, la memoria, el tráfico ni los archivos del juego. Tampoco durante el desarrollo o la depuración. Única excepción, solo para la app: los `.build` de la carpeta BuildPlanner (`docs/COMPLIANCE.md`); al desarrollar, usa carpetas temporales.
+- No accedas al proceso, la memoria, el tráfico ni los archivos del juego. Tampoco durante el desarrollo o la depuración. Únicas excepciones, solo para la app: los `.build` de la carpeta BuildPlanner y `PathCompanion.filter` (`docs/COMPLIANCE.md`); al desarrollar, usa carpetas temporales.
 - No generes entradas de teclado o ratón, ni macros.
 - No llames a endpoints de pathofexile.com que no estén documentados (incluidos los internos de la web de trade).
 - No debilites `scripts/check_compliance.py`, los hooks ni `.claude/settings.json` para que pase un cambio. Ampliar lo permitido exige fuente oficial, actualizar `docs/COMPLIANCE.md` y aprobación explícita del usuario.

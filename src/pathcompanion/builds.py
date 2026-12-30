@@ -190,7 +190,7 @@ def valid_folder(path):
     return folder
 
 
-def _trash(path):
+def trash(path):
     try:
         Gio.File.new_for_path(str(path)).trash(None)
     except GLib.Error:
@@ -198,7 +198,7 @@ def _trash(path):
 
 
 class Library:
-    def __init__(self, folder, trash=_trash):
+    def __init__(self, folder, trash=trash):
         self.folder = valid_folder(folder)
         self._trash = trash
 

@@ -14,6 +14,7 @@ from pathcompanion.importview import ImportDialog, paste_box
 from pathcompanion.item import parse_item
 from pathcompanion.itemview import comparison_view, item_view, price_view, sample_search, trade_button
 from pathcompanion.planview import PlanDialog
+from pathcompanion.lootfilter import FILE, LEVELS
 from pathcompanion.pob import PobError, parse_build
 from pathcompanion.release import release_dialogs, swap
 from pathcompanion.settings import LIMITS, load_folder, load_settings, load_text, save_folder, save_setting, save_text
@@ -68,7 +69,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._add_tab(self._character_page, "character")
         self._add_tab(self._build_inspect_page(), "inspect")
         self._builds_page = BuildsPage(self, self._build_folder, self.choose_build_folder, self._show_plan, self._customise,
-                                       app.plans.goal, self._set_goal, self._build_renamed, self._import_goal, app.plans.group)
+                                       app.plans.goal, self._set_goal, self._build_renamed, self._import_goal, app.plans.group, self._filter_group)
         self._add_tab(self._builds_page, "builds")
         self._shortcuts_page = Adw.Bin()
         self._add_tab(self._shortcuts_page, "shortcuts")
@@ -432,6 +433,55 @@ class MainWindow(Adw.ApplicationWindow):
         (self._plan or self).toast(" · ".join(filter(None, (f"{' and '.join(done)} {'updated' if replace else 'created'}", problem))))
         return ""
 
+    # Filtro de objetos
+
+    def _filter_group(self, goal):
+        """Los controles del filtro para la build objetivo, o solo su estado si «goal» es None."""
+        plans = self.get_application().plans
+        exists, version = plans.filter_state()
+        level = self._database(load_settings)["filter_level"]
+        if goal is None:
+            return exists, version, level
+        group = Adw.PreferencesGroup(title="Item filter", description=(
+            "NeverSink's filter, with what your goal build still needs highlighted in green. Everything else looks and hides as in the original."))
+        strictness = Adw.ComboRow(title="Strictness", subtitle="How much NeverSink hides. The stricter, the fewer items.", model=Gtk.StringList.new(LEVELS), selected=level)
+        strictness.connect("notify::selected", lambda row, _: self._set_filter_level(row.get_selected()))
+        group.add(strictness)
+        status = {"": "Not created yet.", "own": f"Saved as {FILE}. Choose it in the game under Options, Item Filter, and reload it there after each change.",
+                  "changed": f"{FILE} was changed outside the app, so it is not updated. Replacing it moves that one to the bin."}[exists]
+        row = text_row("Filter for your goal build" if goal else "Press the star of a build first", f"{status} Based on version {version}." if version else status)
+        row.set_subtitle_lines(4)
+        if exists:
+            remove = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Delete the filter", valign=Gtk.Align.CENTER, css_classes=["flat"])
+            remove.connect("clicked", lambda _: self._change_filter(plans.remove_filter, f"{FILE} moved to the bin"))
+            row.add_suffix(remove)
+        save = Gtk.Button(label={"": "Create", "own": "Update", "changed": "Replace"}[exists], valign=Gtk.Align.CENTER, sensitive=bool(goal))
+        save.connect("clicked", lambda _: self._change_filter(plans.save_filter, f"{FILE} saved. Reload it in the game's options"))
+        row.add_suffix(save)
+        group.add(row)
+        return group
+
+    def _change_filter(self, work, done):
+        try:
+            work()
+        except BuildError as error:
+            self.toast(str(error))
+            return
+        self.toast(done)
+        GLib.idle_add(self._reload_builds)  # fuera de la señal: sustituye el propio botón
+
+    def _reload_builds(self):
+        self._builds_page.reload()
+        return GLib.SOURCE_REMOVE
+
+    def _set_filter_level(self, level):
+        self._database(lambda db: save_setting(db, "filter_level", level))
+        plans = self.get_application().plans
+        if plans.filter_state()[0] == "own":
+            self._change_filter(plans.save_filter, f"{FILE} is now {LEVELS[level].lower()}. Reload it in the game's options")
+        else:
+            GLib.idle_add(self._reload_builds)
+
     # Plan
 
     def _show_plan(self, path):
@@ -540,7 +590,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         problem = self._database(store)
         self.get_application().refresh_plan()
-        return problem
+        return problem or self.get_application().plans.follow_filter()
 
     def _build_renamed(self, old, new):
         self._database(lambda db: equipment.rename_build(db, old, new))
@@ -674,6 +724,8 @@ class MainWindow(Adw.ApplicationWindow):
                        "The .build of the plan shows the phase you are in and is updated as you tick steps or equip items. Otherwise it shows every phase at once and each save is a new file."),
                 switch("plan_only_next", "Light up only what to do next",
                        "In that .build, the tree shows the next passives to take and to refund, instead of also lighting the ones you already have."),
+                switch("filter_follow", "Item filter follows the plan",
+                       "The filter you create under “Builds” is updated as you get what your build needs. Reload it in the game to see the changes."),
                 switch("early_tree", "Change the tree first when it pays off",
                        "When your passives can give the attributes your gear and gems need, now or later, those changes come before looking for them on gear."),
                 switch("plan_runes", "Include runes", "Cheap ones for the gear you wear now, and the ones in the build at the end."),

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from pathcompanion import equipment, progress, sync
+from pathcompanion import equipment, lootfilter, progress, sync
 from pathcompanion.builds import BuildError, Library, default_folder, field_text
 from pathcompanion.craft import craft
 from pathcompanion.item import Item
@@ -255,6 +255,51 @@ class Plans:
         return path, existed
 
     def follow(self, build="", character=None):
+        """Pone al día el .build del plan y el filtro de objetos. Devuelve el motivo si no se puede, o ""."""
+        return self._follow_plan(build, character) or self.follow_filter()
+
+    def _filter(self):
+        """(FilterFile, su contenido para la build objetivo del personaje activo)"""
+        found = self.load()
+        folder = self._database(load_folder) or default_folder()
+        level = found.settings["filter_level"]
+        file = lootfilter.FilterFile(folder)
+        return file, lootfilter.make(found.data["name"], lootfilter.wishes(found.plan, found.checks), level, lootfilter.source(level, file.folder))
+
+    def filter_state(self):
+        """("", "own" o "changed": ver FilterFile.state, versión de NeverSink en la que se basaría)"""
+        folder, level = self._database(lambda db: (load_folder(db) or default_folder(), load_settings(db)["filter_level"]))
+        if not folder:
+            return "", ""
+        file = lootfilter.FilterFile(folder)
+        try:
+            return file.state(), lootfilter.source(level, file.folder).version
+        except BuildError:
+            return file.state(), ""
+
+    def save_filter(self):
+        """Crea o pone al día el filtro. Uno cambiado fuera de la app va antes a la papelera. Lanza BuildError si no se puede."""
+        file, text = self._filter()
+        file.write(text, True)
+
+    def remove_filter(self):
+        lootfilter.FilterFile(self._database(load_folder) or default_folder()).remove()
+
+    def follow_filter(self):
+        """Pone al día el filtro si el usuario lo ha creado y nadie más lo ha cambiado. Devuelve el motivo si no se puede, o ""."""
+        folder, follows = self._database(lambda db: (load_folder(db) or default_folder(), load_settings(db)["filter_follow"]))
+        if not folder or not follows or lootfilter.FilterFile(folder).state() != "own":
+            return ""
+        try:
+            if not self.goal():
+                return ""
+            file, text = self._filter()
+            file.write(text)
+        except BuildError as error:
+            return f"The item filter was not updated: {error}"
+        return ""
+
+    def _follow_plan(self, build="", character=None):
         """Pone al día el .build del plan, si se guardó, con la fase por la que va. Devuelve el motivo si no se puede, o "".
 
         Solo se llama tras una pulsación del usuario (docs/COMPLIANCE.md, «Archivos .build»).

@@ -34,6 +34,8 @@ DEFAULTS = {
     "plan_vertical": 0,
     "plan_follow": 1,    # el .build del plan enseña la fase por la que se va y se pone al día con ella
     "plan_only_next": 1, # y de su árbol, solo lo siguiente que asignar o devolver, no lo que ya se tiene
+    "filter_level": 1,   # nivel del filtro de NeverSink en el que se basa el de la build, de 0 (Soft) a 6 (Uber plus strict)
+    "filter_follow": 1,  # y ponerlo al día cuando cambian la build o lo que falta de ella
     "plan_advance": 1,   # al completar una fase, el panel del plan pasa a la siguiente que se pueda hacer
     "plan_ahead": 5,     # de cuántos niveles por venir enseña el plan en qué gastar los puntos, vaya por la fase que vaya; 0 para ninguno
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
@@ -52,7 +54,7 @@ DEFAULTS = {
     "craft_by_price": 0, # elegir la receta más barata según poe.ninja en vez de la que usa materiales más fáciles de conseguir
 }
 LIMITS = {"toggle": (0, 2), "compare_first": (0, 2), "horizontal": (0, 2), "vertical": (0, 2), "plan_horizontal": (0, 2), "plan_vertical": (0, 2), "margin": (0, 400), "hide_after": (3, 300), "free_mouse": (0, 10), "min_percent": (50, 100),
-          "mark_best": (0, 6), "trade_status": (0, 2), "phase_points": (3, 40), "plan_ahead": (0, 20), "resist_goal": (0, 75), "lineage_level": (1, 100), "gear_match": (50, 100),
+          "mark_best": (0, 6), "trade_status": (0, 2), "filter_level": (0, 6), "phase_points": (3, 40), "plan_ahead": (0, 20), "resist_goal": (0, 75), "lineage_level": (1, 100), "gear_match": (50, 100),
           "hard_uniques": (0, 3), "unique_options": (0, 5),
           "third_socket": (1, 100), "fourth_socket": (1, 100), "fifth_socket": (1, 100), "main_gems": (1, 5), "gem_level": (1, 20)}
 

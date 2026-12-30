@@ -33,7 +33,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 | Macros | Pulsación manual, función fija, una sola acción en el juego | No se harán |
 | Leer la pantalla | Una lectura por pulsación manual, usuario informado | No se hará |
 | Leer el portapapeles | Una lectura por pulsación manual, usuario informado | **Habilitado el 2026-12-25** para inspeccionar objetos a petición del usuario. Ver «Overlay» |
-| Leer el log del juego | El usuario sabe qué se hace con los datos | Desactivado; requiere aprobación. Solo lectura y nunca puede disparar una acción en el juego. Lo averiguado, en `docs/PENDIENTE.md` |
+| Leer el log del juego | El usuario sabe qué se hace con los datos | Descartado por el usuario el 2026-12-30: aporta poco |
 | API oficial | Ver abajo | Bloqueada hasta tener registro |
 
 ## Overlay: condiciones que debe mantener
@@ -92,7 +92,7 @@ Los términos de uso no permiten copiar los materiales de GGG sin permiso, y no 
 
 ## Archivos .build del planificador
 
-Aprobado por el usuario el 2026-12-25. La app añade, duplica, renombra, modifica y elimina archivos `.build` en la carpeta `BuildPlanner` del usuario. Es la única excepción a no tocar archivos relacionados con el juego.
+Aprobado por el usuario el 2026-12-25. La app añade, duplica, renombra, modifica y elimina archivos `.build` en la carpeta `BuildPlanner` del usuario. Con el filtro de objetos (abajo), es la única excepción a no tocar archivos relacionados con el juego.
 
 Fuente oficial: sección «Build Planner» de los [Developer Docs](https://www.pathofexile.com/developer/docs/game#buildplanner). Revisada el 2026-12-25 con el texto que aportó el usuario:
 
@@ -110,6 +110,22 @@ Condiciones:
 - Eliminar mueve a la papelera. Un archivo que cambió fuera de la app no se sobrescribe.
 - No provoca ninguna acción en el juego, no se conecta a la red y no abre los enlaces de las builds.
 - La instalación del juego, su configuración y sus logs siguen prohibidos.
+
+## Filtro de objetos
+
+Pedido por el usuario el 2026-12-30: un filtro basado en el público de NeverSink, adaptado a la build objetivo.
+
+Fuentes oficiales: GGG admite filtros hechos por los jugadores y documenta [su sintaxis](https://www.pathofexile.com/item-filter/about); el juego deja elegir los de su carpeta de documentos. El filtro solo cambia cómo se ven los objetos en el suelo.
+
+**Dudas, comunicadas al usuario**: esas páginas se han visto en un buscador y la de la sintaxis es de PoE1. No se ha encontrado una frase de GGG sobre programas que escriban en esa carpeta, como la que hay para los `.build`. La ruta, `Documents/My Games/Path of Exile 2`, sale de la cabecera del filtro de NeverSink, publicado también en la web oficial.
+
+Condiciones:
+
+- Escribe un único archivo, `PathCompanion.filter`, en la carpeta que contiene `BuildPlanner`, con un temporal, `.pathcompanion.tmp`. No crea esa carpeta.
+- Solo se crea si el usuario pulsa el botón. Después se pone al día con las mismas acciones que el `.build` del plan, y solo si sigue como lo dejó la app: la primera línea lleva su huella. Uno cambiado no se toca; sustituirlo o borrarlo exige pulsar el botón y lo mueve a la papelera.
+- De los demás archivos de esa carpeta solo lee los de NeverSink, por su nombre exacto, por si son más recientes que los de la app. Nunca la configuración del juego ni los filtros en línea, ni sigue enlaces simbólicos.
+- No descarga nada: los filtros van con la app (MIT). No recarga el filtro en el juego: lo hace el usuario.
+- Si GGG se pronuncia en contra, se retira.
 
 ## Precios: conexión a poe.ninja
 
