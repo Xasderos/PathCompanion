@@ -25,6 +25,11 @@ BAD = [
     "from gi.repository import Secret",
     "from gi.repository import Gtk\nGtk.UriLauncher(uri=x)",
     'x = "https://pathofexile2.com/trade/search/poe2/"',
+    "import os as o\no.system('x')",
+    "import os\ngetattr(os, name)('x')",
+    "import os\no = os",
+    "x = 'https:/' + '/example.com'",
+    "x = 'POES' + 'ESS' + 'ID'",
 ]
 
 
@@ -69,6 +74,16 @@ class ComplianceTest(unittest.TestCase):
         self.assertTrue(check_source('import subprocess\nsubprocess.Popen(["rusty-path-of-building", "poe2", url])', "sync.py"))
         self.assertTrue(check_source('import subprocess\nsubprocess.Popen(["rusty-path-of-building", "poe2"])', "window.py"))
         self.assertTrue(check_source('import subprocess\nsubprocess.run(["curl", "x"])', "clipboard.py"))
+
+    def test_programs_cannot_be_hidden(self):
+        order = '["rusty-path-of-building", "poe2"]'
+        self.assertEqual(check_source(f"import subprocess\nsubprocess.Popen({order}, stdin=subprocess.DEVNULL)", "sync.py"), [])
+        for source in ("import subprocess as sp\nsp.run(['x'])", "from subprocess import run\nrun(['x'])", "import subprocess\nrun = subprocess.run",
+                       "import subprocess\ngetattr(subprocess, 'run')(['x'])", f"import subprocess\nsubprocess.Popen({order}, executable='x')",
+                       f"import subprocess\nsubprocess.Popen({order}, shell=True)", f"import subprocess\nsubprocess.Popen({order}, -1, 'x')",
+                       f"import subprocess\nsubprocess.Popen({order}, **options)"):
+            with self.subTest(source):
+                self.assertTrue(check_source(source, "sync.py"))
 
     def test_only_the_approved_programs_run(self):
         root = Path(__file__).resolve().parents[1] / "src" / "pathcompanion"
