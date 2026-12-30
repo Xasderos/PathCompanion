@@ -395,7 +395,7 @@ class MainWindow(Adw.ApplicationWindow):
         trade = trade_button(app.market, search, settings) if can_search(item, search.entries) else None
         swap(self._result, item_view(item, warning, search, price_view(app.market, item), trade, comparison_view(
             item, equipped, (lambda: app.judge(item)) if settings["judge"] else None, lambda: app.plans.wear_checks(item), save, settings["compare_first"],
-            keep=app.keeper(item, text) if settings["kept_items"] else None)))
+            keep=app.keeper(item, text) if settings["kept_items"] else None, weapons=lambda: app.plans.weapon_placements(item))))
         # Deja el cuadro listo para pegar el siguiente objeto.
         GLib.idle_add(lambda: self._paste_view.get_buffer().set_text("") and False)
 
@@ -724,6 +724,8 @@ class MainWindow(Adw.ApplicationWindow):
                 number("resist_goal", "Elemental resistance goal (%)",
                        "The plan fixes these before anything else, and asks for less during the campaign. 0 leaves them out.", 5),
                 switch("stand_ins", "Suggest stand-in gear", "Easier rare items with similar stats, until you get the ones in the build."),
+                switch("keep_stats", "Do not lose what you have",
+                       "When the plan asks you to replace a piece, its search and recipe also ask for the resistances, damage and attributes the old one gives, as long as they fit."),
                 choice("hard_uniques", "Uniques to leave for last", ["None", "Tier 0", "Tiers 0 and 1", "Tiers 0 to 2"]),
                 number("unique_options", "Easier uniques to suggest", "Similar ones of lower rarity, until you get the one in the build. 0 hides them."),
                 switch("plan_follow", "Saved plan follows your phase",

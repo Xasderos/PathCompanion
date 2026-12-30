@@ -40,6 +40,7 @@ DEFAULTS = {
     "plan_advance": 1,   # al completar una fase, el panel del plan pasa a la siguiente que se pueda hacer
     "plan_ahead": 5,     # de cuántos niveles por venir enseña el plan en qué gastar los puntos, vaya por la fase que vaya; 0 para ninguno
     "stand_ins": 1,      # proponer piezas más fáciles mientras no se consiguen las de la build
+    "keep_stats": 1,     # pedir a cada pieza nueva lo que da la que sustituye: resistencias, daño y atributos
     "hard_uniques": 2,   # cuántos tiers de únicos, desde el más raro (0), deja el plan para el final
     "unique_options": 5, # cuántos únicos más fáciles recomienda mientras no se consigue el de la build; 0 para ninguno
     "early_tree": 1,     # adelantar en el plan los cambios del árbol que ahorren buscar atributos fuera, también cambiar el de las pasivas que ya tiene

@@ -5,6 +5,7 @@ from gi.repository import Adw, GLib, Gtk, Pango
 
 from pathcompanion import equipment
 from pathcompanion.affixes import find_ladder, find_pool, is_explicit, values
+from pathcompanion.damage import differences, metrics
 from pathcompanion.item import plain_line
 from pathcompanion.market import Quote
 from pathcompanion.pictures import paint
@@ -302,13 +303,13 @@ def price_view(market, item, resized=lambda: None):
     return box if market.price(item, arrived) else None
 
 
-def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None, keep=None):
+def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda: None, keep=None, weapons=None):
     """Los botones para comparar el objeto y lo que se elija ver, o None si no es equipo.
 
     «equipped» es None si no hay personaje, y «judge» (ver verdict_view), si no se compara con el plan. «checks» dice por hueco qué
     impediría llevar todo el equipo (ver verdict.wear_checks); puede tardar. «save» guarda el objeto
     en un hueco. «first» es la comparación que se ve de entrada: 0 ninguna, 1 la del plan, 2 la del equipo.
-    «keep» permite guardarlo para el plan (ver verdict_view).
+    «keep» permite guardarlo para el plan (ver verdict_view). «weapons» devuelve [damage.Placement], para lo que va en las manos.
     """
     slots = equipment.possible_slots(item.item_class)
     if not slots:
@@ -320,12 +321,18 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
     if judge:
         buttons.append(plan)
     buttons.append(gear)
+    arms = Gtk.ToggleButton(label="Compare weapons", tooltip_text="Shows the damage of each skill with the item in either hand of every weapon set")
+    choices = [plan, gear, arms]
+    if weapons and equipped is not None and slots[0].startswith("Weapon"):
+        buttons.append(arms)
     box.append(buttons)
     box.append(area)
 
     def draw():
         if gear.get_active():
             content = _gear_view(item, slots, equipped, checks, save, lambda: gear.set_active(False), resized)
+        elif arms.get_active():
+            content = weapons_view(weapons, resized)
         else:
             content = column(6)
             if plan.get_active():
@@ -336,9 +343,10 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
         area.set_visible(content.get_first_child() is not None)
         resized()
 
-    def toggled(button, other):
-        if button.get_active() and other.get_active():
-            other.set_active(False)  # solo una a la vez; este cambio ya vuelve a dibujar
+    def toggled(button):
+        others = [b for b in choices if b is not button and b.get_active()]
+        if button.get_active() and others:
+            others[0].set_active(False)  # solo una a la vez; este cambio ya vuelve a dibujar
         else:
             draw()
 
@@ -346,8 +354,8 @@ def comparison_view(item, equipped, judge, checks, save, first=0, resized=lambda
         plan.set_active(True)
     elif first == 2:
         gear.set_active(True)
-    plan.connect("toggled", toggled, gear)
-    gear.connect("toggled", toggled, plan)
+    for button in choices:
+        button.connect("toggled", toggled)
     draw()
     return box
 
@@ -377,6 +385,120 @@ def _gear_view(item, slots, equipped, checks, save, cancel, resized):
     button.connect("clicked", lambda _: cancel())
     line.append(button)
     box.append(line)
+    return box
+
+
+def _placement_change(placement):
+    """Cuánto cambia el daño de media en ese hueco, con flecha y color."""
+    percent = placement.percent
+    if percent is None:
+        return label("new skills" if any(s.after for s in placement.skills) else "no damage", "dim")
+    whole = round(percent)
+    return label(f"{'▲' if whole > 0 else '▼'} {whole:+d}%" if whole else "same", "number", "better" if whole > 0 else "worse" if whole < 0 else "dim")
+
+
+def weapons_view(load, resized=lambda: None):
+    """El objeto en cada mano de cada conjunto de armas: se elige uno y se ve el DPS de las armas y el daño por habilidad.
+
+    «load» devuelve [damage.Placement] y puede tardar: se llama con el panel ya a la vista.
+    """
+    box = column(6, "verdict")
+    box.append(label("Checking your weapons…", "dim"))
+
+    def fill():
+        if released(box):
+            return GLib.SOURCE_REMOVE
+        found = load()
+        box.remove(box.get_first_child())
+        if found:
+            _show_placements(box, found, resized)
+        else:
+            box.append(label("There is nothing to compare: import your character again.", "dim"))
+        resized()
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add(60, fill)
+    return box
+
+
+def _show_placements(box, found, resized):
+    area, by_hand = Adw.Bin(), Gtk.CheckButton(label="Show each hand")
+    # De entrada, donde más daño se hace con él, no donde más mejora: un conjunto flojo mejora con cualquier cosa.
+    state = {"shown": max(found, key=lambda p: sum(s.after or 0 for s in p.skills if s.wanted) or sum(s.after or 0 for s in p.skills) / 1000)}
+    box.append(label("Where to wear it", "section"))
+    group = None
+    for placement in found:
+        hand = "off hand" if placement.slot.startswith("Weapon 2") else "main hand"
+        name = placement.current.name or placement.current.base if placement.current else "an empty slot"
+        button = Gtk.CheckButton(label=f"Set {placement.weapon_set}, {hand}: versus {name}", active=placement is state["shown"])
+        button.get_last_child().set_ellipsize(Pango.EllipsizeMode.END)
+        button.set_tooltip_text(name)
+        button.set_hexpand(True)
+        if group:
+            button.set_group(group)
+        group = group or button
+
+        def chosen(button, placement=placement):
+            if button.get_active():
+                state["shown"] = placement
+                draw()
+
+        button.connect("toggled", chosen)
+        line = Gtk.Box(spacing=8)
+        line.append(button)
+        line.append(_placement_change(placement))
+        box.append(line)
+
+    def draw():
+        placement = state["shown"]
+        by_hand.set_visible(any(skill.hands for skill in placement.skills))
+        swap(area, _placement_view(placement, by_hand.get_active()))
+        resized()
+
+    by_hand.connect("toggled", lambda _: draw())
+    box.append(by_hand)
+    box.append(area)
+    draw()
+
+
+def _damage_text(before, after):
+    return " → ".join("cannot use" if value is None else f"{value:,.0f}" for value in (before, after))
+
+
+def _placement_view(placement, by_hand):
+    """Las armas y las habilidades con el objeto en uno de los huecos."""
+    box = column(2)
+
+    def add(text, detail, *classes):
+        line = row(label(text, width=26), label(detail, "number", *classes, width=24))
+        line.get_last_child().set_xalign(1)
+        box.append(line)
+
+    def kind(before, after):
+        return [] if (before or 0) == (after or 0) else ["better" if (after or 0) > (before or 0) else "worse"]
+
+    if placement.removed:
+        box.append(label(f"You would have to take off {placement.removed.name or placement.removed.base}", "worse"))
+    if placement.weapons:
+        box.append(label("Weapon DPS", "section"))
+    for hand, name, before, after in placement.weapons:
+        text = " → ".join("none" if value is None else f"{value:,.0f}" for value in (before, after))
+        add(f"{hand}: {name or 'empty'}", text, *kind(before, after))
+    if not placement.skills:
+        box.append(label("No damage skill of yours works with these weapons.", "dim"))
+        return box
+    title = label("Estimated damage by skill", "section")
+    title.set_tooltip_text("Per second, only to compare: it uses your gear, jewels and passives, and does not count support gems, "
+                           "conditional effects, accuracy, penetration or damage over time. With two weapons, attacks alternate between them.")
+    box.append(title)
+    for skill in placement.skills:
+        about = "not yours yet" if skill.planned else "" if skill.wanted or not any(s.wanted for s in placement.skills) else "not in your build"
+        change = f"  {100 * (skill.after / skill.before - 1):+.0f}%" if skill.before and skill.after is not None else ""
+        add(f"{skill.name}{f' ({about})' if about else ''}", _damage_text(skill.before, skill.after) + change, *kind(skill.before, skill.after))
+        for hand, before, after in skill.hands if by_hand else ():
+            add(f"    {hand}", _damage_text(before, after), "dim")
+        if skill.elsewhere:
+            box.append(label(f"    Weapon set {skill.elsewhere[0]} does more: {skill.elsewhere[1]:,.0f}", "dim"))
     return box
 
 
@@ -429,8 +551,8 @@ def change_label(name, change):
 def stats_table(item, equipped):
     """Una fila por dato y una columna por pieza equipada con la que se compara, o None si no hay datos."""
     slots = equipment.slots_to_compare(item, equipped)
-    changes = {slot: equipment.compare(item, equipped[slot]) for slot in slots}
-    names = [name for name, value in equipment.metrics(item).items() if value or any(name in c for c in changes.values())]
+    changes = {slot: differences(item, equipped[slot]) for slot in slots}
+    names = [name for name, value in metrics(item).items() if value or any(name in c for c in changes.values())]
     if not names:
         return None
     grid = Gtk.Grid(column_spacing=20, row_spacing=2, css_classes=["stats"])
@@ -442,7 +564,7 @@ def stats_table(item, equipped):
                           ellipsize=Pango.EllipsizeMode.END, max_width_chars=22, css_classes=["dim"], tooltip_text=f"{current.name} ({slot})")
         grid.attach(title, position, 0, 1, 1)
     for line, name in enumerate(names, 1):
-        value = equipment.metrics(item)[name] or 0
+        value = metrics(item)[name] or 0
         grid.attach(Gtk.Label(label=name, xalign=0, hexpand=True), 0, line, 1, 1)
         unit = "%" if name.endswith("Res.") else ""
         grid.attach(Gtk.Label(label=f"{value:.0f}{unit}", xalign=1, css_classes=["number"]), 1, line, 1, 1)
@@ -600,6 +722,8 @@ def stats_box(item, equipped):
     box.append(table)
     if item.dps and item.dps[0] and item.dps[1]:
         box.append(label(f"DPS: {item.dps[0]:.0f} physical, {item.dps[1]:.0f} elemental or chaos", "dim"))
+    if item.dps and any(not equipped[slot].dps and metrics(equipped[slot])["DPS"] for slot in equipment.slots_to_compare(item, equipped)):
+        box.append(label("The DPS of what you wear is calculated from its base and modifiers.", "dim"))
     if any(equipped[slot].approximate for slot in equipment.slots_to_compare(item, equipped)):
         box.append(label("≈ Approximate values. Update that piece by copying it in game.", "dim"))
     return box

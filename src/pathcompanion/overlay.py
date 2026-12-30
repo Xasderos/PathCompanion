@@ -221,7 +221,8 @@ class Companion(Adw.Application):
         view = item_view(item, warning, search, price_view(self.market, item, self._fit_window),
                          trade_button(self.market, search, settings) if can_search(item, search.entries) else None,
                          comparison_view(item, equipped, (lambda: self.judge(item)) if settings["judge"] else None, lambda: self.plans.wear_checks(item), save,
-                                         settings["compare_first"], self._fit_window, self.keeper(item, raw) if settings["kept_items"] else None))
+                                         settings["compare_first"], self._fit_window, self.keeper(item, raw) if settings["kept_items"] else None,
+                                         lambda: self.plans.weapon_placements(item)))
         self.show(view, lambda: self._open_in_window(raw, search))
 
     def _fit_window(self):

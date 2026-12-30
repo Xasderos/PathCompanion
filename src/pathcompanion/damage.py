@@ -6,9 +6,10 @@ reglas de Path of Building. No cuenta gemas de asistencia, efectos condicionales
 import re
 from dataclasses import dataclass, field
 
-from pathcompanion.equipment import ONE_HAND, TWO_HAND
+from pathcompanion.attributes import BIG, effect_of
+from pathcompanion.equipment import OFF_HAND, ONE_HAND, TWO_HAND, WEAPON_SLOTS
 from pathcompanion.gemtext import gem_text
-from pathcompanion.item import plain_line
+from pathcompanion.item import Item, plain_line
 from pathcompanion.passives import find_gem, load_rows, load_tree
 from pathcompanion.upgrades import item_lines, slot_base
 
@@ -17,6 +18,7 @@ _ELEMENTAL = ("Fire", "Cold", "Lightning")
 _CASTER = {"Wands", "Staves", "Sceptres"}
 _RANGED = {"Bows", "Crossbows"}
 _SETS = {1: "", 2: " Swap", 3: " Set 3"}
+_HANDS = ("Main hand", "Off hand")
 _TAGS = {"Attack", "Spell", "Melee", "Projectile", "Area", "Slam", "Strike", "Warcry", "Totem", "Trap", "Triggered"}
 _N = r"(\d+(?:\.\d+)?)"
 _NUMBERS = re.compile(rf"{_N}-{_N}")
@@ -63,6 +65,30 @@ class Change:
     weapon_set: int
     planned: bool  # la pide la build y todavía no la tiene
     wanted: bool  # la usa la build
+
+
+@dataclass
+class SkillChange:
+    """Una habilidad con uno de los conjuntos de armas, antes y después. El daño es None si no se puede usar con esas armas."""
+    name: str
+    before: float | None
+    after: float | None
+    planned: bool
+    wanted: bool
+    hands: list[tuple[str, float | None, float | None]] = field(default_factory=list)  # por mano, si alguna vez pega con las dos
+    elsewhere: tuple[int, float] | None = None  # (conjunto, daño) si con otro, tal como está, hace más
+
+
+@dataclass
+class Placement:
+    """El objeto en uno de los huecos de armas."""
+    slot: str
+    weapon_set: int
+    current: Item | None
+    removed: Item | None  # lo que habría que quitar de la otra mano
+    weapons: list[tuple[str, str, float | None, float | None]]  # (mano, lo que lleva después, DPS antes, DPS después)
+    skills: list[SkillChange]
+    percent: float | None  # media de las habilidades de la build o, si no hay, de todas
 
 
 def _load():
@@ -141,6 +167,11 @@ def _mod(line):
     if line not in _parsed:
         _parsed[line] = _parse(plain_line(line))
     return _parsed[line]
+
+
+def counts(line):
+    """Si una línea de una pieza entra en la estimación del daño."""
+    return _mod(line) is not None
 
 
 def ignored(item):
@@ -231,18 +262,25 @@ def _setup(me, equipment, number):
     return found
 
 
-def _estimate(skill, level, setup):
-    """Daño por segundo, en una escala que solo sirve para comparar, o None si no se puede usar con estas armas."""
+def _by_hand(skill, level, setup):
+    """[(mano, 0 o 1, o None si no depende de ella; daño por segundo)], en una escala que solo sirve para comparar. Vacío si no se puede usar con estas armas."""
     mods = [m for m in map(_mod, setup.lines) if m and m.tags <= skill.tags | set(TYPES) & skill.tags]
     level = min(len(skill.levels), max(1, level) + int(sum(m.value for m in mods if m.kind == "level")))
     dual = all(setup.weapons)
     if skill.kind == "spell":
-        return _hit(skill, skill.levels[level - 1], 1, skill.crit, 1, 0, [m for m in mods if _holds(m, None, dual)])
-    hands = [w for w in setup.weapons if w and (not skill.weapons or w.item_class in skill.weapons)]
-    if not hands or hands[0] is not setup.weapons[0]:
-        return None
-    results = [_hit(skill, w.damage, skill.levels[level - 1], skill.crit or w.crit, w.speed, w.bonus, [m for m in mods if _holds(m, w, dual)]) for w in hands]
-    return sum(results) / len(results)  # con dos armas se alternan
+        return [(None, _hit(skill, skill.levels[level - 1], 1, skill.crit, 1, 0, [m for m in mods if _holds(m, None, dual)]))]
+    hands = [(i, w) for i, w in enumerate(setup.weapons) if w and (not skill.weapons or w.item_class in skill.weapons)]
+    if not hands or hands[0][0]:
+        return []
+    return [(i, _hit(skill, w.damage, skill.levels[level - 1], skill.crit or w.crit, w.speed, w.bonus, [m for m in mods if _holds(m, w, dual)])) for i, w in hands]
+
+
+def _average(hands):
+    return sum(value for _, value in hands) / len(hands) if hands else None  # con dos armas se alternan
+
+
+def _estimate(skill, level, setup):
+    return _average(_by_hand(skill, level, setup))
 
 
 def _hit(skill, base, multiplier, crit, speed, bonus, mods):
@@ -321,6 +359,96 @@ def compare(me, changed, slot, wanted=()):
         percent = 100 * (after / before - 1) if before and after is not None else None
         found.append(Change(name, percent, after is not None, number, planned, used))
     return sorted(found, key=lambda c: (c.percent is not None, -abs(c.percent or 0)))
+
+
+def weapon_dps(item):
+    """(físico, otros, total) de un arma, el que muestra el juego o, si el texto no lo trae, el de su base con sus modificadores. None si no es un arma de ataque."""
+    if item.dps:
+        return item.dps
+    weapon, _ = _weapon("Weapon 1", item)
+    if not weapon:
+        return None
+    total = sum(weapon.damage.values()) * weapon.speed
+    physical = weapon.damage["Physical"] * weapon.speed
+    return physical, total - physical, total
+
+
+def metrics(item):
+    dps = weapon_dps(item)
+    return {"DPS": dps[2] if dps else None, "Life": 0, "Elemental Res.": 0, "Chaos Res.": 0, **item.totals, **item.defences}
+
+
+def differences(item, current):
+    """{dato: diferencia} con la pieza que se lleva; None si no se conoce el suyo."""
+    new, old = metrics(item), metrics(current)
+    result = {}
+    for name, value in new.items():
+        if name == "DPS" and (value is None or old[name] is None):
+            if value is not None:
+                result[name] = None
+        elif value or old[name]:
+            result[name] = value - old[name]
+    return result
+
+
+def weapon_parts(slot, item):
+    """(si es un arma de ataque, líneas que valen para todo el personaje): las demás solo cambian el arma, y ya están en su DPS."""
+    weapon, lines = _weapon(slot, item)
+    return bool(weapon), lines
+
+
+def rearm(equipment, slot, item, grip=False):
+    """(equipo con el objeto en ese hueco de arma, lo que ha habido que quitar de la otra mano). «grip»: si puede llevar dos armas a dos manos."""
+    main = slot.startswith("Weapon 1")
+    place = slot.replace("Weapon 1", "Weapon 2") if main else slot.replace("Weapon 2", "Weapon 1")
+    changed, other = equipment | {slot: item}, equipment.get(place)
+    if other:
+        found = slot_base(place, other)
+        kinds = item.item_class, other.item_class or (found[0] if found else "")
+        big = kinds[0 if main else 1]
+        if big in TWO_HAND - (BIG if grip else set()) and kinds[1 if main else 0] != "Quivers":
+            return {s: i for s, i in changed.items() if s != place}, other
+    return changed, None
+
+
+def weapon_placements(me, item, wanted=(), planned_slots=()):
+    """[Placement] con el objeto en cada mano de cada conjunto de armas, o [] si no va en ellas. «planned_slots»: huecos que usa la build."""
+    if item.item_class not in ONE_HAND | TWO_HAND | OFF_HAND:
+        return []
+    numbers = [n for n in _SETS if n < 3 or any(s.endswith(_SETS[3]) for s in (*me.equipment, *planned_slots))]
+    now = {n: _setup(me, me.equipment, n) for n in numbers}
+    skills = _skills(me, wanted)
+    values = {n: [_by_hand(skill, level, now[n]) for _, skill, level, _, _ in skills] for n in numbers}
+    found = []
+    for number in numbers:
+        grip = effect_of(now[number].lines).grip
+        hands = WEAPON_SLOTS if item.item_class in ONE_HAND or item.item_class in BIG and grip else \
+            WEAPON_SLOTS[1:] if item.item_class in OFF_HAND else WEAPON_SLOTS[:1]
+        for hand in hands:
+            slot = hand + _SETS[number]
+            changed, removed = rearm(me.equipment, slot, item, grip)
+            then, rows = _setup(me, changed, number), []
+            for position, (name, skill, level, planned, used) in enumerate(skills):
+                before, after = values[number][position], _by_hand(skill, level, then)
+                others = [(n, value) for n in numbers if n != number and (value := _average(values[n][position])) is not None]
+                best = max(others, key=lambda o: o[1], default=None)
+                if not before and not after:
+                    continue
+                parts = [(_HANDS[i], dict(before).get(i), dict(after).get(i)) for i in (0, 1)] if max(len(before), len(after)) > 1 else []
+                own = _average(after) or 0
+                # Un conjuro hace lo mismo con dos conjuntos iguales: solo se nombra el otro si se nota.
+                rows.append(SkillChange(name, _average(before), _average(after), planned, used, parts, best if best and best[1] > 1.005 * own else None))
+            rows.sort(key=lambda r: (not r.wanted, r.planned, -(r.after or 0)))
+            weapons = []
+            for position, place in enumerate(WEAPON_SLOTS):
+                before, after = (gear.get(place + _SETS[number]) for gear in (me.equipment, changed))
+                pair = [d[2] if i and (d := weapon_dps(i)) else None for i in (before, after)]
+                if any(pair):
+                    weapons.append((_HANDS[position], after.name or after.base if after else "", *pair))
+            counted = [r for r in rows if r.wanted] or rows
+            changes = [-100 if r.after is None else 100 * (r.after / r.before - 1) for r in counted if r.before]
+            found.append(Placement(slot, number, me.equipment.get(slot), removed, weapons, rows, sum(changes) / len(changes) if changes else None))
+    return found
 
 
 def pool(me, equipment, strength):

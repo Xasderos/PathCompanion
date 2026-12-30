@@ -148,7 +148,7 @@ Fuente oficial: [notas del parche 3.29.3b](https://www.pathofexile.com/forum/vie
 Dudas aceptadas:
 
 - La nota es de PoE1. No hemos encontrado una equivalente para PoE2.
-- GGG no documenta el formato de la dirección (JSON con gzip y base64) ni los identificadores de los filtros. Los identificadores vienen de los datos publicados por Path of Building, que los obtiene de la web de trade.
+- GGG no documenta el formato de la dirección (JSON con gzip y base64) ni los identificadores de los filtros. Los identificadores vienen de los datos publicados por Path of Building, que los obtiene de la web de trade. El filtro del DPS de un arma (`equipment_filters`, `dps`) no viene en esos datos y no se ha podido comprobar desde la app: si no valiera, se quita.
 
 Condiciones:
 

@@ -34,12 +34,14 @@ De un vistazo, el panel muestra:
 - **Puntos:** prefijos y sufijos ocupados (●) y libres (○).
 - **Barra de cada modificador:** el triángulo es el valor de este objeto y las marcas de abajo, los tiers. Pon el ratón encima, o sobre el tier, para ver los detalles.
 
-Dos botones lo comparan:
+Tres botones lo comparan (el último, solo en armas, escudos, focos y carcajes):
 
 - **«Compare with plan»** dice si compensa llevarlo en algún momento de tu plan, aunque sea por un tiempo (ver «[Saber si compensa llevar un objeto](#saber-si-compensa-llevar-un-objeto)»).
 - **«Compare with equipped»** añade a la tabla la diferencia con lo que llevas (▲ mejor, ▼ peor). Después puedes guardarlo como equipado con «Equip», eligiendo el hueco en anillos y armas, o volver atrás con «Cancel». Solo cambia tu equipo en la app, no en el juego. Antes de equipar, avisa si te faltarían atributos para llevar el resto de tu equipo, ahora o más adelante en el plan. El atajo de guardar como equipado da el mismo aviso.
 
-Si prefieres ver una de las dos comparaciones de entrada, elígela en «Settings», «Compare at once».
+- **«Compare weapons»** lo prueba en cada mano de cada conjunto de armas (ver «[Comparar armas](#comparar-armas)»).
+
+Si prefieres ver una de las dos primeras de entrada, elígela en «Settings», «Compare at once».
 
 El panel acepta clics: pulsa un modificador para marcarlo y arrastra los extremos de su barra para elegir los valores que buscas (en la ventana también con las flechas, y con Mayús para el máximo). Los iconos de la cabecera lo abren en la ventana o lo cierran. No se oculta con el ratón encima y, si haces clic en él, se queda hasta que lo cierres. Los clics fuera del panel van al juego.
 
@@ -306,6 +308,20 @@ Límites:
 - El juego no deja distinguir un único por su nombre: se destacan todos los que comparten base con el tuyo.
 - No mira los modificadores de los objetos ni destaca joyas.
 
+### No perder lo que ya tienes al cambiar una pieza
+
+Cuando el plan pide cambiar una pieza, mira qué da la que llevas y se lo pide también a la nueva, en la búsqueda de trade y en la receta:
+
+- **Resistencias**: lo que necesites para no bajar del 75 %. Lo que te sobra por encima no se pide.
+- **Daño**: en un arma, su DPS como mínimo («At least 360 DPS»). En lo demás, los modificadores que suben el daño de las habilidades de la build.
+- **Atributos**: todos los que da.
+
+Cada línea añadida dice «So you do not lose what yours gives». Una pieza rara tiene tres prefijos y tres sufijos: primero van los modificadores que pide la build y luego lo que quepa. Lo que no cabe, o lo que perderías con un único, sale como «You would lose…», para que lo compenses en otra pieza antes de cambiarla.
+
+Si solo te faltan atributos («First get +20 Intelligence»), el paso dice qué anillo o amuleto cambiar, el que menos te hace perder, y busca uno con esos atributos y con lo que ya daba.
+
+No cuenta las runas de la pieza actual, y cada pieza se compara con lo que llevas ahora. Al equipar una, el plan se rehace con ella. Si la búsqueda da pocos resultados, desmarca alguna línea; para quitarlo del todo, «Do not lose what you have», en «Settings».
+
 ### Únicos difíciles, qué usar mientras tanto y dónde se consiguen
 
 Cada único y cada gema de linaje tiene un tier, del 0 (rarísimo) al 3 (corriente). Los de tier 0 y 1 van siempre al final del plan, aunque ya puedas llevarlos. «Uniques to leave for last», en «Settings», cambia cuáles.
@@ -472,6 +488,18 @@ Debajo, «Estimated damage by skill» muestra cuánto cambia cada habilidad: pri
 El daño y la vida son **estimaciones para comparar**, hechas con tu equipo, joyas y pasivas y las reglas de Path of Building. No cuentan gemas de asistencia, efectos condicionales («while on Low Life», «Recently»), precisión, penetración ni daño continuo, y no estiman esbirros ni ataques con escudo. Si el objeto tiene alguna línea de daño que no se cuenta, el panel lo avisa. Tampoco juzga armadura, evasión ni bloqueo. Para una cifra exacta, usa Path of Building.
 
 Tampoco valora joyas, frascos ni «charms». El botón se quita en «Settings», «Compare with the plan».
+
+### Comparar armas
+
+«Compare weapons» enseña una lista con todos los huecos en los que cabe el arma: la mano principal y la otra, en cada conjunto. Junto a cada uno, cuánto cambia de media el daño de las habilidades de la build. Pulsa uno para ver:
+
+- **«Weapon DPS»**: el de cada mano, antes y después. Path of Building no exporta el DPS, así que el de las armas importadas se calcula con su base, calidad y modificadores. El de las que copias del juego es el que muestra el juego.
+- **«Estimated damage by skill»**: el daño por segundo de cada habilidad con ese conjunto, antes y después. Si con otro conjunto hace más, lo dice debajo.
+- **«Show each hand»**: con dos armas, lo que hace cada una. Los ataques las alternan, así que el total es la media de las dos.
+
+Si el arma necesita las dos manos, dice qué tendrías que quitarte. Las de dos manos solo se ofrecen en la otra mano si tus pasivas permiten llevar dos. El hueco que se abre de entrada es en el que más daño harías con ella.
+
+Las cifras son estimaciones para comparar, con los mismos límites que en el apartado anterior. No hace falta tener una build como objetivo: sin ella, cuentan todas tus habilidades.
 
 ### Guardar un objeto para el plan
 

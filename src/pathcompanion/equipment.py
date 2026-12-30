@@ -50,24 +50,6 @@ def slot_to_replace(item, equipped):
     return free[0] if free else None
 
 
-def compare(item, current):
-    """{métrica: diferencia}; el valor es None si no se conoce el del equipado."""
-    new, old = metrics(item), metrics(current)
-    result = {}
-    for name, value in new.items():
-        if name == "DPS" and (value is None or old[name] is None):
-            if value is not None:
-                result[name] = None
-        elif value or old[name]:
-            result[name] = value - old[name]
-    return result
-
-
-def metrics(item):
-    return {"DPS": item.dps[2] if item.dps else None, "Life": 0, "Elemental Res.": 0, "Chaos Res.": 0,
-            **item.totals, **item.defences}
-
-
 def import_build(db, name, build):
     """Crea o actualiza el personaje y lo activa. Devuelve su id.
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 
 from pathcompanion.affixes import base_name, template, values
 from pathcompanion.attributes import BIG, Outfit, State, put, wear
-from pathcompanion.damage import compare, ignored, pool
+from pathcompanion.damage import compare, ignored, pool, rearm
 from pathcompanion.equipment import ONE_HAND, TWO_HAND, WEAPON_SLOTS, possible_slots
 from pathcompanion.item import plain_line
 from pathcompanion.passives import best_rune, gear_level, load_tree
@@ -104,10 +104,8 @@ def judge_in(item, slot, me, plan, goal, quests=None):
     found.problems, _, helps = _wearable(item, slot, me, plan.outfit)
     hands = []
     if other := other_hand(item, slot, me):
-        hands.append((f"You would have to take off {other.name or other.base}", "This weapon needs both hands", "worse"))
-    changed = me.equipment | {slot: item}
-    if other:
-        changed.pop(slot.replace("Weapon 1", "Weapon 2"))
+        hands.append((f"You would have to take off {other.name or other.base}", "A two-handed weapon leaves no room for the other", "worse"))
+    changed = rearm(me.equipment, slot, item, True)[0] if slot.startswith("Weapon") else me.equipment | {slot: item}
     resistance, resistance_lines = _resistances(changed, me, goal, quests)
     match, match_lines = _match(item, current, slot, target)
     damage, damage_lines, found.skills = _damage(changed, slot, me, plan)
@@ -257,12 +255,8 @@ def _wearable(item, slot, me, outfit):
 
 
 def other_hand(item, slot, me):
-    """Lo que hay en la otra mano si con esta arma no cabe nada en ella. Las que sí pueden compartir manos las mira Outfit."""
-    if item.item_class not in TWO_HAND - BIG:
-        return None
-    place = slot.replace("Weapon 1", "Weapon 2")
-    other = me.equipment.get(place)
-    return other if other and "Quiver" not in other.base else None
+    """Lo que hay que quitar de la otra mano para llevar esta arma. Las que sí pueden compartir manos las mira Outfit."""
+    return rearm(me.equipment, slot, item, True)[1] if slot.startswith("Weapon") else None
 
 
 def listed(lacking):

@@ -43,6 +43,7 @@ class Item:
     flags: list[str] = field(default_factory=list)
     approximate: bool = False
     runes: int | None = None  # huecos ocupados, si se saben
+    least_dps: int = 0  # solo en las muestras para buscar: el DPS que tiene que tener como mínimo
 
     @property
     def free_sockets(self):

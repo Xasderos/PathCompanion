@@ -172,15 +172,16 @@ class Reach:
         return f"Tier {self.number} of {self.total}, from item level {self.level}"
 
 
-def _ladder(item_class, base, line):
+def affix_ladder(item_class, base, line, side=""):
+    """Los tiers que puede tener una línea en esa base, de peor a mejor, o None si no es un afijo normal. «side»: solo prefix o suffix."""
     pool = load_pool(load_data()["bases"][item_class][base])
     form = template(line)
-    return next((tiers for tiers in (*pool.prefix, *pool.suffix) if len(tiers[0].lines) == 1 and template(tiers[0].lines[0]) == form), None)
+    return next((tiers for tiers in (*(pool.prefix if side != "suffix" else ()), *(pool.suffix if side != "prefix" else ())) if len(tiers[0].lines) == 1 and template(tiers[0].lines[0]) == form), None)
 
 
 def easy_tier(item_class, base, line, level, cap=None):
     """Lo que se encuentra sin mucho esfuerzo a este nivel: el segundo mejor tier que ya puede salir. «cap»: no hace falta más."""
-    tiers = _ladder(item_class, base, line)
+    tiers = affix_ladder(item_class, base, line)
     options = [t for t in tiers or [] if t.level <= level]
     if not options:
         return None
@@ -194,15 +195,15 @@ def easy_tier(item_class, base, line, level, cap=None):
 
 def needed_tier(item_class, base, line):
     """Nivel de objeto del primer tier que llega al valor pedido; 0 si no es un afijo normal o basta cualquiera."""
-    tiers, wanted = _ladder(item_class, base, line), values(line)
+    tiers, wanted = affix_ladder(item_class, base, line), values(line)
     if not tiers or not wanted:
         return 0
     return next((t.level for t in tiers if values(t.lines[0])[0][2] >= wanted[0][1]), tiers[-1].level)
 
 
-def search_for(item_class, base, lines):
+def search_for(item_class, base, lines, least_dps=0):
     """Objeto inventado que sirve de plantilla para buscar otros parecidos en trade."""
-    return Item(item_class, "Rare", "", base, modifiers=[Modifier("Suffix Modifier", lines=[line]) for line in lines])
+    return Item(item_class, "Rare", "", base, least_dps=least_dps, modifiers=[Modifier("Suffix Modifier", lines=[line]) for line in lines])
 
 
 def sample_unique(name, item_class, base, lines):
@@ -244,6 +245,7 @@ class Piece:
     search: Item
     change: dict[str, float]
     lines: list[str]
+    kept: object = None  # preserve.Kept, si se mira lo que se perdería con el cambio
 
 
 def fill_attributes(item_class, base, texts, wanted, level, lack):
@@ -293,7 +295,7 @@ def choose_runes(character, need, allowed):
     return chosen
 
 
-def _piece(character, slot, need, lack):
+def _piece(character, slot, need, lack, preserve=None):
     """La mejora fácil de un hueco: dos resistencias que falten, sin perder la vida que ya da."""
     item, level = character.equipment.get(slot), character.level
     found = slot_base(slot, item)
@@ -302,13 +304,14 @@ def _piece(character, slot, need, lack):
     item_class, base = found
     had = line_resistances(line for m in (item.modifiers if item else []) if "rune" not in m.kind.lower() for line in m.lines)
     short = {e: need[e] + had[e] for e in ELEMENTS}  # sin la pieza actual
-    change, wanted, texts = {e: -had[e] for e in ELEMENTS}, [], []
+    change, wanted, texts, given = {e: -had[e] for e in ELEMENTS}, [], [], []
     if item_class == "Rings":
         element = _worst(short)
         base = _RINGS[element]
         if gear_level(base) <= level:
             change[element] += 20
             short[element] -= 20
+            given.append(f"+20% to {element} Resistance")
             wanted.append((base, f"Its implicit gives +(20-30)% to {element} Resistance"))
     for element in sorted(ELEMENTS, key=lambda e: -short[e])[:2]:
         if short[element] > 0 and (reach := easy_tier(item_class, base, f"+1% to {element} Resistance", level)):
@@ -328,13 +331,18 @@ def _piece(character, slot, need, lack):
             better := similar_base(item_class, base, level, lambda b: not lack(slot, item_class, b, texts))):
         wanted.append((better, f"Or a similar base. Requires level {gear_level(better)}"))
         base = better
-    return Piece(slot, item, base, wanted, search_for(item_class, base, texts), change, texts)
+    if not preserve:
+        return Piece(slot, item, base, wanted, search_for(item_class, base, texts), change, texts)
+    kept = preserve(slot, item_class, base, texts, need, given)
+    total = line_resistances([*given, *kept.lines])
+    return Piece(slot, item, base, wanted, search_for(item_class, base, kept.lines), {e: total[e] - had[e] for e in ELEMENTS}, kept.lines, kept)
 
 
-def choose_pieces(character, need, keep, lack, chosen_piece):
+def choose_pieces(character, need, keep, lack, chosen_piece, preserve=None):
     """Piezas que conviene cambiar, de la que más ayuda a la que menos. «keep»: huecos que ya tienen la de la build.
 
-    «lack(hueco, clase, base, líneas)» son los atributos que faltarían con esa pieza; «chosen_piece», a quién avisar de cada elegida.
+    «lack(hueco, clase, base, líneas)» son los atributos que faltarían con esa pieza; «chosen_piece», a quién avisar de cada elegida;
+    «preserve(hueco, clase, base, líneas, lo que falta, lo que da el implícito)», el preserve.Kept para no perder nada con el cambio.
     """
     slots = [*_ARMOUR, "Belt", "Amulet", "Ring 1", "Ring 2"]
     off_hand = slot_base("Weapon 2", character.equipment.get("Weapon 2"))
@@ -346,7 +354,7 @@ def choose_pieces(character, need, keep, lack, chosen_piece):
         return sum(max(0, need[e] - (change[e] if change else 0)) for e in ELEMENTS)
 
     while missing() > 0 and len(chosen) < MAX_PIECES:
-        options = [p for slot in slots if slot not in keep and (p := _piece(character, slot, need, lack))]
+        options = [p for slot in slots if slot not in keep and (p := _piece(character, slot, need, lack, preserve))]
         best = min(options, key=lambda p: missing(p.change), default=None)
         if not best or missing() - missing(best.change) < 8:
             break

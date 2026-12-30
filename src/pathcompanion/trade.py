@@ -32,6 +32,7 @@ _CATEGORIES = {
     "Two Hand Axes": "weapon.twoaxe", "Two Hand Maces": "weapon.twomace", "Two Hand Swords": "weapon.twosword", "Wands": "weapon.wand",
     "Jewels": "jewel", "Life Flasks": "flask.life", "Mana Flasks": "flask.mana",
 }
+_DPS = "equipment.dps"  # no es un modificador: la web lo filtra aparte, con los datos del arma
 _LOCAL_WEAPON = re.compile("accuracy rating|attack speed|culling strike")
 _LOCAL_ARMOUR = re.compile("armour|evasion|energy shield|block chance")
 _OPPOSITES = [("reduced", "increased"), ("less", "more"), ("increased", "reduced"), ("more", "less")]
@@ -208,6 +209,10 @@ def sample(item, settings):
             entry.ladder = ladder
             entry.filters = [make_filter(entry.modifier.lines[0], entry.modifier, ladder, item.item_class, settings)]
         entry.active = entry.searchable and not unique
+    if item.least_dps:
+        dps = item.least_dps
+        found = Filter(f"Total DPS: {dps}", [_DPS], dps, dps, round(dps / 2), round(dps * 2), minimum=round(dps * settings["min_percent"] / 100))
+        entries.insert(0, Entry(Modifier("", lines=[found.text]), None, [found], True))
     return Search(item, [e for e in entries if e.searchable] if unique else entries)
 
 
@@ -229,9 +234,12 @@ def build_query(item, entries, status="available", base=""):
     together = {}
     for found in (f for e in entries if e.active for f in e.filters if f.ids):
         together.setdefault((tuple(found.ids), found.negated), []).append(found)
-    required, groups = [], []
+    required, groups, shown = [], [], {}
     for (ids, _), found in together.items():
         limits = _limits(found)
+        if ids == (_DPS,):
+            shown["dps"] = limits
+            continue
         filters = [{"id": i} | ({"value": limits} if limits else {}) for i in ids]
         if len(filters) == 1:
             required += filters
@@ -245,6 +253,8 @@ def build_query(item, entries, status="available", base=""):
         query["filters"] = {"type_filters": {"filters": {"rarity": {"option": "unique"}}}}
     elif category:
         query["filters"] = {"type_filters": {"filters": {"category": {"option": category}, "rarity": {"option": "nonunique"}}}}
+        if shown:
+            query["filters"]["equipment_filters"] = {"filters": shown}
         if base:
             query["type"] = base
     elif base := base_name(item):

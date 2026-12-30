@@ -4,6 +4,7 @@ import zlib
 from dataclasses import replace
 
 from pathcompanion import equipment
+from pathcompanion.damage import differences, weapon_dps
 from pathcompanion.db import open_database
 from pathcompanion.item import parse_item
 from pathcompanion.pob import Build, PobError, Skill, parse_build, parse_pob_item
@@ -105,15 +106,18 @@ class EquipmentTest(unittest.TestCase):
         return equipment.load_equipment(self.db, self.character)
 
     def test_compare(self):
-        self.assertEqual(equipment.compare(parse_item(RING), self.load()["Ring 1"]),
+        self.assertEqual(differences(parse_item(RING), self.load()["Ring 1"]),
                          {"Life": -20, "Elemental Res.": 42, "Chaos Res.": 7})
-        self.assertIsNone(equipment.compare(parse_item(BOW), self.load()["Weapon 1"])["DPS"])
+        # Path of Building no exporta el DPS: se calcula con la base y sus modificadores.
+        bow = self.load()["Weapon 1"]
+        self.assertIsNone(bow.dps)
+        self.assertAlmostEqual(differences(parse_item(BOW), bow)["DPS"], parse_item(BOW).dps[2] - weapon_dps(bow)[2])
 
     def test_equip_from_game_gives_dps(self):
         bow = parse_item(BOW)
         slot = equipment.slot_to_replace(bow, self.load())
         equipment.equip(self.db, self.character, slot, BOW)
-        self.assertEqual(equipment.compare(bow, self.load()["Weapon 1"])["DPS"], 0)
+        self.assertEqual(differences(bow, self.load()["Weapon 1"])["DPS"], 0)
 
     def test_ring_slots(self):
         ring = parse_item(RING)

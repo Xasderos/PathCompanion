@@ -6,7 +6,7 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 ## Reparto
 
 - `goal.py`, `itemview.py` y `gemview.py` son comunes a la ventana y a los paneles (`window.py`, `overlay.py`, `planpanel.py`, `planview.py`, `goalview.py`): no dupliques su lógica.
-- `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `progress.py`, `sources.py`, `runes.py`, `anoints.py`, `links.py`, `granted.py`, `craft.py`, `verdict.py` y `moment.py` solo calculan, sin interfaz ni archivos.
+- `goalmodel.py`, `plan.py`, `kept.py`, `upgrades.py`, `progress.py`, `sources.py`, `runes.py`, `anoints.py`, `links.py`, `granted.py`, `craft.py`, `verdict.py`, `preserve.py` y `moment.py` solo calculan, sin interfaz ni archivos.
 - La build enlazada se sigue en directo (`sync.py`, `overlay.py`, `window.py`, ajuste `watch_build`), aprobado por el usuario: solo ese archivo y con avisos del sistema, sin temporizadores periódicos. `Companion.build_saved` deja hecho el plan, que tarda medio segundo, antes de que el usuario vuelva al juego.
 - El arranque con la sesión (`autostart.py`, `window.py`) lo dice la existencia del archivo, no un ajuste guardado.
 - `db.py` copia la base de datos en `data/backups/` antes de aplicar una migración y conserva las tres últimas. Sin copia no se migra.
@@ -27,6 +27,8 @@ Lo que vale para todo el proyecto está en `CLAUDE.md`.
 - El `.build` del plan (`plan.py`, `plan_build`) tiene que ser específico, pedido por el usuario: cada elemento dice su fase, su paso, cuándo y qué hacer; lo que no se puede dibujar va en la descripción.
 - El `.build` del plan se adapta a la fase por la que va el personaje (`plan.py`, `progress.py`, `goal.py`, ajuste `plan_follow`), pedido por el usuario: `progress.focus` dice qué enseñar y `Plans.follow` reescribe el mismo archivo. Llámalo solo tras una pulsación del usuario o cuando guarda en Path of Building su build enlazada, nunca al volver a la ventana.
 - En «Builds» (`buildsview.py`, `goal.py`, `grouped`) los planes guardados salen dentro de la fila de su build, nunca como otra build, pedido por el usuario. Un archivo sin dueño conocido no se esconde.
+- Al cambiar una pieza no se pierde lo que daba la que se lleva (`preserve.py`, `plan.py`, `upgrades.py`, ajuste `keep_stats`), pedido por el usuario: resistencias (hasta el 75 %, no solo hasta el objetivo de la campaña), daño de las habilidades de la build y atributos. Se añaden a la búsqueda y a la receta si caben en tres prefijos y tres sufijos; lo que no, se avisa. Un paso que solo busca atributos dice qué anillo o amuleto cambiar.
+- La comparación de armas (`damage.py`, `weapon_placements`; `itemview.py`) enseña el objeto en cada mano de cada conjunto, con el desglose por habilidad y por mano, y el DPS que falte se calcula (`weapon_dps`), pedido por el usuario.
 - `craft.py` propone la receta de materiales más fáciles de conseguir, porque el usuario la quiere como opción SSF y trade como alternativa; la más barata, solo si recibe precios.
 - «Compare with plan» (`moment.py`, `verdict.py`) responde a si el objeto se puede llevar en algún momento del plan y si compensa, aunque sea por un tiempo: lo quiere así el usuario.
 - El plan (`plan.py`, `upgrades.py`, `sources.py`, `runes.py`, `anoints.py`) deja lo más difícil para el final (únicos de tier 0 y 1, gemas de linaje, runas «Perfect», unciones de tier 0), propone mientras tanto varias opciones más fáciles y dice dónde se consigue cada cosa: lo quiere así el usuario.

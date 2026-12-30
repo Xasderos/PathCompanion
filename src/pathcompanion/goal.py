@@ -5,6 +5,7 @@ from pathlib import Path
 from pathcompanion import equipment, lootfilter, progress, sync
 from pathcompanion.builds import BuildError, Library, default_folder, field_text
 from pathcompanion.craft import craft
+from pathcompanion.damage import weapon_placements
 from pathcompanion.item import Item
 from pathcompanion.kept import View, place
 from pathcompanion.links import Rules
@@ -16,7 +17,7 @@ from pathcompanion.settings import load_folder, load_settings
 from pathcompanion.verdict import outfit_now, same_piece, wear_checks
 
 OPTIONS = ("phase_points", "resist_goal", "lineage_level", "stand_ins", "crafting", "gear_match", "hard_uniques", "unique_options", "plan_runes", "plan_anoints",
-           "third_socket", "fourth_socket", "fifth_socket", "main_gems", "gem_level", "early_tree")
+           "third_socket", "fourth_socket", "fifth_socket", "main_gems", "gem_level", "early_tree", "keep_stats")
 
 
 def price_recipe(market, recipe, done):
@@ -148,12 +149,12 @@ class Plans:
         data = library.load(path).data
         kept = kept if settings["kept_items"] else {}
         points, *others = (settings[key] for key in OPTIONS)
-        *basic, hard, options, runes, anoints, third, fourth, fifth, main, gem_level, early = others
+        *basic, hard, options, runes, anoints, third, fourth, fifth, main, gem_level, early, keep = others
         source = me, points, others, quests, data, direct, kept
         made = self._made.get((active, name))
         if not made or made[0] != source:
             plan = make_plan(me, data, points, quests, *basic, direct=direct, kept=kept, hard_uniques=hard, options=options, runes=bool(runes),
-                             anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main), gem_level=gem_level, early_tree=bool(early))
+                             anoints=bool(anoints), sockets=Rules(third, fourth, fifth, main), gem_level=gem_level, early_tree=bool(early), keep_stats=bool(keep))
             made = self._made[active, name] = source, plan, self._database(lambda db: self._settle(db, active, name, plan, me, checks, postponed, stamps))
         data = made[0][4]  # el mismo del que salió el plan, que reconoce cada elemento de la build por su id()
         doubts = {key for key, stamp in checks.items() if stamp and progress.stamp(key, stamps) != stamp}
@@ -201,6 +202,19 @@ class Plans:
 
             me = self._database(read)
             return wear_checks(item, me, outfit_now(me)) if me else {}
+
+    def weapon_placements(self, item):
+        """[damage.Placement] con el objeto en cada hueco de armas. Sin build objetivo, con todas las habilidades del personaje."""
+        try:
+            found = self.load()
+            return weapon_placements(found.me, item, found.plan.skills, found.plan.targets)
+        except BuildError:
+            def read(db):
+                active = equipment.active_character(db)
+                return equipment.load_character(db, active)[1] if active else None
+
+            me = self._database(read)
+            return weapon_placements(me, item) if me else []
 
     def gear_steps(self):
         """{título: paso} de las piezas por cambiar hacia el objetivo, o None si no hay plan. Con los de antes de equipar, «advances» dice qué ha cambiado."""
