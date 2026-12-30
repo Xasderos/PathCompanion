@@ -1,8 +1,11 @@
 import ast
+import tempfile
 import unittest
 import unittest.mock
+from pathlib import Path
 from types import SimpleNamespace
 
+from pathcompanion import equipment, sync
 from pathcompanion.db import ROOT, open_database
 from pathcompanion.equipment import import_build
 from pathcompanion.item import parse_item
@@ -113,6 +116,39 @@ class ShortcutTest(unittest.TestCase):
         visible = False  # oculta no gasta nada: se pone al día al abrirla
         self.app.equip(parse_item(RING), RING, "Ring 2")
         self.assertEqual(done, ["character", "plan"])
+
+    def test_saving_in_path_of_building_updates_the_character_and_the_plan(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        db = open_database(Path(folder.name) / "test.db")
+        self.addCleanup(db.close)
+        self.app._open_db = lambda: open_database(Path(folder.name) / "test.db")
+        file = Path(folder.name) / "Prueba.xml"
+        file.write_text(XML)
+        self.addCleanup(self.app._build_watcher.stop)
+        self.app.watch_build()
+        self.assertIsNone(self.app._build_watcher._path)
+        sync.link(db, "Prueba", file)
+        self.app.watch_build()
+        self.assertEqual(self.app._build_watcher._path, str(file))
+        self.app.plans = unittest.mock.Mock(**{"follow.return_value": ""})
+        file.write_text(XML[:300])
+        self.app.build_saved()  # a medio escribir: no se toca nada
+        self.app.plans.load.assert_not_called()
+        file.write_text(XML.replace("Old Song", "Newer Song"))
+        self.app.build_saved()
+        self.assertEqual(equipment.load_equipment(db, equipment.active_character(db))["Weapon 1"].name, "Newer Song")
+        self.app.plans.load.assert_called_once()
+        self.app.plans.follow.assert_called_once()
+        save_setting(db, "watch_build", 0)
+        self.app.watch_build()
+        self.assertIsNone(self.app._build_watcher._path)
+
+    def test_starting_in_the_background_opens_nothing(self):
+        self.app.activate = unittest.mock.Mock()
+        self.assertFalse(self.press("start"))
+        self.app.activate.assert_not_called()
+        self.assertEqual(self.reads, 0)
 
     def test_choosing_the_slot_does_not_close(self):
         self.press("equip")

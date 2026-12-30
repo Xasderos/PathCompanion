@@ -27,7 +27,7 @@ from pathcompanion.net import Client
 from pathcompanion.planpanel import PlanPanel
 from pathcompanion.release import release
 from pathcompanion.settings import load_settings
-from pathcompanion.sync import refresh
+from pathcompanion.sync import BuildWatcher, linked_version, refresh
 from pathcompanion.theme import Theme
 from pathcompanion.trade import Search, can_search, prepare
 from pathcompanion.tray import show_tray_icon
@@ -50,6 +50,7 @@ class Companion(Adw.Application):
         self.plans = Plans(open_db)
         self._gates = {command: KeyPressGate() for command in ("inspect", "equip", "plan")}
         self._watcher = CopyWatcher(self.copied)
+        self._build_watcher = BuildWatcher(self.build_saved)
         self._last_copy = "", 0  # (texto, hora) del último objeto copiado en el juego
         self._window = None
         self._plan = None  # (ventana, panel) del plan, independiente del panel de un objeto
@@ -73,9 +74,11 @@ class Companion(Adw.Application):
         if connection := self.get_dbus_connection():
             show_tray_icon(connection, self.activate, self._tray_entries())
         self.watch_copies()
+        self.watch_build()
 
     def do_shutdown(self):
         self._watcher.stop()
+        self._build_watcher.stop()
         Adw.Application.do_shutdown(self)
 
     def watch_copies(self):
@@ -84,6 +87,35 @@ class Companion(Adw.Application):
             return self._watcher.start()
         self._watcher.stop()
         return True
+
+    def watch_build(self):
+        """Vigila la build enlazada del personaje activo, o ninguna, según los ajustes."""
+        db = self._open_db()
+        try:
+            character = equipment.active_character(db) if load_settings(db)["watch_build"] else None
+            linked = linked_version(db, character) if character else None
+        finally:
+            db.close()
+        self._build_watcher.watch(linked[0] if linked else None)
+
+    def build_saved(self):
+        """El usuario ha guardado en Path of Building la build enlazada."""
+        db = self._open_db()
+        try:
+            character = equipment.active_character(db)
+            # No se mira si ha cambiado: puede haberlo recogido ya la ventana o una consulta, y con lo mismo no se rehace nada.
+            if not character or refresh(db, character):
+                return  # no se puede leer: se reintenta con el siguiente cambio o consulta
+        finally:
+            db.close()
+        if main := self._shown_main():
+            main.reload()
+            main.reload_plan()
+        try:
+            self.plans.load()  # queda hecho antes de que el usuario vuelva al juego
+        except BuildError:
+            return  # sin objetivo no hay plan que poner al día
+        self._update_plan()
 
     def _tray_entries(self):
         tabs = [(text, lambda name=name: self._open_tab(name)) for name, (text, _icon) in TABS.items()]
@@ -105,6 +137,8 @@ class Companion(Adw.Application):
         command, *rest = command_line.get_arguments()[1:]
         if command == "open":
             self.activate()
+        elif command == "start":
+            pass  # basta con estar en marcha
         elif command == "quit":
             self.quit()
         elif command == "hide":

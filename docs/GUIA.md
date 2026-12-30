@@ -85,13 +85,15 @@ En Linux, Path of Building funciona de forma nativa con [rusty-path-of-building]
 3. Guarda la build con el nombre de tu personaje.
 4. En PathCompanion, pulsa «Link saved build» y elígela.
 
-Desde entonces, cada objeto se compara con lo que llevas. Cuando cambies de equipo, pulsa «Update in Path of Building» en la página del personaje: abre el programa para que vuelvas a importar y guardes la build. La app recoge el cambio al volver a la ventana o en la siguiente consulta.
+Desde entonces, cada objeto se compara con lo que llevas. Cuando cambies de equipo, pulsa «Update in Path of Building» en la página del personaje: abre el programa para que vuelvas a importar y guardes la build. La app recoge el cambio en cuanto guardas y pone al día también el plan, su panel y su `.build`, si lo habías guardado. Para que lo haga solo al volver a la ventana o en la siguiente consulta, desactiva «Follow the linked build» en «Settings».
 
 También puedes pegar un código de exportación con «Import a code», sin sincronización.
 
 Path of Building no exporta el DPS de las armas. Para compararlo, copia tu arma equipada en el juego con Ctrl+C y pulsa Mod+Shift+X, o pégala en «Inspect» y guárdala en su hueco. Esa copia se conserva hasta que la pieza cambie en Path of Building.
 
-Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana, o con el botón derecho para ir directamente a una pestaña o salir. Para cerrarla del todo, usa «Quit» en ese menú o en el de la ventana, o Ctrl+Q.
+Al cerrar la ventana, la app sigue en segundo plano para que el overlay responda al instante. Mientras está en marcha, su icono aparece en la bandeja de la barra (si admite StatusNotifierItem); púlsalo para abrir la ventana, o con el botón derecho para ir directamente a una pestaña o salir. Para cerrarla del todo, usa «Quit» en ese menú o en el de la ventana, o Ctrl+Q. Con «Start when you log in», en «Settings», arranca en segundo plano al iniciar sesión, en los escritorios que admiten la carpeta `autostart`.
+
+Antes de una actualización que cambie la base de datos, la app guarda una copia en `data/backups/` y conserva las tres últimas. Para recuperar una, cierra la app y ponla en lugar de `data/pathcompanion.db`, con la versión de la app de entonces.
 
 Las mismas acciones están disponibles en la terminal: `./pathcompanion help`.
 
@@ -272,7 +274,7 @@ Se enseña un cambio cada vez, hasta la siguiente notable: márcalo en la app y 
 - Lo de las fases siguientes no se ve todavía, aunque ya tengas el nivel, y lo pospuesto tampoco. La excepción son las gemas que ya puedes usar, los puntos de ascendencia y las pasivas para las que ya tienes puntos libres, que se enseñan aunque vayas por otra fase; las de los próximos niveles aparecen una a una al subir. Las pasivas que devolverás en otra fase siguen a la vista y lo dicen en rojo («Refund it after phase 3»).
 - Mientras la pieza o la gema definitiva sea de otra fase, en su sitio sale la provisional.
 
-La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él o equipas una pieza; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
+La app reescribe ese mismo archivo cuando abres el plan o su panel, marcas o pospones algo, cambias las opciones del plan, guardas un objeto para él, equipas una pieza o guardas en Path of Building la build enlazada; no lo vigila en segundo plano. Si subes de nivel sin abrir la app, lo que faltaba de tu nivel anterior aparece entero en el siguiente, para que no eches nada en falta.
 
 Solo se toca si sigue como lo dejó la app. Si lo editas o le cambias el nombre, deja de seguir el plan y «Save .build» crea otro; si lo borras, no vuelve a aparecer. Un plan guardado con una versión anterior no cambia solo: al abrir el plan, la app lo avisa, y «Save .build» lo sustituye en el mismo archivo (el viejo va a la papelera). Si tienes otras copias, como «… · plan (2)», siguen siendo fotos fijas: bórralas en «Builds», en el menú de su build, y elige en el juego la que no lleva número.
 

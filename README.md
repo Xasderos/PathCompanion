@@ -75,6 +75,7 @@ Cierra la app con «Quit» y ejecuta en su carpeta:
 
        rm ~/.local/share/applications/io.github.pathcompanion.desktop
        rm ~/.local/share/icons/hicolor/scalable/apps/io.github.pathcompanion.svg
+       rm -f ~/.config/autostart/io.github.pathcompanion.desktop
 
 4. Borra la carpeta de PathCompanion. Dentro está `data/`, con tu personaje y tus ajustes.
 
@@ -93,7 +94,7 @@ El panel se oculta solo a los 15 segundos, o al repetir el atajo. También puede
 2. Guarda la build.
 3. En PathCompanion, pulsa «Link saved build» y elígela.
 
-Desde ese momento, puedes comparar cada objeto con lo que llevas: pulsa «Compare with equipped». Cuando cambies de equipo, pulsa «Update in Path of Building» para abrirlo, y vuelve a importar y guardar allí.
+Desde ese momento, puedes comparar cada objeto con lo que llevas: pulsa «Compare with equipped». Cuando cambies de equipo, pulsa «Update in Path of Building» para abrirlo, y vuelve a importar y guardar allí: el personaje y el plan se actualizan solos.
 
 ### 3. Sigue una build
 

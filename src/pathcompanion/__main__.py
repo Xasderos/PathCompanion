@@ -3,6 +3,7 @@ import sys
 
 USAGE = """Usage: pathcompanion [command]
   open                       opens the main window (default)
+  start                      starts in the background, without opening the window
   inspect                    shows the copied item, compares it with your gear and prepares the trade search
   plan                       shows or hides the panel with the steps towards your goal build
   equip [slot]               saves the copied item as equipped (e.g. "Ring 2")
@@ -11,7 +12,7 @@ USAGE = """Usage: pathcompanion [command]
   hide                       hides the panels
   quit                       closes the app
   migrate                    creates or updates the database"""
-ARGUMENTS = {"open": (0, 0), "inspect": (0, 0), "plan": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
+ARGUMENTS = {"open": (0, 0), "start": (0, 0), "inspect": (0, 0), "plan": (0, 0), "equip": (0, 1), "import": (1, 1), "link": (1, 2), "hide": (0, 0), "quit": (0, 0), "migrate": (0, 0)}
 
 
 def main():

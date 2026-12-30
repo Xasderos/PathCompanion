@@ -1,7 +1,10 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from gi.repository import GLib
 
 from pathcompanion import equipment, sync
 from pathcompanion.db import open_database
@@ -56,6 +59,41 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.weapon(), "Last Song")
         self.file.unlink()
         self.assertTrue(sync.refresh(self.db, character))
+
+    def test_notices_when_the_linked_build_is_saved(self):
+        saved, context = [], GLib.MainContext.default()
+
+        def wait(milliseconds, enough=lambda: False):
+            over = []
+            timer = GLib.timeout_add(milliseconds, lambda: over.append(1) or GLib.SOURCE_REMOVE)
+            while not over and not enough():
+                context.iteration(True)
+            if not over:
+                GLib.source_remove(timer)
+
+        watcher = sync.BuildWatcher(lambda: saved.append(1))
+        watcher.SETTLE = 60
+        self.addCleanup(watcher.stop)
+        watcher.watch(str(self.file))
+        self.file.with_name("Otra.xml").write_text(XML)
+        self.file.read_text()
+        wait(200)
+        self.assertEqual(saved, [])  # ni los demás archivos ni las lecturas
+        for text in (XML[:300], XML):
+            self.file.write_text(text)
+        wait(5000, lambda: saved)
+        wait(200)
+        self.assertEqual(saved, [1])  # un guardado, un aviso
+        other = self.file.with_suffix(".tmp")
+        other.write_text(XML)
+        os.replace(other, self.file)  # guardar sustituyendo el archivo
+        wait(5000, lambda: len(saved) > 1)
+        wait(200)
+        self.assertEqual(saved, [1, 1])
+        watcher.watch(None)
+        self.file.write_text(XML)
+        wait(200)
+        self.assertEqual(saved, [1, 1])
 
     def test_never_opens_pob_settings(self):
         settings = self.root / "Settings.xml"

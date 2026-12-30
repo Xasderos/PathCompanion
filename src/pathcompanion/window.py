@@ -3,10 +3,11 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from pathcompanion import equipment, sync
+from pathcompanion import autostart, equipment, sync
 from pathcompanion.builds import BuildError, default_folder, valid_folder
 from pathcompanion.buildsview import BuildsPage, folder_dialog
 from pathcompanion.characterview import CharacterView
+from pathcompanion.db import IS_WORKTREE
 from pathcompanion.goal import price_recipe
 from pathcompanion.goalview import GoalEditor
 from pathcompanion.importview import ImportDialog, paste_box
@@ -156,6 +157,7 @@ class MainWindow(Adw.ApplicationWindow):
                     equipment.load_quest_points(db, active) if active else None)
 
         state = self._database(load)
+        self.get_application().watch_build()  # el personaje activo o su enlace pueden ser otros
         self._confirm_update(state[1])
         if state == self._shown:
             return
@@ -617,9 +619,18 @@ class MainWindow(Adw.ApplicationWindow):
                 self.toast("The clipboard cannot be watched: wl-clipboard or util-linux is missing.")
 
         copies.connect("notify::active", watch)
+        follow = switch("watch_build", "Follow the linked build",
+                        "When you save it in Path of Building, your character, the plan and its .build are updated at once. Otherwise, when you next inspect an item or "
+                        "return to this window. Only that file is watched. You still import and save there yourself.")
+        follow.connect("notify::active", lambda *_: self.get_application().watch_build())
+        login = Adw.SwitchRow(title="Start when you log in", subtitle="In the background, so that the shortcuts and Ctrl+C work without opening the app first.",
+                              active=autostart.enabled(), sensitive=not IS_WORKTREE)
+        login.connect("notify::active", self._start_at_login)
         page = Adw.PreferencesPage()
         for title, description, rows in (
             ("Appearance", "", (theme, animations)),
+            ("Startup", "", (login,)),
+            ("Your character", "", (follow,)),
             ("Inspecting items", "", (copies,)),
             ("Panel position", "Changes apply the next time you inspect an item.", (
                 choice("horizontal", "Horizontal", ["Left", "Centre", "Right"]),
@@ -697,6 +708,15 @@ class MainWindow(Adw.ApplicationWindow):
                 group.add(row)
             page.add(group)
         return page
+
+    def _start_at_login(self, row, _):
+        if row.get_active() == autostart.enabled():
+            return
+        try:
+            autostart.set_enabled(row.get_active())
+        except OSError:
+            self.toast("The startup entry could not be changed.")
+            row.set_active(autostart.enabled())
 
     def _price_rows(self, switch):
         market = self.get_application().market

@@ -33,7 +33,7 @@ Esto es un resumen de trabajo, no asesoramiento legal ni una garantía: GGG deci
 | Macros | Pulsación manual, función fija, una sola acción en el juego | No se harán |
 | Leer la pantalla | Una lectura por pulsación manual, usuario informado | No se hará |
 | Leer el portapapeles | Una lectura por pulsación manual, usuario informado | **Habilitado el 2026-12-25** para inspeccionar objetos a petición del usuario. Ver «Overlay» |
-| Leer el log del juego | El usuario sabe qué se hace con los datos | Desactivado; requiere aprobación. Solo lectura y nunca puede disparar una acción en el juego |
+| Leer el log del juego | El usuario sabe qué se hace con los datos | Desactivado; requiere aprobación. Solo lectura y nunca puede disparar una acción en el juego. Lo averiguado, en `docs/PENDIENTE.md` |
 | API oficial | Ver abajo | Bloqueada hasta tener registro |
 
 ## Overlay: condiciones que debe mantener
@@ -68,7 +68,8 @@ Aprobado por el usuario el 2026-12-25. PoB obtiene el personaje por la API ofici
 - La app no inicia sesión, no contacta con GGG ni con PoB, y no lee los tokens ni la configuración de PoB.
 - **Prohibido usar el `client_id` de PoB** o de cualquier otra app: sería suplantarla ante GGG.
 - El código se lee del portapapeles una vez por orden manual.
-- Con `link`, la app relee el archivo local de esa build si ha cambiado, solo cuando el usuario consulta o equipa un objeto, o abre la ventana principal o vuelve a ella. No provoca ninguna petición a GGG ni automatiza PoB: importar allí sigue siendo manual.
+- Con `link`, la app relee el archivo local de esa build si ha cambiado, cuando el usuario consulta o equipa un objeto, o abre la ventana principal o vuelve a ella.
+- **Seguir la build enlazada** (aprobado por el usuario el 2026-12-30): con el ajuste «Follow the linked build», activado por defecto, también la relee en cuanto el usuario la guarda en PoB. El sistema avisa del cambio, sin consultas repetidas. Solo se vigila ese archivo, que es de PoB y no del juego; ni su carpeta, ni `Settings.xml`, ni nada de GGG. Actualiza el personaje, el plan y, si el usuario lo guardó, el `.build` del plan. No provoca ninguna petición a GGG ni automatiza PoB: importar allí sigue siendo manual.
 - «Update in Path of Building» (aprobado por el usuario el 2026-12-27) solo abre el programa, como desde el menú de aplicaciones, y solo al pulsar el botón. Ejecuta siempre `rusty-path-of-building poe2`, sin más argumentos: no le pide que importe, no maneja su ventana ni ejecuta o modifica su código. Lo que PoB haga al abrirse (por ejemplo, comprobar su sesión) es cosa suya, igual que si lo abre el usuario. Las normas de GGG no tratan de abrir otro programa; automatizar la importación sigue descartado.
 - `Settings.xml` de PoB contiene su sesión y no se abre nunca.
 - Se trata como contenido no fiable: tamaño limitado y sin entidades XML.
@@ -104,8 +105,8 @@ Condiciones:
 - Por defecto usa la carpeta que documenta GGG. Para encontrarla lee la lista de bibliotecas de Steam (`libraryfolders.vdf`), que no es del juego. El verificador solo admite esas dos rutas, y solo en `builds.py` (aprobado por el usuario el 2026-12-25).
 - Si `BuildPlanner` no existe, la crea al abrir la ventana (pedido por el usuario), pero no las carpetas que la contienen. El usuario puede elegir otra en «Ajustes», siempre con ese nombre.
 - Solo abre y modifica los `.build` que están directamente en ella; ni subcarpetas, ni enlaces simbólicos, ni otros archivos. Para guardar usa un temporal, `.pathcompanion.tmp`, en la misma carpeta.
-- Cada cambio nace de una pulsación del usuario. La carpeta se relee al abrir la ventana o volver a ella; no hay vigilancia en segundo plano.
-- El `.build` del plan, si el usuario lo ha guardado, se reescribe con la fase por la que va (pedido por el usuario el 2026-12-27). Solo tras una pulsación suya en la app o en sus atajos, y solo si el archivo sigue exactamente como lo dejó la app.
+- Cada cambio nace de una acción del usuario: una pulsación en la app o, solo para el `.build` del plan, guardar su build en PoB. La carpeta se relee al abrir la ventana o volver a ella; no se vigila en segundo plano.
+- El `.build` del plan, si el usuario lo ha guardado, se reescribe con la fase por la que va (pedido por el usuario el 2026-12-27). Solo tras una pulsación suya en la app o en sus atajos, o al guardar él en PoB su build enlazada (aprobado el 2026-12-30), y solo si el archivo sigue exactamente como lo dejó la app.
 - Eliminar mueve a la papelera. Un archivo que cambió fuera de la app no se sobrescribe.
 - No provoca ninguna acción en el juego, no se conecta a la red y no abre los enlaces de las builds.
 - La instalación del juego, su configuración y sus logs siguen prohibidos.

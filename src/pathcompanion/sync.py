@@ -1,12 +1,14 @@
 """Mantiene un personaje al día con su archivo de build de Path of Building.
 
-Solo se comprueba cuando el usuario consulta o equipa un objeto, o vuelve a la ventana;
-no hay vigilancia en segundo plano. También abre Path of Building cuando el usuario
+Se comprueba cuando el usuario consulta o equipa un objeto, o vuelve a la ventana, y, con el
+ajuste «watch_build», en cuanto Path of Building guarda ese archivo. También abre Path of Building cuando el usuario
 lo pide, sin darle ninguna otra orden: ver docs/COMPLIANCE.md.
 """
 import shutil
 import subprocess
 from pathlib import Path
+
+from gi.repository import Gio, GLib
 
 from pathcompanion.equipment import import_build
 from pathcompanion.pob import PobError, read_build_file
@@ -61,6 +63,47 @@ def refresh(db, character):
 def linked_version(db, character):
     """Qué versión del archivo enlazado se importó por última vez, o None si no hay enlace."""
     return db.execute("SELECT path, mtime_ns, size FROM build_link WHERE character_id = ?", (character,)).fetchone()
+
+
+class BuildWatcher:
+    """Llama a «saved» cuando cambia el archivo de la build enlazada. Avisa el sistema: sin consultas repetidas y sin abrir el archivo."""
+
+    SETTLE = 500  # milisegundos sin más cambios, porque al guardar llegan varios avisos y el archivo puede estar a medias
+
+    def __init__(self, saved):
+        self._saved = saved
+        self._path = self._monitor = None
+        self._timer = 0
+
+    def watch(self, path):
+        """Vigila solo ese archivo, o ninguno si es None. No hace nada si ya era ese."""
+        if path == self._path:
+            return
+        self.stop()
+        if path:
+            try:
+                self._monitor = Gio.File.new_for_path(path).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            except GLib.Error:
+                return  # se seguirá comprobando con cada consulta
+            self._monitor.connect("changed", self._changed)
+            self._path = path
+
+    def stop(self):
+        if self._timer:
+            GLib.source_remove(self._timer)
+        if self._monitor:
+            self._monitor.cancel()
+        self._path, self._monitor, self._timer = None, None, 0
+
+    def _changed(self, *_):
+        if self._timer:
+            GLib.source_remove(self._timer)
+        self._timer = GLib.timeout_add(self.SETTLE, self._settled)
+
+    def _settled(self):
+        self._timer = 0
+        self._saved()
+        return GLib.SOURCE_REMOVE
 
 
 def pob_installed():

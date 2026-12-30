@@ -10,6 +10,7 @@ DEFAULTS = {
     "free_mouse": 3,     # segundos en los que el ratón puede ir al panel aunque el juego lo retenga; 0 para no hacerlo
     "toggle": 1,         # repetir el atajo cierra el panel: 0 no, 1 siempre, 2 solo si no se ha copiado otro objeto
     "copy_inspects": 0,  # inspeccionar con el propio Ctrl+C del juego, sin otro atajo
+    "watch_build": 1,    # poner al día el personaje y el plan en cuanto se guarda la build enlazada en Path of Building
     "online": 1,         # consultar precios al inspeccionar
     "pictures": 1,       # imágenes reales del juego, de repoe-fork y poe.ninja
     "min_from_value": 0, # buscar desde el valor del objeto en vez de desde el mínimo de su tier
